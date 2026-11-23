@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import DOMPurify from 'dompurify'
+import { copyTextToClipboard } from '@/utils/clipboard'
 import { CircleHelp, Info, RefreshCw, ShieldCheck } from '@lucide/vue'
 import { regulationApi } from '@/apis/regulation-library'
 import {
@@ -42,6 +43,8 @@ const detail = ref(null)
 const detailTab = ref('tables')
 const directDetailForRecord = ref(null)
 const latestRecordJob = ref(null)
+// 该文件的全部直连任务(新→旧),供运行历史 tab 使用
+const recordJobHistory = ref([])
 const detailDirectLoading = ref(false)
 const detailDirectError = ref('')
 const directOpen = ref(false)
@@ -408,6 +411,39 @@ const confirmDirectExtraction = async () => {
   await createDirectJobs([...directConfirmIds.value])
 }
 
+const copyJobTaskId = async (job) => {
+  try {
+    await copyTextToClipboard(job.task_id || job.job_id)
+    message.success('任务 ID 已复制')
+  } catch (e) {
+    message.error(e?.message || '复制任务 ID 失败')
+  }
+}
+
+// 失败任务重试：按原文件与标准号重提直连任务
+const retryDirectJob = async (job) => {
+  if (!job.file_id || !job.doc_code) {
+    message.error('该任务缺少文件或标准号信息，无法重试')
+    return
+  }
+  if (directCreating.value) return
+  directCreating.value = true
+  try {
+    await regulationApi.createPdfExtractJobs({
+      file_ids: [job.file_id],
+      doc_codes: { [job.file_id]: job.doc_code },
+      engine_id: job.engine_id || 'deepseek_ocr',
+      max_pages: 4
+    })
+    message.success('重试任务已提交，可在本列表查看进度')
+    await fetchDirectJobs()
+  } catch (e) {
+    message.error(e.message || '重试任务提交失败')
+  } finally {
+    directCreating.value = false
+  }
+}
+
 const cancelDirectJob = async (job) => {
   if (cancelingDirectIds.has(job.job_id)) return
   cancelingDirectIds.add(job.job_id)
@@ -488,10 +524,11 @@ const loadRecordDirect = async (record) => {
     const listed = await regulationApi.listPdfExtractJobs({
       kb_id: record.kb_id,
       file_id: record.file_id,
-      limit: 1
+      limit: 20 // 运行历史只回看最近 20 次，避免长历史任务拖慢详情弹窗轮询
     })
     const job = listed.items?.[0] || null
     if (requestId !== detailDirectRequestId || !detailOpen.value) return
+    recordJobHistory.value = listed.items || []
     latestRecordJob.value = job
     directDetailForRecord.value = job
       ? await regulationApi.getPdfExtractJob(job.job_id)
@@ -506,12 +543,54 @@ const loadRecordDirect = async (record) => {
   }
 }
 
+// 导出该文档最新一次成功抽取的结构化产物(JSON)
+const exportStructuredResult = () => {
+  const detail = directDetailForRecord.value
+  if (!detail) return
+  const payload = {
+    doc_code: detail.doc_code,
+    doc_name: detail.doc_name,
+    engine_id: detail.engine_id,
+    exported_at: new Date().toISOString(),
+    candidate_pages: detail.candidate_pages || [],
+    tables: (detail.tables || []).map((t) => ({
+      unit_no: t.unit_no,
+      title: t.title,
+      table_role: t.table_role,
+      page_numbers: t.page_numbers,
+      row_count: t.row_count,
+      confidence: t.confidence,
+      table_html: t.table_html
+    })),
+    indicators: detail.indicators || [],
+    clauses: detail.clauses || []
+  }
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  // doc_code 可能带 GB/T 形式的斜杠，替换文件系统保留字符保证文件名可用
+  const safeName = String(detail.doc_code || detail.file_id || 'unknown').replace(/[\\/:*?"<>|]+/g, '-')
+  link.download = `structured-result-${safeName}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+// 进入标准限值库：带 doc_code 深链,治理页按关键字定位
+const goStandardLimits = (docCode) => {
+  router.push({
+    path: '/domain-factory/general/standard-governance',
+    query: docCode ? { doc_code: docCode } : {}
+  })
+}
+
 const closeDetail = () => {
   detailOpen.value = false
   detailDirectRequestId += 1
   stopRecordDirectPolling()
   directDetailForRecord.value = null
   latestRecordJob.value = null
+  recordJobHistory.value = []
   detailDirectLoading.value = false
   detailDirectError.value = ''
   if (pdfUrl.value) {
@@ -545,6 +624,7 @@ const openDetail = async (record) => {
   detailTab.value = 'tables'
   directDetailForRecord.value = null
   latestRecordJob.value = null
+  recordJobHistory.value = []
   detailDirectError.value = ''
   const directTask = loadRecordDirect(record)
   try {
@@ -986,6 +1066,15 @@ onMounted(async () => {
               </span>
               <span v-if="jobDurationLabel(job)" class="job-dur mono">{{ jobDurationLabel(job) }}</span>
               <span class="job-foot-acts">
+                <button class="btn btn-txt btn-sm" @click="copyJobTaskId(job)">复制 ID</button>
+                <button
+                  v-if="job.status === 'failed'"
+                  class="btn btn-txt btn-sm"
+                  :disabled="directCreating"
+                  @click="retryDirectJob(job)"
+                >
+                  重试
+                </button>
                 <button class="btn btn-sec btn-sm" @click="openDirectDetail(job)">查看</button>
                 <button
                   v-if="['queued', 'running'].includes(job.status)"
@@ -1129,6 +1218,18 @@ onMounted(async () => {
             <span class="dim mono">
               最近提取：{{ formatTime(latestRecordJob?.started_at) }}
             </span>
+            <span class="meta-ident-acts">
+              <button class="btn btn-sec btn-sm" :disabled="!directDetailForRecord" @click="exportStructuredResult">
+                导出结构化结果
+              </button>
+              <button
+                class="btn btn-sec btn-sm"
+                :disabled="!detail.doc_codes.length"
+                @click="goStandardLimits(detail.doc_codes[0])"
+              >
+                进入标准限值库
+              </button>
+            </span>
           </div>
 
           <div class="detail-metrics">
@@ -1161,7 +1262,10 @@ onMounted(async () => {
                       <span class="pill pill-sm" :class="`pill-${regulationTableRoleClass(table.table_role)}`">
                         {{ regulationTableRoleLabel(table.table_role) }}
                       </span>
-                      <span class="hd-sub">页 {{ table.page_numbers?.join('、') || '—' }} · {{ table.row_count }} 行</span>
+                      <span class="hd-sub">
+                        页 {{ table.page_numbers?.join('、') || '—' }} · {{ table.row_count }} 行
+                        <template v-if="table.confidence != null"> · 置信度 {{ table.confidence }}</template>
+                      </span>
                     </div>
                     <div class="direct-table-html" v-html="sanitizedTableHtml(table.table_html)"></div>
                   </div>
@@ -1230,6 +1334,25 @@ onMounted(async () => {
                   <div><dt>进度</dt><dd>{{ latestRecordJob.progress ?? 0 }}%</dd></div>
                   <div><dt>错误信息</dt><dd>{{ latestRecordJob.error_message || '—' }}</dd></div>
                 </dl>
+              </div>
+            </a-tab-pane>
+
+            <a-tab-pane key="history" tab="运行历史">
+              <div class="detail-scroll">
+                <div v-if="!recordJobHistory.length" class="group-empty">暂无运行记录。</div>
+                <ul v-else class="record-history-list">
+                  <li v-for="job in recordJobHistory" :key="job.job_id">
+                    <span class="pill pill-sm" :class="`pill-${regulationStatusClass(job.status)}`">
+                      {{ regulationStatusLabel(job.status) }}
+                    </span>
+                    <span class="mono record-history-time">
+                      {{ formatTime(job.started_at) }} → {{ formatTime(job.finished_at) }}
+                    </span>
+                    <span class="record-history-meta">
+                      产物：{{ job.total_pages ?? 0 }} 页 · {{ job.total_tables ?? 0 }} 表 · {{ job.total_clauses ?? 0 }} 条款
+                    </span>
+                  </li>
+                </ul>
               </div>
             </a-tab-pane>
           </a-tabs>
@@ -1606,9 +1729,50 @@ onMounted(async () => {
   border-radius: 8px;
   background: var(--gray-50);
 
+  .meta-ident-acts {
+    margin-left: auto;
+    display: inline-flex;
+    gap: 8px;
+  }
+
+  .meta-ident-acts .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
   .name {
     font-size: 15px;
     font-weight: 600;
+  }
+}
+
+.record-history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--gray-100);
+    font-size: 12.5px;
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  .record-history-time {
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .record-history-meta {
+    margin-left: auto;
+    color: var(--color-text-tertiary);
+    font-size: 11.5px;
   }
 }
 
