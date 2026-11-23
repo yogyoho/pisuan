@@ -111,15 +111,18 @@
           </div>
           <span class="c-stamp" aria-hidden="true">入库即精品</span>
           <div class="c-cta">
-            <button class="dfp-btn dfp-btn-primary" @click="router.push('/domain-factory/general')">
-              <span>进入通用域</span>
-              <ArrowRight :size="16" />
+            <button
+              class="dfp-btn dfp-btn-primary"
+              @click="router.push('/domain-factory/general/data-sources')"
+            >
+              <ArrowLeft :size="16" />
+              <span>开始加工数据</span>
             </button>
             <button
               class="dfp-btn dfp-btn-outline"
-              @click="router.push('/domain-factory/eia-data')"
+              @click="router.push('/domain-factory/general/entity-builder')"
             >
-              浏览环评域
+              构建领域实体
             </button>
           </div>
         </div>
@@ -138,7 +141,7 @@
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useInfoStore } from '@/stores/info'
-import { Sparkles, ArrowRight, Inbox, Workflow, Database, PenLine } from '@lucide/vue'
+import { Sparkles, ArrowRight, ArrowLeft, Inbox, Workflow, Database, PenLine } from '@lucide/vue'
 
 const router = useRouter()
 const infoStore = useInfoStore()
@@ -187,8 +190,8 @@ const stations = [
     title: '写手消费',
     desc: '报告写手按章节模板与护栏取用资产，成稿即成品。',
     meters: ['模板复用', '入库即精品'],
-    screen: '环评域总览',
-    to: '/domain-factory/eia-data'
+    screen: '报告写作',
+    to: '/agent'
   }
 ]
 
