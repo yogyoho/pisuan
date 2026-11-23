@@ -113,3 +113,4 @@ deploy/*.sha256.txt
 deploy/pisuan-offline-*/
 deploy/pisuan-offline-work/
 pisuan-localized.zip
+.tmp/

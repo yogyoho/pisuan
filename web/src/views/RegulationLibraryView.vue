@@ -1,99 +1,155 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import DOMPurify from 'dompurify'
 import { CircleHelp, Info, RefreshCw, ShieldCheck } from '@lucide/vue'
-import { regulationApi } from '@/extensions/regulation-library/regulation_api'
+import { regulationApi } from '@/apis/regulation-library'
+import {
+  regulationStatusClass,
+  regulationStatusLabel,
+  regulationTableRoleClass,
+  regulationTableRoleLabel,
+  pdfDirectIndicatorStatusClass,
+  pdfDirectIndicatorStatusLabel
+} from '@/constants/regulationLibrary'
 
 // 标准规范库加工工作台：UI 配方对齐环评域「语料元数据标注」。
+const router = useRouter()
 const loading = ref(false)
 const loaded = ref(false)
-const processingFileId = ref('')
-const enriching = ref(false)
+const selectedFileIds = ref([])
 const items = ref([])
 const summary = ref({
   documents: 0,
   enriched: 0,
-  indexed: 0,
-  empty: 0,
   indicators: 0,
   verified: 0,
-  process_status_counts: {},
-  run_status_counts: {}
+  status_counts: {}
 })
 const keyword = ref('')
 const boundKbId = ref('')
-const processStatus = ref('')
+const status = ref('')
 const settingOpen = ref(false)
 const savingBinding = ref(false)
 const kbList = ref([])
 const bindingForm = ref({ kb_id: '' })
 const page = ref(1)
 const pageSize = ref(20)
-const enrichForm = ref({
-  kb_id: '',
-  file_id: '',
-  doc_code: '',
-  doc_name: '',
-  doc_type: 'technical_standard'
-})
 const detailOpen = ref(false)
 const detailLoading = ref(false)
 const detail = ref(null)
-const detailTab = ref('units')
-const runStatus = ref('')
+const detailTab = ref('tables')
+const directDetailForRecord = ref(null)
+const latestRecordJob = ref(null)
+const detailDirectLoading = ref(false)
+const detailDirectError = ref('')
+const directOpen = ref(false)
+const directCreating = ref(false)
+const directLoading = ref(false)
+const directLoaded = ref(false)
+const directError = ref('')
+const directJobs = ref([])
+const directTotal = ref(0)
+const cancelingDirectIds = reactive(new Set())
+const directDetailOpen = ref(false)
+const directDetailLoading = ref(false)
+const directDetail = ref(null)
+let directDisposed = false
+let directRequestId = 0
+let directTimer = null
+let detailDirectRequestId = 0
+let detailDirectTimer = null
+
+// 直连任务状态桶：摘要分段条与图例的数据源；partial/conflict/canceled 等归入「其他」
+const DIRECT_JOB_BUCKET_DEFS = [
+  { key: 'success', statuses: ['success'], label: '成功' },
+  { key: 'running', statuses: ['running'], label: '加工中' },
+  { key: 'queued', statuses: ['queued'], label: '排队' },
+  { key: 'failed', statuses: ['failed'], label: '失败' },
+  { key: 'other', statuses: ['partial', 'conflict', 'canceled'], label: '其他' }
+]
+
+const directJobBuckets = computed(() => {
+  const counts = {}
+  for (const job of directJobs.value) {
+    const def = DIRECT_JOB_BUCKET_DEFS.find((d) => d.statuses.includes(job.status))
+    const key = def ? def.key : 'other'
+    counts[key] = (counts[key] || 0) + 1
+  }
+  const listed = directJobs.value.length || 1
+  return DIRECT_JOB_BUCKET_DEFS.map((def) => ({
+    key: def.key,
+    label: def.label,
+    count: counts[def.key] || 0,
+    percent: Math.round(((counts[def.key] || 0) / listed) * 100)
+  })).filter((bucket) => bucket.count > 0)
+})
+const hasActiveDirectJobs = computed(() =>
+  directJobs.value.some((job) => ['queued', 'running'].includes(job.status))
+)
 
 const emptySummary = {
   documents: 0,
   enriched: 0,
-  indexed: 0,
-  empty: 0,
   indicators: 0,
   verified: 0,
-  process_status_counts: {},
-  run_status_counts: {}
+  status_counts: {}
 }
 
-const statusCounts = computed(() => summary.value.process_status_counts || {})
+const statusCounts = computed(() => summary.value.status_counts || {})
+// 直连口径状态 chip：与后端 REGULATION_RUN_STATUS_ORDER 对齐
+const DIRECT_STATUS_CHIPS = [
+  { key: 'not_extracted', label: '未提取' },
+  { key: 'queued', label: '已排队' },
+  { key: 'running', label: '加工中' },
+  { key: 'success', label: '加工成功' },
+  { key: 'partial', label: '部分成功' },
+  { key: 'failed', label: '加工失败' },
+  { key: 'conflict', label: '存在冲突' },
+  { key: 'canceled', label: '已取消' }
+]
 const statusChips = computed(() => [
   { key: '', label: '全部', count: summary.value.documents },
-  { key: 'enriched', label: '已加工', count: statusCounts.value.enriched || 0 },
-  { key: 'indexed', label: '仅索引', count: statusCounts.value.indexed || 0 },
-  { key: 'empty', label: '无索引', count: statusCounts.value.empty || 0 }
+  ...DIRECT_STATUS_CHIPS.map((chip) => ({
+    key: chip.key,
+    label: chip.label,
+    count: statusCounts.value[chip.key] || 0
+  }))
 ])
 const pendingCount = computed(() => summary.value.documents - summary.value.enriched)
 const enrichedRatio = computed(() => {
   if (!summary.value.documents) return '0%'
   return `${Math.round((summary.value.enriched / summary.value.documents) * 100)}%`
 })
-const isFiltered = computed(() => Boolean(processStatus.value || keyword.value))
+const isFiltered = computed(() => Boolean(status.value || keyword.value))
 const emptyDesc = computed(() => (isFiltered.value ? '当前筛选无匹配规范' : '规范文档为空'))
 
-const statusMeta = {
-  enriched: { label: '已加工', cls: 'ok' },
-  indexed: { label: '仅索引', cls: 'warn' },
-  empty: { label: '无索引', cls: 'gray' }
+
+const selectedIdSet = computed(() => new Set(selectedFileIds.value))
+const currentPageSelectedIds = computed(() =>
+  items.value.filter((record) => selectedIdSet.value.has(record.file_id)).map((record) => record.file_id)
+)
+const currentPageAllSelected = computed(
+  () => items.value.length > 0 && currentPageSelectedIds.value.length === items.value.length
+)
+const currentPageSelectionIndeterminate = computed(
+  () => currentPageSelectedIds.value.length > 0 && !currentPageAllSelected.value
+)
+const activeDirectStatuses = new Set(['queued', 'running'])
+const hasActiveRecordDirectJob = computed(() =>
+  activeDirectStatuses.has(latestRecordJob.value?.status)
+)
+
+const clearSelection = () => {
+  selectedFileIds.value = []
 }
 
-const runMeta = {
-  not_run: { label: '未加工', cls: 'gray' },
-  pending: { label: '加工中', cls: 'main' },
-  success: { label: '成功', cls: 'ok' },
-  failed: { label: '失败', cls: 'err' },
-  conflict: { label: '冲突', cls: 'orange' },
-  none: { label: '未加工', cls: 'gray' }
-}
-
-const runStatusCounts = computed(() => summary.value.run_status_counts || {})
-const runStatusChips = computed(() => [
-  { key: '', label: '全部', count: summary.value.documents },
-  { key: 'not_run', label: '未加工', count: runStatusCounts.value.not_run || 0 },
-  { key: 'running', label: '加工中', count: runStatusCounts.value.running || 0 },
-  { key: 'success', label: '成功', count: runStatusCounts.value.success || 0 },
-  { key: 'failed', label: '失败', count: runStatusCounts.value.failed || 0 },
-  { key: 'conflict', label: '冲突', count: runStatusCounts.value.conflict || 0 }
-])
+let documentRecordsById = new Map()
+let listRequestId = 0
 
 const fetchList = async () => {
+  const requestId = ++listRequestId
   loading.value = true
   try {
     if (!boundKbId.value) {
@@ -107,43 +163,44 @@ const fetchList = async () => {
       page_size: pageSize.value
     }
     if (keyword.value) params.keyword = keyword.value
-    if (processStatus.value) params.process_status = processStatus.value
-    if (runStatus.value) params.run_status = runStatus.value
+  if (status.value) params.status = status.value
     const res = await regulationApi.listDocuments(params)
+    if (requestId !== listRequestId) return
     items.value = res.items || []
     summary.value = res.summary || emptySummary
+    const nextDocumentRecords = new Map(documentRecordsById)
+    for (const record of items.value) nextDocumentRecords.set(record.file_id, record)
+    documentRecordsById = nextDocumentRecords
   } catch (e) {
+    if (requestId !== listRequestId) return
     message.error('加载规范文档失败: ' + (e.message || '未知错误'))
   } finally {
-    loading.value = false
-    loaded.value = true
+    if (requestId === listRequestId) {
+      loading.value = false
+      loaded.value = true
+    }
   }
 }
 
 const setStatus = (value) => {
-  if (processStatus.value === value) return
-  processStatus.value = value
+  if (status.value === value) return
+  status.value = value
   page.value = 1
-  fetchList()
-}
-
-const setRunStatus = (value) => {
-  if (runStatus.value === value) return
-  runStatus.value = value
-  page.value = 1
+  clearSelection()
   fetchList()
 }
 
 const clearFilters = () => {
   keyword.value = ''
-  processStatus.value = ''
-  runStatus.value = ''
+  status.value = ''
   page.value = 1
+  clearSelection()
   fetchList()
 }
 
 const onSearch = () => {
   page.value = 1
+  clearSelection()
   fetchList()
 }
 
@@ -152,14 +209,20 @@ const onKeywordInput = (e) => {
 }
 
 const onPageChange = (value, size) => {
-  page.value = value
-  pageSize.value = size
+  if (size !== pageSize.value) {
+    page.value = 1
+    pageSize.value = size
+    clearSelection()
+  } else {
+    page.value = value
+  }
   fetchList()
 }
 
 const onSizeChange = (value) => {
   page.value = 1
   pageSize.value = value
+  clearSelection()
   fetchList()
 }
 
@@ -168,12 +231,289 @@ const formatTime = (value) => {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
 
+// 同日任务只显示时钟，跨日回退完整时间，保持任务行紧凑
+const formatClock = (value) => {
+  if (!value) return '—'
+  const date = new Date(value)
+  const now = new Date()
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  return sameDay ? date.toLocaleTimeString('zh-CN', { hour12: false }) : formatTime(value)
+}
+
+// 已结束任务的耗时徽标；开始或结束缺失时不展示
+const jobDurationLabel = (job) => {
+  if (!job.started_at || !job.finished_at) return ''
+  const seconds = Math.round((new Date(job.finished_at) - new Date(job.started_at)) / 1000)
+  if (!Number.isFinite(seconds) || seconds < 0) return ''
+  if (seconds < 60) return `${seconds}s`
+  return `${Math.floor(seconds / 60)}m${seconds % 60}s`
+}
+
+// 运行中任务的已耗时文案；随 5s 轮询刷新
+const jobElapsedLabel = (job) => {
+  if (!job.started_at) return '等待执行'
+  const seconds = Math.max(0, Math.round((Date.now() - new Date(job.started_at)) / 1000))
+  if (seconds < 60) return `已运行 ${seconds}s`
+  return `已运行 ${Math.floor(seconds / 60)} 分 ${seconds % 60}s`
+}
+
+const togglePageSelection = (event) => {
+  const nextPageIds = event.target.checked
+    ? items.value
+        .filter((record) => !selectedIdSet.value.has(record.file_id))
+        .map((record) => record.file_id)
+    : currentPageSelectedIds.value
+  if (!nextPageIds.length) return
+  if (event.target.checked) {
+    selectedFileIds.value = [...selectedFileIds.value, ...nextPageIds]
+  } else {
+    const removing = new Set(nextPageIds)
+    selectedFileIds.value = selectedFileIds.value.filter((fileId) => !removing.has(fileId))
+  }
+}
+
+const toggleFileSelection = (record) => {
+  if (selectedIdSet.value.has(record.file_id)) {
+    selectedFileIds.value = selectedFileIds.value.filter((fileId) => fileId !== record.file_id)
+  } else {
+    selectedFileIds.value = [...selectedFileIds.value, record.file_id]
+  }
+}
+
+const stopDirectPolling = () => {
+  if (directTimer) {
+    clearTimeout(directTimer)
+    directTimer = null
+  }
+}
+
+const scheduleDirectPolling = () => {
+  stopDirectPolling()
+  if (!directOpen.value || !hasActiveDirectJobs.value) return
+  directTimer = setTimeout(() => {
+    directTimer = null
+    fetchDirectJobs()
+  }, 5000)
+}
+
+const fetchDirectJobs = async () => {
+  if (directDisposed || !boundKbId.value || !directOpen.value) return
+  const requestId = ++directRequestId
+  directLoading.value = true
+  try {
+    const res = await regulationApi.listPdfExtractJobs({
+      kb_id: boundKbId.value,
+      limit: 50
+    })
+    if (requestId !== directRequestId) return
+    directJobs.value = res.items || []
+    directTotal.value = Number.isInteger(res.total) ? res.total : directJobs.value.length
+    directLoaded.value = true
+    directError.value = ''
+  } catch (e) {
+    if (requestId !== directRequestId) return
+    directError.value = e.message || '加载原文直连抽取任务失败'
+  } finally {
+    if (!directDisposed && requestId === directRequestId) {
+      directLoading.value = false
+      scheduleDirectPolling()
+    }
+  }
+}
+
+const openDirectJobs = () => {
+  directOpen.value = true
+  directJobs.value = []
+  directLoaded.value = false
+  directError.value = ''
+  fetchDirectJobs()
+}
+
+const closeDirectJobs = () => {
+  directOpen.value = false
+  directRequestId += 1
+  directLoading.value = false
+  stopDirectPolling()
+}
+
+const refreshDirectJobs = () => fetchDirectJobs()
+
+const createDirectJobs = async (fileIds) => {
+  if (!fileIds.length || directCreating.value) return
+  const records = fileIds.map((fileId) => documentRecordsById.get(fileId)).filter(Boolean)
+  const docCodes = {}
+  for (const record of records) {
+    const docCode = record.doc_codes?.[0] || record.suggested_doc_code
+    if (docCode) docCodes[record.file_id] = docCode
+  }
+
+  directCreating.value = true
+  try {
+    await regulationApi.createPdfExtractJobs({
+      file_ids: [...fileIds],
+      doc_codes: docCodes,
+      engine_id: 'deepseek_ocr',
+      max_pages: 4
+    })
+    message.success('原文直连抽取任务已提交，可在「任务记录」中查看进度')
+    clearSelection()
+    await fetchList()
+  } catch (e) {
+    message.error(e.message || '创建原文直连抽取任务失败')
+  } finally {
+    directCreating.value = false
+  }
+}
+
+// 确认框内的任务范围；行内按钮只带单份，不改动用户已勾选集合
+const directConfirmOpen = ref(false)
+const directConfirmIds = ref([])
+const directConfirmRecords = computed(() =>
+  directConfirmIds.value.map((fileId) => documentRecordsById.get(fileId)).filter(Boolean)
+)
+const directConfirmDocCode = (record) =>
+  record.doc_codes?.[0] || record.suggested_doc_code || '待补充'
+
+// 全部为已抽取过的文档时提示「重新抽取」，否则按首次抽取表述
+const directConfirmTitle = computed(() => {
+  const records = directConfirmRecords.value
+  const re = records.filter(hasDirectExtracted)
+  return re.length && re.length === records.length ? '确认重新抽取' : '确认原文直连抽取'
+})
+
+const openDirectConfirm = (ids) => {
+  const scope = ids || [...selectedFileIds.value]
+  if (!scope.length) return
+  const missing = scope
+    .map((fileId) => documentRecordsById.get(fileId))
+    .filter((record) => record && !record.doc_codes?.[0] && !record.suggested_doc_code)
+    .map((record) => record.filename || record.file_id)
+  if (missing.length) {
+    message.error(`以下文件缺少标准号，请先补充：${missing.join('、')}`)
+    return
+  }
+  directConfirmIds.value = scope
+  directConfirmOpen.value = true
+}
+
+const closeDirectConfirm = () => {
+  directConfirmOpen.value = false
+}
+
+const confirmDirectExtraction = async () => {
+  directConfirmOpen.value = false
+  await createDirectJobs([...directConfirmIds.value])
+}
+
+const cancelDirectJob = async (job) => {
+  if (cancelingDirectIds.has(job.job_id)) return
+  cancelingDirectIds.add(job.job_id)
+  try {
+    await regulationApi.cancelPdfExtractJob(job.job_id)
+    message.success('取消请求已提交')
+    await fetchDirectJobs()
+  } catch (e) {
+    directError.value = e.message || '取消原文直连抽取任务失败'
+  } finally {
+    cancelingDirectIds.delete(job.job_id)
+  }
+}
+
+const openDirectDetail = async (job) => {
+  directDetailOpen.value = true
+  directDetailLoading.value = true
+  directDetail.value = null
+  try {
+    directDetail.value = await regulationApi.getPdfExtractJob(job.job_id)
+  } catch (e) {
+    message.error(e.message || '加载原文直连抽取结果失败')
+    directDetailOpen.value = false
+  } finally {
+    directDetailLoading.value = false
+  }
+}
+
+const sanitizedTableHtml = (html) =>
+  DOMPurify.sanitize(html || '', {
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'input', 'textarea'],
+    FORBID_ATTR: ['srcdoc', 'onerror', 'onload'],
+    ADD_ATTR: ['colspan', 'rowspan']
+  })
+
+watch(directOpen, (open) => {
+  if (!open) stopDirectPolling()
+})
+
+// 绑定 KB 异步就绪后补拉：修复「打开抽屉早于绑定解析」时任务列表静默空白
+watch(boundKbId, (kbId) => {
+  if (kbId && directOpen.value && !directLoaded.value) fetchDirectJobs()
+})
+
+onBeforeUnmount(() => {
+  directDisposed = true
+  directRequestId += 1
+  stopDirectPolling()
+})
+
 const pdfUrl = ref('')
 const pdfLoading = ref(false)
 const pdfError = ref('')
 
+const stopRecordDirectPolling = () => {
+  if (detailDirectTimer) {
+    clearTimeout(detailDirectTimer)
+    detailDirectTimer = null
+  }
+}
+
+const scheduleRecordDirectPolling = () => {
+  stopRecordDirectPolling()
+  if (!detailOpen.value || !hasActiveRecordDirectJob.value) return
+  detailDirectTimer = setTimeout(() => {
+    detailDirectTimer = null
+    const file = detail.value?.file
+    if (file) loadRecordDirect(file)
+  }, 3000)
+}
+
+const loadRecordDirect = async (record) => {
+  if (!record?.file_id || !detailOpen.value) return
+  const requestId = ++detailDirectRequestId
+  detailDirectLoading.value = !directDetailForRecord.value
+  detailDirectError.value = ''
+  try {
+    const listed = await regulationApi.listPdfExtractJobs({
+      kb_id: record.kb_id,
+      file_id: record.file_id,
+      limit: 1
+    })
+    const job = listed.items?.[0] || null
+    if (requestId !== detailDirectRequestId || !detailOpen.value) return
+    latestRecordJob.value = job
+    directDetailForRecord.value = job
+      ? await regulationApi.getPdfExtractJob(job.job_id)
+      : null
+    if (requestId !== detailDirectRequestId || !detailOpen.value) return
+    scheduleRecordDirectPolling()
+  } catch (e) {
+    if (requestId !== detailDirectRequestId || !detailOpen.value) return
+    detailDirectError.value = e.message || '加载原文直连抽取结果失败'
+  } finally {
+    if (requestId === detailDirectRequestId) detailDirectLoading.value = false
+  }
+}
+
 const closeDetail = () => {
   detailOpen.value = false
+  detailDirectRequestId += 1
+  stopRecordDirectPolling()
+  directDetailForRecord.value = null
+  latestRecordJob.value = null
+  detailDirectLoading.value = false
+  detailDirectError.value = ''
   if (pdfUrl.value) {
     URL.revokeObjectURL(pdfUrl.value)
     pdfUrl.value = ''
@@ -202,13 +542,15 @@ const openDetail = async (record) => {
   detailOpen.value = true
   detailLoading.value = true
   detail.value = null
-  detailTab.value = 'units'
-  taxonomyRows.value = []
-  taxonomyQuery.value = ''
-  loadTaxonomyRows(record)
+  detailTab.value = 'tables'
+  directDetailForRecord.value = null
+  latestRecordJob.value = null
+  detailDirectError.value = ''
+  const directTask = loadRecordDirect(record)
   try {
     detail.value = await regulationApi.getDocumentDetail(record.kb_id, record.file_id)
     await loadPdfPreview()
+    await directTask
   } catch (e) {
     message.error('加载加工详情失败: ' + (e.message || '未知错误'))
   } finally {
@@ -216,99 +558,44 @@ const openDetail = async (record) => {
   }
 }
 
-// 分类编码表行（taxonomy 结构化产物；非分类学表为空属正常）
-const taxonomyRows = ref([])
-const taxonomyQuery = ref('')
-const taxonomyRowsFiltered = computed(() => {
-  const q = taxonomyQuery.value.trim().toLowerCase()
-  if (!q) return taxonomyRows.value
-  return taxonomyRows.value.filter(
-    (row) =>
-      row.code.toLowerCase().includes(q) ||
-      (row.name || '').toLowerCase().includes(q) ||
-      (row.meaning || '').toLowerCase().includes(q)
-  )
-})
+const recordDirectMetrics = computed(() => ({
+  pages: directDetailForRecord.value?.candidate_pages?.length || 0,
+  tables: directDetailForRecord.value?.tables?.length || 0,
+  indicators: directDetailForRecord.value?.indicators?.length || 0,
+  clauses: directDetailForRecord.value?.clauses?.length || 0
+}))
 
-const indicatorLayerCounts = computed(() => {
-  const c = { expert: 0, reviewed: 0, candidate: 0 }
-  for (const item of detail.value?.indicators || []) {
-    const layer = String(item.layer || 'candidate')
-    if (layer in c) c[layer] += 1
-  }
-  return c
-})
+const actionDisabled = (record) =>
+  ['queued', 'running'].includes(record.run_status) || !record.suggested_doc_code
 
-const tableUnitCount = computed(
-  () => detail.value?.units?.filter((u) => u.unit_type === 'table').length ?? 0
-)
-const structuredRowCount = computed(
-  () => taxonomyRows.value.length + (detail.value?.indicators?.length ?? 0)
-)
-const unclassifiedTableCount = computed(() => {
-  const roles = detail.value?.table_roles || {}
-  return (roles.other || 0) + (roles.unclassified || 0)
-})
-
-// 一级类行（代码 2 位）加强调条；点击行展开/收起完整含义
-const expandedCodes = reactive(new Set())
-const isLevelOne = (row) => (row.code || '').length === 2
-const toggleMeaning = (code) => {
-  if (expandedCodes.has(code)) expandedCodes.delete(code)
-  else expandedCodes.add(code)
-}
-
-const loadTaxonomyRows = async (record) => {
-  const docCode = record.doc_codes?.[0]
-  if (!docCode) return
-  try {
-    const res = await regulationApi.listTaxonomyRows({ kb_id: record.kb_id, doc_code: docCode })
-    taxonomyRows.value = res.items || []
-  } catch (e) {
-    console.error('分类表加载失败', e)
-  }
-}
-
-const openEnrich = (record) => {
-  processingFileId.value = record.file_id
-  enrichForm.value = {
-    kb_id: record.kb_id,
-    file_id: record.file_id,
-    doc_code: record.suggested_doc_code,
-    doc_name: record.suggested_doc_name,
-    doc_type: 'technical_standard'
-  }
-}
-
-const closeEnrich = () => {
-  processingFileId.value = ''
-}
-
-const submitEnrich = async () => {
-  enriching.value = true
-  try {
-    const res = await regulationApi.enrichFile(enrichForm.value)
-    message.success(`加工完成：${res.result.units} 个结构单元，${res.result.indicators} 条指标`)
-    closeEnrich()
-    await fetchList()
-  } catch (e) {
-    message.error('加工失败: ' + (e.message || e))
-  } finally {
-    enriching.value = false
-  }
-}
-
-const layerText = (record) => {
-  const item = record.indicators
-  return `${item.expert} / ${item.reviewed} / ${item.candidate}`
-}
-
-const actionDisabled = (record) => record.process_status === 'empty' || !record.suggested_doc_code
+// 是否已有抽取记录：最近一次运行已启动过即视为抽取过，按钮转「重新抽取」
+const hasDirectExtracted = (record) =>
+  Boolean(record.last_run_started_at || record.last_run_finished_at)
 
 const actionTitle = (record) => {
-  if (record.process_status === 'empty') return '文件尚无索引 chunk'
+  if (['queued', 'running'].includes(record.run_status)) return '当前运行尚未结束'
   if (!record.suggested_doc_code) return '请先补充标准号'
-  return record.process_status === 'enriched' ? '重新加工（专家行受保护）' : '开始加工'
+  return hasDirectExtracted(record) ? '重新从原文 PDF 抽取候选证据' : '从原文 PDF 抽取候选证据'
+}
+
+// 有候选指标才可核验；跳转标准限值治理并按 doc_code 定位
+const canVerify = (record) => (record.metrics?.indicators || 0) > 0
+const verifyTitle = (record) =>
+  canVerify(record) ? '前往标准限值治理，核验该文档的候选指标' : '暂无候选指标'
+
+const goVerify = (record) => {
+  const docCode = record.doc_codes?.[0] || record.suggested_doc_code
+  router.push({
+    path: '/domain-factory/general/standard-governance',
+    query: docCode ? { doc_code: docCode } : {}
+  })
+}
+
+const goQualityReport = () => {
+  router.push({
+    path: '/domain-factory/general/quality-report',
+    query: boundKbId.value ? { kb_id: boundKbId.value } : {}
+  })
 }
 
 const loadKbs = async () => {
@@ -338,6 +625,9 @@ const saveBinding = async () => {
   try {
     const res = await regulationApi.bindKnowledgeBase(bindingForm.value.kb_id)
     boundKbId.value = res.kb_id
+    listRequestId += 1
+    selectedFileIds.value = []
+    documentRecordsById = new Map()
     message.success('标准规范库绑定已保存')
     closeSettings()
     page.value = 1
@@ -372,11 +662,13 @@ onMounted(async () => {
       </div>
       <div class="ph-actions">
         <span v-if="pendingCount" class="pill pill-orange">
-          <span class="dot dot-warn"></span>{{ pendingCount }} 份待加工
+          <span class="dot dot-warn"></span>{{ pendingCount }} 份待抽取
         </span>
         <button class="btn btn-sec btn-sm" :disabled="loading" @click="fetchList">
           <RefreshCw :size="14" />{{ loading ? '刷新中…' : '刷新' }}
         </button>
+        <button class="btn btn-sec btn-sm" @click="openDirectJobs">任务记录</button>
+        <button class="btn btn-sec btn-sm" @click="goQualityReport">质量报告</button>
         <button class="btn btn-pri btn-sm" @click="openSettings">绑定设置</button>
       </div>
     </div>
@@ -420,11 +712,11 @@ onMounted(async () => {
           <span class="metric-value">{{ summary.documents }}<small>份</small></span>
         </div>
         <div class="metric-cell">
-          <span class="metric-label"><span class="dot dot-ok"></span>已加工</span>
+          <span class="metric-label"><span class="dot dot-ok"></span>已抽取</span>
           <span class="metric-value">{{ summary.enriched }}<small>{{ enrichedRatio }}</small></span>
         </div>
         <div class="metric-cell" :class="{ warn: pendingCount > 0 }">
-          <span class="metric-label"><span class="dot dot-warn"></span>待加工</span>
+          <span class="metric-label"><span class="dot dot-warn"></span>待抽取</span>
           <span class="metric-value">{{ pendingCount }}</span>
         </div>
         <div class="metric-cell accent">
@@ -439,24 +731,12 @@ onMounted(async () => {
             v-for="chip in statusChips"
             :key="chip.key"
             class="stage-chip"
-            :class="{ on: processStatus === chip.key }"
+  :class="{ on: status === chip.key }"
             @click="setStatus(chip.key)"
           >
             {{ chip.label }} <span class="cnt">{{ chip.count }}</span>
           </button>
           <span style="flex: 1"></span>
-
-          <span class="toolbar-label">运行状态</span>
-          <div class="seg">
-            <button
-              v-for="chip in runStatusChips"
-              :key="chip.key"
-              :class="{ on: runStatus === chip.key }"
-              @click="setRunStatus(chip.key)"
-            >
-              {{ chip.label }}
-            </button>
-          </div>
 
           <input
             v-model="keyword"
@@ -468,30 +748,49 @@ onMounted(async () => {
           />
         </div>
 
+  <div v-if="items.length || isFiltered" class="batch-bar">
+    <span class="selection-summary">已选 <b>{{ selectedFileIds.length }}</b> 份规范</span>
+    <button
+      class="btn btn-pri btn-sm"
+      :disabled="!selectedFileIds.length || directCreating"
+      @click="openDirectConfirm()"
+    >
+      {{ directCreating ? '创建中…' : '批量原文提取' }}
+    </button>
+  </div>
+
         <div v-if="items.length" class="tbl-scroll">
           <table class="tbl regulation-tbl" :style="loading ? 'opacity: .55' : ''">
             <thead>
               <tr>
+                <th class="selection-cell">
+                  <input
+                    type="checkbox"
+                    class="row-check"
+                    :checked="currentPageAllSelected"
+                    :indeterminate="currentPageSelectionIndeterminate"
+                    aria-label="选择当前页"
+                    @change="togglePageSelection"
+                  />
+                </th>
                 <th>规范文档</th>
                 <th style="width: 132px">建议标准号</th>
-                <th style="width: 76px">加工状态</th>
-                <th style="width: 64px" class="r">结构单元</th>
-                <th style="width: 56px" class="r">表格</th>
-                <th style="width: 64px" class="r">指标</th>
+  <th style="width: 76px">处理状态</th>
+                <th style="width: 64px" class="r">候选页</th>
+                <th style="width: 72px" class="r">表格候选</th>
+                <th style="width: 72px" class="r">指标候选</th>
+                <th style="width: 72px" class="r">条款候选</th>
                 <th style="width: 112px">
                   <a-tooltip placement="topLeft">
                     <template #title>
-                      <div>该文档三层指标行的数量：权威 / 已核验候选 / 未核验候选</div>
-                      <div>· 权威：专家手工录入，保存即核验生效</div>
-                      <div>· 已核验候选：机器抽取且经人工核验</div>
-                      <div>· 未核验候选：机器抽取，使用前需人工对照</div>
-                      <div>如 2 / 3 / 12 = 权威 2、已核验 3、未核验 12；全 0 表示尚未加工或未抽到指标</div>
+                      <div>最新一次成功抽取的候选指标审核态：待核验 / 已发布 / 已丢弃</div>
+                      <div>如 3 / 1 / 1 = 待核验 3、已发布 1、已丢弃 1；全 0 表示尚未抽取或未抽到指标</div>
                     </template>
-                    <span class="th-help">核验分布 <CircleHelp :size="12" /></span>
+                    <span class="th-help">候选审核 <CircleHelp :size="12" /></span>
                   </a-tooltip>
                 </th>
-                <th style="width: 150px">最近加工</th>
-                <th style="width: 140px">操作</th>
+                <th style="width: 150px">最近提取</th>
+                <th style="width: 196px">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -499,6 +798,15 @@ onMounted(async () => {
                 v-for="record in items"
                 :key="record.file_id"
               >
+                <td class="selection-cell">
+                  <input
+                    type="checkbox"
+                    class="row-check"
+                    :checked="selectedIdSet.has(record.file_id)"
+                    :aria-label="`选择 ${record.filename}`"
+                    @change="toggleFileSelection(record)"
+                  />
+                </td>
                 <td>
                   <div class="doc-cell">
                     <span class="doc-name" :title="record.filename">{{ record.filename }}</span>
@@ -515,36 +823,43 @@ onMounted(async () => {
                   <span v-else class="pill pill-err pill-sm">待补充</span>
                 </td>
                 <td>
-                  <span class="pill pill-sm" :class="`pill-${statusMeta[record.process_status]?.cls || 'gray'}`">
-                    {{ statusMeta[record.process_status]?.label || record.process_status }}
-                  </span>
+  <span class="pill pill-sm" :class="`pill-${regulationStatusClass(record.run_status)}`">
+    {{ regulationStatusLabel(record.run_status, '未提取') }}
+  </span>
                 </td>
-                <td class="r val">{{ record.unit_count }}</td>
-                <td class="r val">{{ record.table_count }}</td>
-                <td class="r val">{{ record.indicators.total }}</td>
+                <td class="r val">{{ record.metrics.pages }}</td>
+                <td class="r val">{{ record.metrics.tables }}</td>
+                <td class="r val">{{ record.metrics.indicators }}</td>
+                <td class="r val">{{ record.metrics.clauses }}</td>
                 <td>
-                  <span class="layer-text mono" title="权威 / 已核验候选 / 未核验候选">
-                    {{ layerText(record) }}
+                  <span class="layer-text mono" title="待核验 / 已发布 / 已丢弃">
+                    {{ record.indicator_review.candidate }} / {{ record.indicator_review.published }} / {{ record.indicator_review.discarded }}
                   </span>
                 </td>
                 <td>
                   <div class="run-cell">
-                    <span class="pill pill-sm" :class="`pill-${runMeta[record.run_status]?.cls || 'gray'}`">
-                      {{ runMeta[record.run_status]?.label || record.run_status }}
-                    </span>
                     <span class="run-time">{{ formatTime(record.last_run_finished_at || record.last_run_started_at) }}</span>
                   </div>
                 </td>
                 <td>
                   <div class="action-row">
                     <button class="btn btn-sec btn-sm" @click="openDetail(record)">详情</button>
+                    <a-tooltip :title="verifyTitle(record)">
+                      <button
+                        class="btn btn-sec btn-sm"
+                        :disabled="!canVerify(record)"
+                        @click="goVerify(record)"
+                      >
+                        核验
+                      </button>
+                    </a-tooltip>
                   <a-tooltip :title="actionTitle(record)">
                     <button
                       class="btn btn-sec btn-sm"
                       :disabled="actionDisabled(record)"
-                      @click="openEnrich(record)"
+                      @click="openDirectConfirm([record.file_id])"
                     >
-                      {{ record.process_status === 'enriched' ? '重跑' : '加工' }}
+                      {{ hasDirectExtracted(record) ? '重新抽取' : '原文提取' }}
                     </button>
                   </a-tooltip>
                   </div>
@@ -592,58 +907,198 @@ onMounted(async () => {
     <div class="note-bar">
       <Info :size="14" />
       <span>
-        自动抽取产物为候选层；专家行与已核验行可支撑限值结论，未核验行仍须标注「需人工对照」。
-        重新加工只刷新候选行，不会覆盖专家权威数据。
+        原文 PDF 直连抽取产物只进入候选层；专家行与已核验行可支撑限值结论，未核验行仍须标注「需人工对照」。
       </span>
     </div>
 
-    <a-modal
-      :open="!!processingFileId"
-      title="确认规范加工"
-      :confirm-loading="enriching"
-      width="620px"
-      ok-text="开始加工"
-      cancel-text="取消"
-      @ok="submitEnrich"
-      @cancel="closeEnrich"
+    <a-drawer
+      :open="directOpen"
+      title="原文直连抽取任务"
+      width="960"
+      class="regulation-direct-drawer"
+      @close="closeDirectJobs"
     >
-      <div class="meta-ident">
-        <span class="name">{{ enrichForm.doc_name || '未命名规范' }}</span>
-        <span class="pill pill-main pill-sm mono">{{ enrichForm.doc_code || '待补充' }}</span>
-        <span class="pill pill-gray pill-sm">technical_standard</span>
-      </div>
-      <div class="meta-form">
-        <div class="fld">
-          <label for="reg-doc-code">标准号 doc_code</label>
-          <a-input id="reg-doc-code" v-model:value="enrichForm.doc_code" placeholder="如 GB 3838-2002" />
-          <p class="fld-help">图谱与指标查询主键，建议与标准原文封面一致。</p>
+      <div class="jobs-panel ewp">
+        <div class="jobs-head">
+          <span class="jobs-total"><b>{{ directTotal }}</b>个任务</span>
+          <span class="jobs-ratio">
+            <i
+              v-for="bucket in directJobBuckets"
+              :key="bucket.key"
+              :class="`ratio-${bucket.key}`"
+              :style="{ width: `${bucket.percent}%` }"
+            ></i>
+          </span>
+          <span v-for="bucket in directJobBuckets" :key="bucket.key" class="jobs-legend">
+            <i :class="`ratio-${bucket.key}`"></i>{{ bucket.label }} {{ bucket.count }}
+          </span>
+          <button class="btn btn-sec btn-sm" style="margin-left: auto" :disabled="directLoading" @click="refreshDirectJobs">
+            <RefreshCw :size="14" />
+            刷新
+          </button>
         </div>
-        <div class="fld">
-          <label for="reg-doc-name">标准名称 doc_name</label>
-          <a-input id="reg-doc-name" v-model:value="enrichForm.doc_name" placeholder="如 地表水环境质量标准" />
-          <p class="fld-help">用于图谱展示、审核对照与检索提示。</p>
+
+        <a-alert v-if="directError && directLoaded" type="error" show-icon :message="directError" class="jobs-alert" />
+        <div v-if="directLoading && !directLoaded" class="jobs-state">
+          <a-spin />
+          <span>正在加载原文直连抽取任务…</span>
         </div>
-        <div class="fld">
-          <label for="reg-doc-type">文档类型</label>
-          <a-select id="reg-doc-type" v-model:value="enrichForm.doc_type">
-            <a-select-option value="technical_standard">技术规范/标准</a-select-option>
-            <a-select-option value="law">法律</a-select-option>
-            <a-select-option value="admin_regulation">行政法规</a-select-option>
-            <a-select-option value="ministry_rule">部门规章</a-select-option>
-          </a-select>
-          <p class="fld-help">影响结构单元解析方式。</p>
+        <a-empty v-else-if="directLoaded && !directJobs.length" description="暂无原文直连抽取任务" class="jobs-state" />
+        <div v-else class="job-cards">
+          <div
+            v-for="job in directJobs"
+            :key="job.job_id"
+            class="job-card"
+            :class="`is-${regulationStatusClass(job.status)}`"
+          >
+            <div class="job-top">
+              <span class="pill pill-sm" :class="`pill-${regulationStatusClass(job.status)}`">
+                {{ regulationStatusLabel(job.status) }}
+              </span>
+              <span class="job-code mono">{{ job.doc_code }}</span>
+              <span class="job-name" :title="job.doc_name">{{ job.doc_name }}</span>
+              <span class="job-meta">
+                <span class="job-engine mono">{{ job.engine_id }}</span>
+                <span class="job-file mono" :title="job.file_id">{{ job.file_id }}</span>
+              </span>
+            </div>
+
+            <div v-if="job.status === 'running'" class="job-run-band">
+              <span class="job-run-bar"><i :style="{ width: `${job.progress ?? 0}%` }"></i></span>
+              <span class="job-run-pct mono">{{ job.progress ?? 0 }}%</span>
+              <span class="job-run-elapsed">{{ jobElapsedLabel(job) }}</span>
+            </div>
+
+            <div v-if="job.error_message" class="job-errmsg">{{ job.error_message }}</div>
+
+            <div class="job-foot">
+              <span class="job-yield">
+                <span><b>{{ job.total_pages ?? '—' }}</b><small>页</small></span>
+                <span><b>{{ job.total_tables ?? '—' }}</b><small>表</small></span>
+                <span><b>{{ job.total_clauses ?? '—' }}</b><small>条款</small></span>
+              </span>
+              <span class="job-when mono">
+                <template v-if="job.started_at">
+                  {{ formatClock(job.started_at) }}
+                  <template v-if="job.finished_at">→ {{ formatClock(job.finished_at) }}</template>
+                </template>
+                <template v-else>未开始</template>
+              </span>
+              <span v-if="jobDurationLabel(job)" class="job-dur mono">{{ jobDurationLabel(job) }}</span>
+              <span class="job-foot-acts">
+                <button class="btn btn-sec btn-sm" @click="openDirectDetail(job)">查看</button>
+                <button
+                  v-if="['queued', 'running'].includes(job.status)"
+                  class="btn btn-txt btn-sm"
+                  :disabled="cancelingDirectIds.has(job.job_id)"
+                  @click="cancelDirectJob(job)"
+                >
+                  {{ cancelingDirectIds.has(job.job_id) ? '取消中…' : '取消' }}
+                </button>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="meta-warn">
-        <Info :size="14" style="flex: none; margin-top: 3px" />
-        <span>将读取知识库 chunk，解析结构单元、分类表格并抽取候选指标；已有专家手工行时会直接拒绝加工。</span>
+    </a-drawer>
+
+    <a-modal
+      :open="directConfirmOpen"
+      :title="directConfirmTitle"
+      width="560px"
+      :confirm-loading="directCreating"
+      ok-text="开始抽取"
+      cancel-text="取消"
+      @ok="confirmDirectExtraction"
+      @cancel="closeDirectConfirm"
+    >
+      <div class="direct-confirm">
+        <p class="direct-confirm-scope">
+          将对 <b>{{ directConfirmRecords.length }}</b> 份规范执行文件解析与数据抽取：
+        </p>
+        <div class="direct-confirm-list">
+          <div v-for="record in directConfirmRecords" :key="record.file_id" class="direct-confirm-item">
+            <span class="job-code mono">{{ directConfirmDocCode(record) }}</span>
+            <span class="direct-confirm-name" :title="record.filename">{{ record.filename }}</span>
+          </div>
+        </div>
+        <div class="direct-confirm-warn">
+          <Info :size="14" />
+          <span>
+            将从原文 PDF 解析候选页、表格与条款，产物仅进入候选层，专家权威与已核验行不受影响。
+            任务提交后可在「任务记录」中查看进度或取消。
+          </span>
+        </div>
       </div>
+    </a-modal>
+
+    <a-modal
+      :open="directDetailOpen"
+      :title="`原文直连抽取结果 · ${directDetail?.doc_code || ''}`"
+      width="1280px"
+      centered
+      wrap-class-name="regulation-direct-result-modal"
+      :footer="null"
+      @cancel="directDetailOpen = false"
+    >
+      <a-spin :spinning="directDetailLoading">
+        <div v-if="directDetail" class="direct-detail">
+          <div class="detail-metrics">
+            <div><small>状态</small><b>{{ regulationStatusLabel(directDetail.status) }}</b></div>
+            <div><small>引擎</small><b class="mono">{{ directDetail.engine_id }}</b></div>
+            <div><small>候选页</small><b>{{ directDetail.candidate_pages?.length || 0 }}</b></div>
+            <div><small>表格候选</small><b>{{ directDetail.tables?.length || 0 }}</b></div>
+            <div><small>条款候选</small><b>{{ directDetail.clauses?.length || 0 }}</b></div>
+            <div><small>进度</small><b>{{ directDetail.progress ?? 0 }}%</b></div>
+          </div>
+
+          <a-alert
+            v-if="directDetail.error_message"
+            type="error"
+            show-icon
+            :message="directDetail.error_message"
+            class="direct-alert"
+          />
+
+          <div class="direct-section">
+            <h3>表格候选</h3>
+            <div v-for="(table, index) in directDetail.tables" :key="table.id || index" class="direct-table">
+              <div class="direct-table-head">
+                <b>{{ table.unit_no }} {{ table.title }}</b>
+                <span class="pill pill-sm" :class="`pill-${regulationTableRoleClass(table.table_role)}`">
+                  {{ regulationTableRoleLabel(table.table_role) }}
+                </span>
+                <span class="hd-sub">
+                  页 {{ table.page_numbers?.join('、') }} · {{ table.row_count }} 行
+                </span>
+              </div>
+              <div class="direct-table-html" v-html="sanitizedTableHtml(table.table_html)"></div>
+            </div>
+            <div v-if="!directDetail.tables?.length" class="group-empty">本任务候选页未识别出表格。</div>
+          </div>
+
+          <div class="direct-section">
+            <h3>条款候选</h3>
+            <div v-for="clause in directDetail.clauses" :key="clause.id" class="direct-clause">
+              <div class="direct-clause-head">
+                <b class="mono">{{ clause.clause_no }}</b>
+                <span>{{ clause.title }}</span>
+                <span class="hd-sub">页 {{ clause.page_number }} · 规范性词 {{ clause.requirement_hits }}</span>
+              </div>
+              <p>{{ clause.content }}</p>
+            </div>
+            <div v-if="!directDetail.clauses?.length" class="group-empty">本任务候选页未识别出条款要求。</div>
+          </div>
+        </div>
+      </a-spin>
     </a-modal>
 
     <a-modal
       :open="detailOpen"
       :title="detail?.file?.filename || '加工详情'"
       width="1560px"
+      centered
+      wrap-class-name="regulation-detail-modal"
       :footer="null"
       @cancel="closeDetail"
     >
@@ -651,7 +1106,6 @@ onMounted(async () => {
         <template v-if="detail">
           <div class="detail-body">
             <div class="pdf-pane">
-              <div class="pdf-pane-head">原文预览</div>
               <div v-if="pdfLoading" class="pdf-placeholder">加载原文中…</div>
               <div v-else-if="pdfError" class="pdf-placeholder pdf-error">{{ pdfError }}</div>
               <iframe
@@ -665,156 +1119,118 @@ onMounted(async () => {
 
             <div class="detail-main">
           <div class="meta-ident">
-            <span class="name">{{ detail.doc_codes[0] || '未编号' }}</span>
+            <span class="name">{{ detail.doc_codes[0] || latestRecordJob?.doc_code || '未编号' }}</span>
             <span
               class="pill pill-sm"
-              :class="`pill-${runMeta[detail.latest_run?.status || 'none']?.cls || 'gray'}`"
+              :class="`pill-${regulationStatusClass(latestRecordJob?.status || 'not_extracted')}`"
             >
-              {{ runMeta[detail.latest_run?.status || 'none']?.label || '未加工' }}
+              {{ regulationStatusLabel(latestRecordJob?.status || 'not_extracted', '未提取') }}
             </span>
             <span class="dim mono">
-              最近加工：{{ formatTime(detail.latest_run?.started_at) }}
+              最近提取：{{ formatTime(latestRecordJob?.started_at) }}
             </span>
           </div>
 
           <div class="detail-metrics">
-            <div><small>结构单元</small><b>{{ detail.units.length }}</b></div>
-            <div><small>表格</small><b>{{ tableUnitCount }}</b></div>
-            <div><small>已拆行</small><b>{{ structuredRowCount }}</b></div>
-            <div><small>限值行</small><b>{{ detail.indicators.length }}</b></div>
-            <div><small>分类行</small><b>{{ taxonomyRows.length }}</b></div>
-            <div><small>运行次数</small><b>{{ detail.runs.length }}</b></div>
+            <div><small>状态</small><b>{{ regulationStatusLabel(latestRecordJob?.status || 'not_extracted', '未提取') }}</b></div>
+            <div><small>候选页</small><b>{{ recordDirectMetrics.pages }}</b></div>
+            <div><small>表格候选</small><b>{{ recordDirectMetrics.tables }}</b></div>
+            <div><small>指标候选</small><b>{{ recordDirectMetrics.indicators }}</b></div>
+            <div><small>条款候选</small><b>{{ recordDirectMetrics.clauses }}</b></div>
+            <div><small>进度</small><b>{{ latestRecordJob?.progress ?? 0 }}%</b></div>
           </div>
 
+          <a-alert
+            v-if="detailDirectError"
+            type="error"
+            show-icon
+            :message="detailDirectError"
+            class="detail-direct-alert"
+          />
+
           <a-tabs v-model:activeKey="detailTab">
-            <a-tab-pane key="units" tab="结构单元">
+            <a-tab-pane key="tables" tab="表格候选">
               <div class="detail-scroll detail-table-wrap">
-                <table class="tbl detail-table">
-                  <thead>
-                    <tr>
-                      <th style="width: 64px">#</th>
-                      <th style="width: 90px">条款 / 表</th>
-                      <th style="width: 82px">类型</th>
-                      <th style="width: 82px">角色</th>
-                      <th>标题 / 内容片段</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(unit, index) in detail.units" :key="`${unit.chunk_id}-${unit.unit_no}`">
-                      <td class="mono muted">{{ index + 1 }}</td>
-                      <td class="mono code">{{ unit.unit_no }}</td>
-                      <td>
-                        <span class="type-pill">{{ unit.unit_type }}</span>
-                      </td>
-                      <td>{{ unit.table_role || '—' }}</td>
-                      <td class="detail-title" :title="unit.title">{{ unit.title }}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div v-if="!directDetailForRecord" class="group-empty">
+                  暂无原文 PDF 直连抽取结果。点击「原文提取」从原文创建候选证据。
+                </div>
+                <template v-else>
+                  <div v-for="(table, index) in directDetailForRecord.tables" :key="table.id || index" class="direct-table">
+                    <div class="direct-table-head">
+                      <b>{{ table.unit_no }} {{ table.title }}</b>
+                      <span class="pill pill-sm" :class="`pill-${regulationTableRoleClass(table.table_role)}`">
+                        {{ regulationTableRoleLabel(table.table_role) }}
+                      </span>
+                      <span class="hd-sub">页 {{ table.page_numbers?.join('、') || '—' }} · {{ table.row_count }} 行</span>
+                    </div>
+                    <div class="direct-table-html" v-html="sanitizedTableHtml(table.table_html)"></div>
+                  </div>
+                  <div v-if="!directDetailForRecord.tables?.length" class="group-empty">候选页未识别出表格。</div>
+                </template>
               </div>
             </a-tab-pane>
-            <a-tab-pane key="taxonomy" tab="结构化表格">
-              <div style="margin-bottom: 12px">
-                <a-input-search
-                  v-model:value="taxonomyQuery"
-                  placeholder="按代码 / 名称 / 含义搜索（如 0102 或 水浇地）"
-                  style="max-width: 360px"
-                  allow-clear
-                />
-              </div>
 
-              <div class="group">
-                <div class="group-head">
-                  <span class="g-name">限值表</span>
-                  <span class="role-chip">limit</span>
-                  <span class="g-n">{{ detail.indicators.length }} 行</span>
-                  <span class="g-n">核验: expert {{ indicatorLayerCounts.expert }} / reviewed {{ indicatorLayerCounts.reviewed }} / candidate {{ indicatorLayerCounts.candidate }}</span>
-                </div>
-                <div v-if="detail.indicators.length" class="detail-scroll">
+            <a-tab-pane key="indicators" tab="指标候选">
+              <div class="detail-scroll">
+                <div v-if="directDetailForRecord?.indicators?.length" class="detail-table-wrap">
                   <table class="tbl detail-table">
                     <thead>
                       <tr>
-                        <th style="width: 140px">污染物 / 因子</th>
+                        <th style="width: 150px">污染物 / 因子</th>
                         <th>指标</th>
-                        <th class="r" style="width: 110px">限值</th>
-                        <th style="width: 70px">单位</th>
-                        <th>条件</th>
-                        <th style="width: 80px">层级</th>
-                        <th style="width: 80px">来源表</th>
+                        <th class="r" style="width: 96px">限值</th>
+                        <th style="width: 84px">单位</th>
+                        <th>条件 / 类别 / 周期</th>
+                        <th style="width: 92px">状态</th>
+                        <th style="width: 88px">页码</th>
                       </tr>
                     </thead>
                     <tbody>
-                      <tr v-for="item in detail.indicators" :key="item.id">
+                      <tr v-for="item in directDetailForRecord.indicators" :key="item.id">
                         <td>{{ item.pollutant }}</td>
                         <td>{{ item.metric }}</td>
                         <td class="r val">{{ item.limit_value }}</td>
-                        <td>{{ item.unit }}</td>
-                        <td>{{ item.condition || item.category || item.period || '—' }}</td>
-                        <td><span class="pill pill-sm" :class="`pill-${item.layer === 'authority' ? 'ok' : item.layer === 'reviewed' ? 'main' : 'gray'}`">{{ item.layer }}</span></td>
-                        <td class="mono">{{ item.unit_no }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <div v-else class="group-empty">本文档无限值行。限值类表格拆行后在此按 因子 / 限值 / 单位 / 条件 展示并带专家核验层标记。</div>
-              </div>
-
-              <div class="group">
-                <div class="group-head">
-                  <span class="g-name">分类编码表</span>
-                  <span class="role-chip">taxonomy</span>
-                  <span class="g-n">{{ taxonomyRowsFiltered.length }} 行（去重后共 {{ taxonomyRows.length }}）</span>
-                </div>
-                <div v-if="taxonomyRowsFiltered.length" class="detail-scroll">
-                  <table class="tbl detail-table tax-table">
-                    <thead>
-                      <tr>
-                        <th style="width: 90px">类别代码</th>
-                        <th style="width: 180px">名称</th>
-                        <th style="width: 90px">上级</th>
-                        <th style="width: 100px">来源表</th>
-                        <th>含义（点击行展开全文）</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr
-                        v-for="row in taxonomyRowsFiltered"
-                        :key="row.code"
-                        :class="{ 'lv1-row': isLevelOne(row) }"
-                        @click="toggleMeaning(row.code)"
-                      >
-                        <td class="mono lv-code">{{ row.code }}</td>
-                        <td class="lv-name">{{ row.name || '—' }}</td>
-                        <td class="mono muted">{{ row.parent_code || '—' }}</td>
-                        <td class="mono muted">{{ row.unit_no || '—' }}</td>
-                        <td class="muted">
-                          <div class="meaning-cell" :class="{ open: expandedCodes.has(row.code) }">{{ row.meaning || '—' }}</div>
+                        <td>{{ item.unit || '—' }}</td>
+                        <td>{{ [item.condition, item.category, item.period].filter(Boolean).join(' / ') || '—' }}</td>
+                        <td>
+                          <span class="pill pill-sm" :class="`pill-${pdfDirectIndicatorStatusClass(item.status)}`">
+                            {{ pdfDirectIndicatorStatusLabel(item.status) }}
+                          </span>
                         </td>
+                        <td class="mono">{{ item.page_numbers?.join('、') || '—' }}</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
-                <div v-else class="group-empty">本文档未结构化出分类编码表（非分类学表或未加工）。</div>
-                <div v-if="unclassifiedTableCount" class="group-empty" style="margin-top: 10px">
-                  另有 <b>{{ unclassifiedTableCount }}</b> 张 other / 未分类表：仅检索不结构化（清单见「结构单元」tab）。
-                </div>
+                <div v-else class="group-empty">暂无指标候选；限值类表格识别通过后会在治理端人工核验。</div>
               </div>
             </a-tab-pane>
-            <a-tab-pane key="runs" tab="运行记录">
-              <div class="run-list">
-                <div v-for="run in detail.runs" :key="run.run_id" class="run-card">
-                  <div>
-                    <span class="mono">{{ run.run_id }}</span>
-                    <span class="pill pill-sm" :class="`pill-${runMeta[run.status]?.cls || 'gray'}`">{{ runMeta[run.status]?.label }}</span>
+
+            <a-tab-pane key="clauses" tab="条款候选">
+              <div class="detail-scroll">
+                <div v-for="clause in directDetailForRecord?.clauses || []" :key="clause.id" class="direct-clause">
+                  <div class="direct-clause-head">
+                    <b class="mono">{{ clause.clause_no }}</b>
+                    <span>{{ clause.title }}</span>
+                    <span class="hd-sub">页 {{ clause.page_number }} · 规范性词 {{ clause.requirement_hits }}</span>
                   </div>
-                  <div class="run-meta">
-                    {{ formatTime(run.started_at) }} → {{ formatTime(run.finished_at) }} · {{ run.started_by }}
-                  </div>
-                  <div v-if="run.error_message" class="run-error">{{ run.error_message }}</div>
-                  <pre v-if="run.result" class="run-result">{{ JSON.stringify(run.result, null, 2) }}</pre>
+                  <p>{{ clause.content }}</p>
                 </div>
+                <div v-if="!directDetailForRecord?.clauses?.length" class="group-empty">暂无条款候选。</div>
               </div>
-              <a-empty v-if="!detail.runs.length" description="暂无持久化运行记录" />
+            </a-tab-pane>
+
+            <a-tab-pane key="job" tab="任务信息">
+              <div class="detail-scroll">
+                <div v-if="!latestRecordJob" class="group-empty">尚未创建原文 PDF 直连抽取任务。</div>
+                <dl v-else class="record-job-meta">
+                  <div><dt>任务 ID</dt><dd class="mono">{{ latestRecordJob.task_id || '—' }}</dd></div>
+                  <div><dt>抽取引擎</dt><dd class="mono">{{ latestRecordJob.engine_id }}</dd></div>
+                  <div><dt>开始 / 结束</dt><dd>{{ formatTime(latestRecordJob.started_at) }} → {{ formatTime(latestRecordJob.finished_at) }}</dd></div>
+                  <div><dt>进度</dt><dd>{{ latestRecordJob.progress ?? 0 }}%</dd></div>
+                  <div><dt>错误信息</dt><dd>{{ latestRecordJob.error_message || '—' }}</dd></div>
+                </dl>
+              </div>
             </a-tab-pane>
           </a-tabs>
             </div>
@@ -880,7 +1296,7 @@ onMounted(async () => {
 
 .regulation-library .regulation-tbl {
   width: 100%;
-  min-width: 1060px;
+  min-width: 1164px;
   table-layout: fixed;
 
   td {
@@ -952,6 +1368,13 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: nowrap;
+
+  /* fixed 布局下列宽紧张时 flex 子项默认会被压缩导致按钮文字折行 */
+  .btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
 }
 
 .run-time {
@@ -961,14 +1384,10 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-.action-row {
-  flex-wrap: nowrap;
-}
-
 .detail-metrics {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
   margin: 12px 0;
 
   > div {
@@ -988,8 +1407,58 @@ onMounted(async () => {
   }
 }
 
+.detail-direct-alert {
+  margin-bottom: 12px;
+}
+
+/* 直连结果弹窗：固定高度贴近视口，滚动条收进内容区，消除居中布局的上下大片留白 */
+:global(.regulation-direct-result-modal .ant-modal) {
+  max-height: calc(100vh - 48px);
+  padding-bottom: 0;
+}
+
+:global(.regulation-direct-result-modal .ant-modal-content) {
+  height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+}
+
+:global(.regulation-direct-result-modal .ant-modal-body) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.record-job-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+
+  > div {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--gray-200);
+    border-radius: 8px;
+    background: var(--gray-0);
+  }
+
+  dt {
+    margin-bottom: 5px;
+    font-size: 12px;
+    color: var(--color-text-tertiary);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-weight: 600;
+  }
+}
+
 .detail-scroll {
-  max-height: 420px;
+  height: 100%;
+  max-height: none;
   overflow: auto;
 }
 
@@ -1000,6 +1469,7 @@ onMounted(async () => {
 
 .detail-table {
   width: 100%;
+  height: 100%;
   table-layout: fixed;
   min-width: 760px;
 
@@ -1194,6 +1664,8 @@ onMounted(async () => {
 
 /* 结构化表格分组（限值表 / 分类编码表） */
 .group { margin-bottom: 20px; }
+.extract-status-card { margin-bottom: 14px; }
+.extract-table { min-width: 780px; }
 .group-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 .group-head .g-name { font-weight: 600; font-size: 13.5px; }
 .role-chip {
@@ -1225,29 +1697,651 @@ onMounted(async () => {
 
 
 /* 详情弹窗：左 PDF 预览 / 右结构化内容 */
-.detail-body { display: flex; gap: 14px; align-items: stretch; }
+:global(.regulation-detail-modal .ant-modal) {
+  position: static;
+  top: auto;
+  width: calc(100vw - 48px) !important;
+  max-width: none;
+  margin: 0 !important;
+  padding-bottom: 0;
+}
+:global(.regulation-detail-modal .ant-modal-content) {
+  height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+:global(.regulation-detail-modal .ant-modal-body) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+:global(.regulation-detail-modal .ant-spin-nested-loading) {
+  height: 100%;
+  min-height: 0;
+}
+:global(.regulation-detail-modal .ant-spin-container) {
+  height: 100%;
+  min-height: 0;
+}
+.detail-body { display: flex; gap: 14px; align-items: stretch; height: 100%; }
 .pdf-pane { flex: 0 0 46%; min-width: 430px; display: flex; flex-direction: column; }
 .pdf-pane-head {
   font-size: 12.5px; color: #6d7286; font-weight: 600;
   margin-bottom: 6px; letter-spacing: 0.02em;
 }
-.pdf-frame { width: 100%; height: 74vh; border: 1px solid rgba(22, 22, 51, 0.18); border-radius: 8px; background: #525659; }
+.pdf-frame { width: 100%; height: auto; min-height: 0; flex: 1; border: 1px solid rgba(22, 22, 51, 0.18); border-radius: 8px; background: #525659; }
 .pdf-placeholder {
-  height: 74vh; display: flex; align-items: center; justify-content: center;
+  height: auto; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center;
   border: 1px dashed rgba(22, 22, 51, 0.18); border-radius: 8px;
   color: #6d7286; font-size: 13px;
 }
 .pdf-placeholder.pdf-error { color: #b42318; }
-.detail-main { flex: 1 1 0; min-width: 0; overflow-y: auto; max-height: 78vh; padding-right: 4px; }
+.detail-main {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-right: 4px;
+}
+:global(.detail-main .ant-tabs) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+:global(.detail-main .ant-tabs-nav) {
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+:global(.detail-main .ant-tabs-content-holder) {
+  flex: 1;
+  min-height: 0;
+}
+:global(.detail-main .ant-tabs-content) {
+  height: 100%;
+}
+:global(.detail-main .ant-tabs-tabpane) {
+  height: 100%;
+  overflow: hidden;
+}
 @media (max-width: 1100px) {
   .detail-body { flex-direction: column; }
   .pdf-pane { min-width: 0; }
   .pdf-frame, .pdf-placeholder { height: 52vh; }
 }
+
+.selection-cell {
+  width: 42px;
+  text-align: center;
+}
+
+.row-check {
+  cursor: pointer;
+  accent-color: var(--main-600);
+}
+
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--main-100);
+  border-radius: 8px;
+  background: var(--main-50);
+}
+
+.selection-summary {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+
+  b {
+    margin: 0 2px;
+    color: var(--main-600);
+  }
+}
+
+.batch-actions-spacer {
+  flex: 1;
+}
+
+.batch-confirm p {
+  margin: 0 0 4px;
+  color: var(--color-text-secondary);
+}
+
+.batch-contract-note {
+  margin: 0 0 10px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+}
+
+.batch-form-scroll {
+  max-height: 45vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+
+.batch-form {
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  background: var(--gray-50);
+}
+
+.batch-form-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+
+  span {
+    overflow: hidden;
+    color: var(--color-text-tertiary);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.batch-fields {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px 10px;
+  align-items: center;
+
+  label {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+  }
+}
+
+.batch-error {
+  margin-top: 10px;
+}
+
+.jobs-panel {
+  min-height: 100%;
+
+  /* 抽屉 teleport 到 body 后脱离 .ewp 命名空间，本地重建配方作用域；
+     抵消 .ewp 自带页边距，抽屉内边距由 antd drawer body 提供 */
+  &.ewp {
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+  }
+}
+
+/* 直连任务抽屉头：总数 + 状态分段占比条 + 图例（方案 B 任务卡片流） */
+.jobs-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.jobs-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+
+  b {
+    font-size: 20px;
+    font-weight: 650;
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.jobs-ratio {
+  display: inline-flex;
+  width: 200px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--gray-100);
+
+  i {
+    height: 100%;
+  }
+}
+
+.jobs-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+}
+
+.ratio-success { background: var(--color-success-500); }
+.ratio-running { background: var(--main-500); }
+.ratio-queued { background: var(--color-warning-500); }
+.ratio-failed { background: var(--color-error-500); }
+.ratio-other { background: var(--gray-300); }
+
+/* 任务卡片：状态色左肋条快速扫读，一行一任务 */
+.job-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.job-card {
+  position: relative;
+  padding: 12px 16px 11px 20px;
+  border: 1px solid var(--gray-200);
+  border-radius: 10px;
+  background: var(--gray-0);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+
+  &:hover {
+    border-color: var(--main-200);
+    box-shadow: 0 2px 10px rgb(24 24 27 / 6%);
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--gray-300);
+  }
+
+  &.is-ok::before {
+    background: var(--color-success-500);
+  }
+
+  &.is-main::before {
+    background: var(--main-500);
+  }
+
+  &.is-warn::before {
+    background: var(--color-warning-500);
+  }
+
+  &.is-err::before {
+    background: var(--color-error-500);
+  }
+
+  &.is-orange::before {
+    background: var(--second-500);
+  }
+}
+
+.job-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.job-code {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--main-50);
+  color: var(--main-600);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.job-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.job-meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--gray-500);
+}
+
+.job-engine {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--gray-100);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+}
+
+.job-run-band {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.job-run-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--main-100);
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--main-400), var(--main-600), var(--main-400));
+    background-size: 200% 100%;
+    animation: job-run-flow 1.8s linear infinite;
+  }
+}
+
+@keyframes job-run-flow {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* 动效约束：偏好减弱动效时停用流动渐变 */
+@media (prefers-reduced-motion: reduce) {
+  .job-run-bar i {
+    animation: none;
+  }
+}
+
+.job-run-pct {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--main-600);
+}
+
+.job-run-elapsed {
+  flex: none;
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.job-errmsg {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--color-error-50);
+  color: var(--color-error-700);
+  font-size: 12px;
+}
+
+.job-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--gray-150);
+  font-size: 12px;
+}
+
+.job-yield {
+  display: inline-flex;
+  gap: 10px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+
+  b {
+    font-size: 13px;
+    color: var(--color-text);
+  }
+
+  small {
+    margin-left: 2px;
+    font-size: 11px;
+    color: var(--color-text-tertiary);
+  }
+}
+
+.job-when {
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.job-dur {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--gray-100);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+}
+
+.job-foot-acts {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* 原文直连抽取确认框：范围清单 + 候选层语义提示 */
+.direct-confirm-scope {
+  margin: 0;
+  color: var(--color-text-secondary);
+
+  b {
+    margin: 0 2px;
+    color: var(--main-600);
+    font-size: 15px;
+  }
+}
+
+.direct-confirm-list {
+  max-height: 240px;
+  overflow: auto;
+  margin: 10px 0 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+}
+
+.direct-confirm-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+
+  & + .direct-confirm-item {
+    border-top: 1px solid var(--gray-100);
+  }
+}
+
+.direct-confirm-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.direct-confirm-warn {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--main-50);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--main-600);
+  }
+}
+
+.jobs-alert {
+  margin-bottom: 14px;
+}
+
+.jobs-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 180px;
+  color: var(--color-text-tertiary);
+}
+
+.jobs-state-error {
+  padding: 24px;
+  border: 1px solid var(--color-error-100);
+  border-radius: 8px;
+  background: var(--color-error-50);
+}
+
+.jobs-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+}
+
+.jobs-table {
+  min-width: 780px;
+  margin: 0;
+  table-layout: fixed;
+
+  td {
+    height: auto;
+    padding: 10px 12px;
+    vertical-align: top;
+  }
+}
+
+.direct-detail {
+  min-height: 320px;
+}
+
+.direct-alert {
+  margin-bottom: 14px;
+}
+
+.direct-section {
+  margin-bottom: 24px;
+
+  h3 {
+    margin: 0 0 10px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+
+.direct-table {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  background: var(--gray-25);
+}
+
+.direct-table-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+
+  b {
+    font-size: 13px;
+  }
+
+  .hd-sub {
+    margin-left: auto;
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+  }
+}
+
+.direct-table-html {
+  max-height: 420px;
+  overflow: auto;
+
+  /* table_html 经 v-html 注入、不带 scoped 标记，需 :deep 穿透；
+     栅格描边与偶数行弱底色增强可读性，列宽随内容自适应并横向滚动 */
+  :deep(table) {
+    min-width: 720px;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+
+  :deep(th),
+  :deep(td) {
+    padding: 6px 10px;
+    border: 1px solid var(--gray-200);
+    vertical-align: top;
+  }
+
+  :deep(th) {
+    background: var(--gray-50);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  :deep(tr:nth-child(even) td) {
+    background: var(--gray-25);
+  }
+}
+
+.direct-clause {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  background: var(--gray-25);
+
+  p {
+    margin: 6px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+}
+
+.direct-clause-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  b {
+    color: var(--main-600);
+  }
+
+  .hd-sub {
+    margin-left: auto;
+    color: var(--color-text-tertiary);
+    font-size: 12px;
+  }
+}
+
 </style>
 
 
-<style lang="less" src="../components/factory-core/factory-ui.less">
-</style>
+<style lang="less" src="../components/factory-core/factory-ui.less"></style>
 
 

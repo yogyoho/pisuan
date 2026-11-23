@@ -285,6 +285,24 @@ const router = createRouter({
               meta: { keepAlive: false, requiresAuth: true }
             },
             {
+              path: 'regulation-library',
+              name: 'GeneralRegulationLibrary',
+              component: () => import('../views/RegulationLibraryView.vue'),
+              meta: { keepAlive: false, requiresAuth: true, requiresAdmin: true }
+            },
+            {
+              path: 'standard-governance',
+              name: 'GeneralStandardGovernance',
+              component: () => import('../views/StandardGovernanceView.vue'),
+              meta: { keepAlive: false, requiresAuth: true, requiresAdmin: true }
+            },
+            {
+              path: 'quality-report',
+              name: 'GeneralQualityReport',
+              component: () => import('../views/QualityReportView.vue'),
+              meta: { keepAlive: false, requiresAuth: true, requiresAdmin: true }
+            },
+            {
               path: 'prompt-config',
               name: 'DomainFactoryPromptConfig',
               component: () => import('../views/PromptConfigView.vue'),
