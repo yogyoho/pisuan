@@ -217,6 +217,8 @@ const infoStore = useInfoStore()
 const agentStore = useAgentStore()
 
 // 品牌展示数据
+// 登录背景默认图为露天煤矿现场（Wikimedia Commons「Tavan Tolgoi 28.JPG」，公有领域）；
+// 组织配置 login_bg 优先。
 const loginBgImage = computed(() => {
   return infoStore.organization?.login_bg || '/login-bg.jpg'
 })
