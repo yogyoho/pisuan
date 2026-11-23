@@ -31,6 +31,26 @@ TASKER_DEFAULT_TIMEOUT_SECONDS = float(os.getenv("TASKER_DEFAULT_TIMEOUT_SECONDS
 DURABLE_TASK_MAX_RUNNING = 4
 
 
+class TaskNotFoundError(Exception):
+    """请求取消的 durable task 不存在。"""
+
+
+class TaskCancellationUnsupportedError(Exception):
+    """当前 handler 类型/版本没有可重建的取消能力。"""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
+
+
+class TaskNotCancellableError(Exception):
+    """task 已终态或并发离开可取消状态。"""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
+
+
 @dataclass
 class Task:
     id: str
@@ -256,20 +276,32 @@ class Tasker:
 
     async def cancel_task(self, task_id: str) -> Task | None:
         current = await self._repo.get_by_id(task_id)
+        if current is None:
+            raise TaskNotFoundError(task_id)
+        if current.status in TERMINAL_STATUSES:
+            raise TaskNotCancellableError("terminal")
         before_cancel = None
-        if current is not None:
-            handler_version = 1 if current.handler_version is None else int(current.handler_version)
-            try:
-                definition = get_failure_task_definition(current.type, handler_version)
-            except ValueError:
-                return None
-            failure_handler = definition.load_failure_handler()
-            if failure_handler is not None:
-                before_cancel = partial(failure_handler, error="任务已取消")
+        handler_version = 1 if current.handler_version is None else int(current.handler_version)
+        try:
+            definition = get_failure_task_definition(current.type, handler_version)
+            cancel_handler = definition.load_cancel_handler()
+            if cancel_handler is not None:
+                before_cancel = cancel_handler
+            else:
+                failure_handler = definition.load_failure_handler()
+                if failure_handler is not None:
+                    before_cancel = partial(failure_handler, error="任务已取消")
+        except ValueError as exc:
+            reason = (
+                "unsupported_handler_version"
+                if "Unsupported handler version" in str(exc)
+                else "unknown_task_type"
+            )
+            raise TaskCancellationUnsupportedError(reason) from exc
 
         record = await self._repo.request_cancel(task_id, before_cancel=before_cancel)
         if record is None:
-            return None
+            raise TaskNotCancellableError("terminal")
         await publish_task_cancel_signal(task_id)
         return Task.from_dict(record.to_dict())
 
@@ -410,8 +442,11 @@ async def _finish_task_failure(
     message: str,
     error: str,
     failure_handler,
+    cancel_hook=None,
 ) -> None:
-    before_finish = partial(failure_handler, error=error) if failure_handler is not None else None
+    before_finish = cancel_hook if status == "cancelled" and cancel_hook is not None else (
+        partial(failure_handler, error=error) if failure_handler is not None else None
+    )
     await repo.finish_owned(
         task_id,
         worker_id=owner,
@@ -420,6 +455,14 @@ async def _finish_task_failure(
         error=error,
         before_finish=before_finish,
     )
+
+
+def _load_cancel_hook(task_type: str, handler_version: int):
+    """通过 v0 兼容入口解析 explicit cancel hook；未知类型不阻断通用任务。"""
+    try:
+        return get_failure_task_definition(task_type, handler_version).load_cancel_handler()
+    except ValueError:
+        return None
 
 
 async def _publish_pending_after_slot_release() -> None:
@@ -444,8 +487,12 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
         logger.error("Durable Task has unknown Handler metadata: task_id=%s, type=%s", task_id, record.type)
         return
     if record.cancel_requested:
-        failure_handler = definition.load_failure_handler()
-        before_cancel = partial(failure_handler, error="任务已取消") if failure_handler is not None else None
+        cancel_hook = _load_cancel_hook(record.type, handler_version)
+        if cancel_hook is None:
+            failure_handler = definition.load_failure_handler()
+            before_cancel = partial(failure_handler, error="任务已取消") if failure_handler is not None else None
+        else:
+            before_cancel = cancel_hook
         await repo.request_cancel(task_id, before_cancel=before_cancel)
         return
 
@@ -460,12 +507,14 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
     if not claimed or record is None:
         return
 
+    terminalizing = False
     failure_handler = None
     try:
         failure_handler = definition.load_failure_handler()
         success_handler = definition.load_success_handler()
         handler = definition.load_handler()
     except Exception as exc:
+        terminalizing = True
         await _finish_task_failure(
             repo,
             task_id=task_id,
@@ -492,6 +541,7 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
             context._request_cancel("timeout")
             execution.cancel()
             await asyncio.gather(execution, return_exceptions=True)
+            terminalizing = True
             await _finish_task_failure(
                 repo,
                 task_id=task_id,
@@ -503,8 +553,12 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
             )
             return
         result = await execution
+        terminalizing = True
         before_finish = partial(success_handler, result=result) if success_handler is not None else None
-        before_cancel = partial(failure_handler, error="任务已取消") if failure_handler is not None else None
+        cancel_hook = _load_cancel_hook(record.type, handler_version)
+        before_cancel = cancel_hook if cancel_hook is not None else (
+            partial(failure_handler, error="任务已取消") if failure_handler is not None else None
+        )
         await repo.finish_owned(
             task_id,
             worker_id=owner,
@@ -519,6 +573,7 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
             execution.cancel()
         await asyncio.gather(execution, return_exceptions=True)
         if context.cancellation_reason == "cancelled":
+            terminalizing = True
             await _finish_task_failure(
                 repo,
                 task_id=task_id,
@@ -527,6 +582,7 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
                 message="任务已取消",
                 error="任务已取消",
                 failure_handler=failure_handler,
+                cancel_hook=_load_cancel_hook(record.type, handler_version),
             )
         elif context.cancellation_reason != "lease_lost":
             shutdown_error = "worker_shutdown: worker 停止时任务中断"
@@ -540,16 +596,24 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
         if asyncio.current_task() is not None and asyncio.current_task().cancelling():
             raise
     except Exception as exc:
-        logger.exception("Durable task failed: task_id=%s, type=%s", task_id, record.type)
-        await _finish_task_failure(
-            repo,
-            task_id=task_id,
-            owner=owner,
-            status="failed",
-            message="任务执行失败",
-            error=str(exc),
-            failure_handler=failure_handler,
-        )
+        if terminalizing:
+            logger.exception(
+                "Owned task terminalization already attempted; no retry: task_id=%s, type=%s",
+                task_id,
+                record.type,
+            )
+        else:
+            terminalizing = True
+            logger.exception("Durable task failed: task_id=%s, type=%s", task_id, record.type)
+            await _finish_task_failure(
+                repo,
+                task_id=task_id,
+                owner=owner,
+                status="failed",
+                message="任务执行失败",
+                error=str(exc),
+                failure_handler=failure_handler,
+            )
     finally:
         heartbeat.cancel()
         cancel_watcher.cancel()
@@ -561,4 +625,13 @@ async def process_task(ctx: dict[str, Any], task_id: str) -> None:
 tasker = Tasker()
 
 
-__all__ = ["process_task", "tasker", "Task", "TaskContext", "Tasker"]
+__all__ = [
+    "process_task",
+    "tasker",
+    "Task",
+    "TaskContext",
+    "Tasker",
+    "TaskNotFoundError",
+    "TaskCancellationUnsupportedError",
+    "TaskNotCancellableError",
+]

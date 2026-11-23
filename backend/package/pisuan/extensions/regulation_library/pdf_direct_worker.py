@@ -1,0 +1,192 @@
+"""原文 PDF 直连抽取 durable task 编排。"""
+
+from __future__ import annotations
+
+import asyncio
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from pisuan.extensions.regulation_library import pdf_direct_job_service as job_service
+from pisuan.extensions.regulation_library.enrichment_service import EnrichRunStateError
+from pisuan.extensions.regulation_library.indicator_extractor import extract_indicators
+from pisuan.extensions.regulation_library.pdf_direct_extraction import extract_pdf_file
+from pisuan.extensions.regulation_library.table_role_classifier import TableRoleClassifier
+from pisuan.services.task_registry import TaskHookOutcome
+from pisuan.utils import logger
+
+
+async def run_pdf_direct_extract(context) -> dict[str, Any]:
+    job_id = str(context.payload.get("job_id") or "")
+    if not job_id:
+        raise ValueError("直连抽取 job_id 缺失")
+    job = await job_service.get_pdf_extract_job(job_id)
+    if job is None:
+        raise ValueError(f"直连抽取任务不存在: {job_id}")
+    if job["status"] != "queued":
+        raise ValueError(f"直连抽取任务不是 queued 状态: {job_id}")
+
+    try:
+        await context.raise_if_cancelled()
+    except asyncio.CancelledError:
+        await _converge_cancelled(job_id, context.task_id)
+        raise
+
+    await job_service.mark_pdf_extract_running(
+        job_id,
+        expected_task_id=context.task_id,
+    )
+    await context.set_progress(5.0, "开始原文 PDF 直连抽取")
+
+    page_markdown: dict[int, str] = {}
+    try:
+        with tempfile.TemporaryDirectory(prefix=f"regulation-pdf-{job_id}-") as temp_dir:
+            report = await extract_pdf_file(
+                job["file_id"],
+                output_dir=Path(temp_dir),
+                max_pages=4,
+                engine_id=job["engine_id"],
+                doc_code=job["doc_code"],
+                page_markdown_sink=page_markdown,
+            )
+        await _classify_and_extract_indicator_candidates(
+            report,
+            doc_code=job["doc_code"],
+        )
+        await context.set_progress(90.0, "原文解析完成，写入候选层")
+        summary = await job_service.persist_pdf_extract_results(
+            job_id,
+            expected_task_id=context.task_id,
+            report=report,
+            page_markdown=page_markdown,
+        )
+    except asyncio.CancelledError:
+        await _converge_cancelled(job_id, context.task_id)
+        raise
+    except Exception as exc:
+        await _converge_failed(job_id, str(exc), context.task_id)
+        raise
+
+    try:
+        await context.raise_if_cancelled()
+    except asyncio.CancelledError:
+        await _converge_cancelled(job_id, context.task_id)
+        raise
+
+    result = {"job_id": job_id, **summary, "engine_id": job["engine_id"]}
+    await finish_pdf_direct_extract(
+        job_id,
+        "success",
+        result=result,
+        expected_task_id=context.task_id,
+    )
+    await context.set_progress(100.0, "原文直连抽取完成")
+    await context.set_result(result)
+    return result
+
+
+async def finish_pdf_direct_extract(
+    job_id: str,
+    status: str,
+    *,
+    expected_task_id: str,
+    error_message: str | None = None,
+    result: dict | None = None,
+) -> None:
+    """委托候选层服务收敛 job 终态。"""
+    await job_service.finish_pdf_extract_job(
+        job_id,
+        status,
+        expected_task_id=expected_task_id,
+        error_message=error_message,
+        result=result,
+    )
+
+
+async def fail_pdf_direct_extract(session, task_record, error: str):
+    """durable task 失败时同步收敛直连抽取 job。"""
+    job_id = (task_record.payload or {}).get("job_id")
+    if not job_id:
+        return None
+    try:
+        await job_service.finish_pdf_extract_job(
+            job_id,
+            "failed",
+            expected_task_id=task_record.id,
+            error_message=error,
+        )
+        return TaskHookOutcome(status="failed", message="原文直连抽取失败")
+    except ValueError:
+        job = await job_service.get_pdf_extract_job_status(job_id, task_record.id)
+        if job is None:
+            return None
+        if job["status"] in {"success", "partial"}:
+            return TaskHookOutcome(status="success", message="原文直连抽取已完成")
+        if job["status"] in {"failed", "conflict"}:
+            return TaskHookOutcome(status="failed", message="原文直连抽取失败")
+        return None
+
+
+async def cancel_pdf_direct_extract(session, task_record):
+    """durable task 取消时同步收敛直连抽取 job。"""
+    job_id = (task_record.payload or {}).get("job_id")
+    if not job_id:
+        return None
+    job = await job_service.get_pdf_extract_job_status(job_id, task_record.id)
+    if job and job["status"] in {"success", "partial"}:
+        return TaskHookOutcome(status="success", message="原文直连抽取已完成")
+    try:
+        cancelled = await job_service.cancel_pdf_extract_job(
+            job_id,
+            expected_task_id=task_record.id,
+        )
+    except Exception as exc:
+        logger.exception("原文直连抽取取消收敛失败")
+        raise exc
+    if not cancelled:
+        return None
+    return TaskHookOutcome(status="cancelled", message="原文直连抽取已取消")
+
+
+async def _converge_cancelled(job_id: str, task_id: str) -> None:
+    try:
+        await job_service.cancel_pdf_extract_job(job_id, expected_task_id=task_id)
+    except Exception:
+        logger.exception("原文直连抽取取消收敛失败；继续传播取消")
+
+
+async def _converge_failed(job_id: str, error: str, task_id: str) -> None:
+    try:
+        await job_service.finish_pdf_extract_job(
+            job_id,
+            "failed",
+            expected_task_id=task_id,
+            error_message=error,
+        )
+    except Exception:
+        logger.exception("原文直连抽取失败收敛失败；继续传播原始异常")
+
+
+async def _classify_and_extract_indicator_candidates(report, *, doc_code: str) -> None:
+    """对表格候选做角色判别；limit 表继续抽取指标候选。"""
+    classifier = TableRoleClassifier()
+    for table in report.tables:
+        try:
+            if table.table_role == "review_pending":
+                table.table_role = await classifier.classify(
+                    doc_code,
+                    table.unit_no,
+                    table.title,
+                    table.table_html,
+                )
+            if table.table_role != "limit":
+                continue
+            table.indicators = await extract_indicators(
+                doc_code,
+                table.unit_no,
+                table.table_html,
+            )
+        except Exception as exc:
+            message = f"表格候选解析失败 {table.unit_no}: {exc}"
+            report.errors.append(message)
+            logger.warning(message)

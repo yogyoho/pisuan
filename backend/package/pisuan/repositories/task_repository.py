@@ -9,6 +9,8 @@ from sqlalchemy.exc import IntegrityError
 
 from pisuan.storage.postgres.manager import pg_manager
 from pisuan.storage.postgres.models_business import TaskRecord
+from pisuan.services.task_registry import TaskHookOutcome
+from pisuan.utils.logging_config import logger
 
 TERMINAL_TASK_STATUSES = {"success", "failed", "cancelled"}
 _UNSET = object()
@@ -313,8 +315,8 @@ class TaskRepository:
         message: str,
         result: Any = _UNSET,
         error: str | None = None,
-        before_finish: Callable[[Any, TaskRecord], Awaitable[None]] | None = None,
-        before_cancel: Callable[[Any, TaskRecord], Awaitable[None]] | None = None,
+        before_finish: Callable[[Any, TaskRecord], Awaitable[TaskHookOutcome | None]] | None = None,
+        before_cancel: Callable[[Any, TaskRecord], Awaitable[TaskHookOutcome | None]] | None = None,
         now: datetime | None = None,
     ) -> bool:
         """由当前 owner 提交终态并释放执行权。"""
@@ -325,15 +327,65 @@ class TaskRepository:
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
                 return False
+            hook_status = None
+            hook_message = None
+            hook_error = None
             if record.cancel_requested and status != "cancelled":
-                status = "cancelled"
-                message = "任务已取消"
-                result = _UNSET
                 cancel_hook = before_cancel or before_finish
                 if cancel_hook is not None:
-                    await cancel_hook(session, record)
+                    try:
+                        outcome = await cancel_hook(session, record)
+                    except Exception as exc:
+                        logger.exception("Durable task terminal hook failed: task_id=%s", task_id)
+                        hook_error = str(exc)
+                    else:
+                        if outcome is not None and not isinstance(outcome, TaskHookOutcome):
+                            raise TypeError("Task cancel hook must return TaskHookOutcome or None")
+                        if not isinstance(outcome, TaskHookOutcome):
+                            hook_status = None
+                        elif outcome.status not in TERMINAL_TASK_STATUSES:
+                            raise ValueError(
+                                "TaskHookOutcome.status 必须是 success/failed/cancelled: "
+                                f"got {outcome.status!r}"
+                            )
+                        else:
+                            hook_status = outcome.status
+                            hook_message = outcome.message
+                if hook_status is None:
+                    if hook_error is not None:
+                        status = "failed"
+                        message = "终态 hook 执行失败"
+                        error = f"terminal hook failed: {hook_error}"
+                        result = _UNSET
+                    else:
+                        status = "cancelled"
+                        message = "任务已取消"
+                        result = _UNSET
+                else:
+                    status = hook_status
+                    message = hook_message
             elif before_finish is not None:
-                await before_finish(session, record)
+                try:
+                    outcome = await before_finish(session, record)
+                except Exception as exc:
+                    logger.exception("Durable task terminal hook failed: task_id=%s", task_id)
+                    status = "failed"
+                    message = "终态 hook 执行失败"
+                    error = f"terminal hook failed: {exc}"
+                    result = _UNSET
+                else:
+                    if outcome is not None and not isinstance(outcome, TaskHookOutcome):
+                        raise TypeError("Task finish hook must return TaskHookOutcome or None")
+                    if not isinstance(outcome, TaskHookOutcome):
+                        hook_status = None
+                    elif outcome.status not in TERMINAL_TASK_STATUSES:
+                        raise ValueError(
+                            "TaskHookOutcome.status 必须是 success/failed/cancelled: "
+                            f"got {outcome.status!r}"
+                        )
+                    else:
+                        status = outcome.status
+                        message = outcome.message
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
                 await session.rollback()

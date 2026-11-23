@@ -128,6 +128,13 @@ system_options = Option(
                 "default": "",
                 "des": "环评文件库 canonical md 推送的目标知识库（kb_xxx）；留空=未绑定",
             },
+            {
+                "key": "regulation_library_kb_id",
+                "label": "标准规范库知识库 ID",
+                "type": "string",
+                "default": "",
+                "des": "标准规范库加工使用的目标知识库（kb_xxx）；留空=未绑定",
+            },
         ],
     },
 )

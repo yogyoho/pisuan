@@ -65,6 +65,9 @@ class FakeMappings:
     def __init__(self, rows):
         self._rows = rows
 
+    def mappings(self):
+        return self
+
     def all(self):
         return [SimpleNamespace(_mapping=r) for r in self._rows]
 
@@ -77,12 +80,14 @@ class FakeRowcount:
 class StubSession:
     """假会话：按 SQL 关键词路由预置结果，全部语句留痕 (sql, params)。"""
 
-    def __init__(self, chunks=(), indicator_rows=(), distinct_codes=(), expert_count=0, delete_rowcount=1):
+    def __init__(self, chunks=(), indicator_rows=(), distinct_codes=(), expert_count=0, delete_rowcount=1,
+                 protected_rows=()):
         self.chunks = list(chunks)
         self.indicator_rows = list(indicator_rows)
         self.distinct_codes = list(distinct_codes)
         self.expert_count = expert_count
         self.delete_rowcount = delete_rowcount
+        self.protected_rows = list(protected_rows)
         self.statements = []
 
     async def execute(self, stmt, params=None):
@@ -95,6 +100,8 @@ class StubSession:
             return FakeScalar(self.expert_count)
         if "distinct doc_code" in low:
             return FakeTuples([(c,) for c in self.distinct_codes])
+        if "from standard_indicators" in low and "source = 'enrich'" in low:
+            return FakeMappings(self.protected_rows)
         if low.startswith("select doc_code"):
             return FakeMappings(self.indicator_rows)
         if low.startswith("delete"):
@@ -132,7 +139,14 @@ async def _noop():
 
 def test_ddl_adds_verification_columns_idempotent():
     stmts = [s.strip() for s in _DDL.strip().split(";") if s.strip()]
-    assert all("IF NOT EXISTS" in s for s in stmts)  # 全部语句可重复执行
+    def _reexecutable(s: str) -> bool:
+        u = s.upper()
+        if "IF NOT EXISTS" in u or "IF EXISTS" in u:
+            return True
+        # 有界数据回填（带 WHERE 的 UPDATE）可重复执行且收敛
+        return u.startswith("UPDATE") and " WHERE " in u
+
+    assert all(_reexecutable(s) for s in stmts)  # 全部语句可重复执行
     assert any("ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ" in s for s in stmts)
     assert any("ADD COLUMN IF NOT EXISTS verified_by TEXT" in s for s in stmts)
     assert any("ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'enrich'" in s for s in stmts)

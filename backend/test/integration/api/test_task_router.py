@@ -8,8 +8,48 @@ import asyncio
 import uuid
 
 import pytest
+from sqlalchemy import text
 
+import httpx
+from pisuan.storage.postgres.manager import pg_manager
+from pisuan.storage.postgres.models_business import TaskRecord
+from pisuan.services import task_service as task_service_module
+from pisuan.utils.datetime_utils import utc_now_naive
+from server.main import app
+from server.utils.auth_middleware import get_admin_user
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
+
+
+@pytest.fixture
+async def admin_client(monkeypatch: pytest.MonkeyPatch):
+    """Expose the real task router with only admin identity supplied locally."""
+    async with pg_manager.get_async_session_context() as session:
+        admin_operator_id = (
+            await session.execute(text("SELECT id FROM users WHERE role = 'superadmin' ORDER BY id LIMIT 1"))
+        ).scalar_one()
+
+    async def provide_admin():
+        return type(
+            "AdminUser",
+            (),
+            {
+                "id": admin_operator_id,
+                "uid": "task-router-admin",
+                "username": "task-router-admin",
+                "department_id": "task-router-admin",
+                "role": "superadmin",
+            },
+        )()
+
+    async def suppress_task_publication(task_id: str) -> None:
+        return None
+
+    app.dependency_overrides[get_admin_user] = provide_admin
+    monkeypatch.setattr(task_service_module, "publish_task", suppress_task_publication)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+    app.dependency_overrides.pop(get_admin_user, None)
 
 
 async def test_task_routes_require_admin(test_client, standard_user):
@@ -38,10 +78,52 @@ async def test_admin_can_list_tasks(test_client, admin_headers):
     assert isinstance(payload["summary"], dict)
 
 
-async def test_cancel_unknown_task_returns_client_error(test_client, admin_headers):
-    """Cancelling a non-existent task should surface a 400 response."""
-    response = await test_client.post("/api/tasks/not-real/cancel", headers=admin_headers)
-    assert response.status_code == 400, response.text
+async def test_cancel_unknown_task_returns_client_error(admin_client: httpx.AsyncClient):
+    """Cancelling a non-existent task should surface a 404 response."""
+    response = await admin_client.post("/api/tasks/not-real/cancel")
+    assert response.status_code == 404, response.text
+
+
+async def test_cancel_unsupported_task_returns_conflict_and_is_non_mutating(admin_client: httpx.AsyncClient):
+    """Unsupported cancel capability must fail closed without touching task state."""
+    task_id = uuid.uuid4().hex
+    async with pg_manager.get_async_session_context() as session:
+        session.add(
+            TaskRecord(
+                id=task_id,
+                name="unsupported cancel",
+                type="knowledge_parse",
+                status="pending",
+                message="waiting",
+                handler_version=2,
+                created_at=utc_now_naive(),
+                updated_at=utc_now_naive(),
+            )
+        )
+
+    try:
+        response = await admin_client.post(f"/api/tasks/{task_id}/cancel")
+        assert response.status_code == 409, response.text
+        assert response.json()["detail"] == "Task cancellation is not supported for this handler version"
+
+        detail = await admin_client.get(f"/api/tasks/{task_id}")
+        assert detail.status_code == 200, detail.text
+        payload = detail.json()["task"]
+        assert payload["status"] == "pending"
+        assert payload["cancel_requested"] is False
+
+        async with pg_manager.get_async_session_context() as session:
+            state = (
+                await session.execute(
+                    text("SELECT status, cancel_requested FROM tasks WHERE id = :task_id"),
+                    {"task_id": task_id},
+                )
+            ).mappings().one()
+        assert state["status"] == "pending"
+        assert state["cancel_requested"] == 0
+    finally:
+        async with pg_manager.get_async_session_context() as session:
+            await session.execute(text("DELETE FROM tasks WHERE id = :task_id"), {"task_id": task_id})
 
 
 async def test_enqueue_document_creates_task(

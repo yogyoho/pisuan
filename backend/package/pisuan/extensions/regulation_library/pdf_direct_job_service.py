@@ -1,0 +1,822 @@
+"""原文 PDF 直连抽取任务与候选层持久化。"""
+
+from __future__ import annotations
+
+import json
+import uuid
+import math
+from collections import Counter
+from dataclasses import asdict
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import text
+
+from pisuan.extensions.regulation_library.enrichment_service import _suggest_doc_code
+from pisuan.extensions.regulation_library.pdf_direct_extraction import (
+    extract_pdf_file,
+)
+from pisuan.extensions.regulation_library.models import ensure_schema
+from pisuan.services.task_service import Tasker
+from pisuan.storage.postgres.manager import pg_manager
+from pisuan.utils import logger
+
+_JOB_STATUS_COUNTS = ("queued", "running", "success", "partial", "failed", "conflict", "canceled")
+
+
+async def create_pdf_extract_jobs(
+    *,
+    kb_id: str,
+    file_ids: list[str],
+    operator: str,
+    tasker: Tasker,
+    engine_id: str = "deepseek_ocr",
+    max_pages: int = 4,
+    doc_codes: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
+    """为规范 PDF 创建直连抽取任务；每个文件一个 job 和一个 durable task。"""
+    await ensure_schema()
+    normalized_file_ids = [file_id.strip() for file_id in file_ids]
+    if not normalized_file_ids or any(not file_id for file_id in normalized_file_ids):
+        raise ValueError("file_ids 必须是非空字符串列表")
+    if len(set(normalized_file_ids)) != len(normalized_file_ids):
+        raise ValueError("file_ids 不能重复")
+
+    created: list[dict[str, Any]] = []
+    async with pg_manager.get_async_session_context() as session:
+        for file_id in normalized_file_ids:
+            active = await session.scalar(
+                text(
+                    """
+                    SELECT 1
+                      FROM regulation_pdf_extract_jobs
+                     WHERE kb_id = :kb_id
+                       AND file_id = :file_id
+                       AND engine_id = :engine_id
+                       AND status IN ('queued', 'running')
+                     LIMIT 1
+                    """
+                ),
+                {"kb_id": kb_id, "file_id": file_id, "engine_id": engine_id},
+            )
+            if active:
+                raise ValueError(f"{file_id} 已有同引擎直连抽取任务正在执行")
+
+            file_row = (
+                await session.execute(
+                    text(
+                        """
+                        SELECT filename
+                          FROM knowledge_files
+                         WHERE kb_id = :kb_id AND file_id = :file_id
+                        """
+                    ),
+                    {"kb_id": kb_id, "file_id": file_id},
+                )
+            ).mappings().first()
+            if file_row is None:
+                raise ValueError(f"文件不存在或不属于当前规范库: {file_id}")
+
+            chunk_code = await session.scalar(
+                text(
+                    """
+                    SELECT tags->>'doc_code'
+                      FROM knowledge_chunks
+                     WHERE kb_id = :kb_id AND file_id = :file_id
+                       AND tags ? 'doc_code'
+                     LIMIT 1
+                    """
+                ),
+                {"kb_id": kb_id, "file_id": file_id},
+            )
+            filename = str(file_row["filename"] or file_id)
+            doc_code = str((doc_codes or {}).get(file_id) or chunk_code or _suggest_doc_code(filename, []))
+            if not doc_code:
+                raise ValueError(f"{filename} 缺少标准号，请先补充 doc_code")
+
+            job_id = uuid.uuid4().hex
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO regulation_pdf_extract_jobs
+                        (job_id, kb_id, file_id, doc_code, doc_name, engine_id,
+                         status, candidate_pages, started_by)
+                    VALUES
+                        (:job_id, :kb_id, :file_id, :doc_code, :doc_name, :engine_id,
+                         'queued', CAST(:candidate_pages AS JSONB), :started_by)
+                    """
+                ),
+                {
+                    "job_id": job_id,
+                    "kb_id": kb_id,
+                    "file_id": file_id,
+                    "doc_code": doc_code,
+                    "doc_name": filename,
+                    "engine_id": engine_id,
+                    "candidate_pages": json.dumps([]),
+                    "started_by": operator,
+                },
+            )
+            # durable task 与 job 同事务持久化；ARQ 投递推迟到 owning transaction 提交后，
+            # 避免批次中途失败回滚留下已投递的孤儿任务，或 worker 抢先读到未提交的 job
+            task = await tasker.create_in_session(
+                session,
+                name=f"regulation pdf direct extract {doc_code}",
+                task_type="regulation_pdf_direct_extract",
+                payload={"job_id": job_id},
+            )
+            await session.execute(
+                text(
+                    """
+                    UPDATE regulation_pdf_extract_jobs
+                       SET task_id = :task_id
+                     WHERE job_id = :job_id
+                    """
+                ),
+                {"task_id": task.id, "job_id": job_id},
+            )
+            created.append(
+                {
+                    "job_id": job_id,
+                    "task_id": task.id,
+                    "file_id": file_id,
+                    "doc_code": doc_code,
+                    "status": "queued",
+                    "engine_id": engine_id,
+                    "task": task,
+                }
+            )
+        await session.commit()
+
+    for item in created:
+        task = item.pop("task")
+        await tasker.publish(task)
+    return created
+
+
+async def get_pdf_extract_job(job_id: str, kb_id: str | None = None) -> dict[str, Any] | None:
+    """读取直连抽取任务；详情包含页、表格和条款候选。"""
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        job = (
+            await session.execute(
+                text("SELECT * FROM regulation_pdf_extract_jobs WHERE job_id = :job_id"),
+                {"job_id": job_id},
+            )
+        ).mappings().first()
+        if job is None or (kb_id and job["kb_id"] != kb_id):
+            return None
+
+        pages = (
+            await session.execute(
+                text(
+                    """
+                    SELECT page_number, engine_id, score, markdown
+                      FROM regulation_pdf_extract_pages
+                     WHERE job_id = :job_id
+                     ORDER BY page_number
+                    """
+                ),
+                {"job_id": job_id},
+            )
+        ).mappings().all()
+        tables = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id, page_numbers, unit_no, title, table_role, table_html,
+                           row_count, confidence, source_text, indicators, continuation
+                      FROM regulation_pdf_extract_tables
+                     WHERE job_id = :job_id
+                     ORDER BY id
+                    """
+                ),
+                {"job_id": job_id},
+            )
+        ).mappings().all()
+        clauses = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id, page_number, clause_no, title, content, requirement_hits
+                      FROM regulation_pdf_extract_clauses
+                     WHERE job_id = :job_id
+                     ORDER BY page_number, clause_no
+                    """
+                ),
+                {"job_id": job_id},
+            )
+        ).mappings().all()
+        indicators = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id, table_id, row_number, pollutant, metric,
+                           limit_value::double precision AS limit_value,
+                           unit_no, unit, condition, category, period, page_numbers, status,
+                           review_note, reviewed_by, reviewed_at, published_indicator_id
+                      FROM regulation_pdf_extract_indicators
+                     WHERE job_id = :job_id
+                     ORDER BY table_id, row_number
+                    """
+                ),
+                {"job_id": job_id},
+            )
+        ).mappings().all()
+
+    item = dict(job)
+    item["pages"] = [dict(page) for page in pages]
+    item["tables"] = [dict(table) for table in tables]
+    item["clauses"] = [dict(clause) for clause in clauses]
+    item["indicators"] = [dict(indicator) for indicator in indicators]
+    return item
+
+
+async def list_pdf_extract_jobs(
+    kb_id: str,
+    *,
+    status: str | None = None,
+    file_id: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """列出直连抽取任务及进度/产物统计。"""
+    await ensure_schema()
+    filters = ["kb_id = :kb_id"]
+    params: dict[str, Any] = {"kb_id": kb_id, "limit": limit}
+    if status:
+        filters.append("status = :status")
+        params["status"] = status
+    if file_id:
+        filters.append("file_id = :file_id")
+        params["file_id"] = file_id
+    where = " AND ".join(filters)
+    async with pg_manager.get_async_session_context() as session:
+        total = int(
+            await session.scalar(
+                text(f"SELECT count(*) FROM regulation_pdf_extract_jobs WHERE {where}"),
+                params,
+            )
+            or 0
+        )
+        rows = (
+            await session.execute(
+                text(
+                    f"""
+                    SELECT *
+                      FROM regulation_pdf_extract_jobs
+                     WHERE {where}
+                     ORDER BY started_at DESC, job_id DESC
+                     LIMIT :limit
+                    """
+                ),
+                params,
+            )
+        ).mappings().all()
+    return {"items": [dict(row) for row in rows], "total": total}
+
+
+async def mark_pdf_extract_running(job_id: str, *, expected_task_id: str) -> None:
+    """把 queued job 收敛为 running；task_id 不匹配时拒绝更新。"""
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        result = await session.execute(
+            text(
+                """
+                UPDATE regulation_pdf_extract_jobs
+                   SET status = 'running', progress = 5, updated_at = now()
+                 WHERE job_id = :job_id
+                   AND status = 'queued'
+                   AND task_id = :task_id
+                """
+            ),
+            {"job_id": job_id, "task_id": expected_task_id},
+        )
+        if result.rowcount == 0:
+            raise ValueError(f"直连抽取任务不存在或已离开 queued 状态: {job_id}")
+        await session.commit()
+
+
+async def persist_pdf_extract_results(
+    job_id: str,
+    *,
+    expected_task_id: str,
+    report: Any,
+    page_markdown: dict[int, str],
+) -> dict[str, int]:
+    """持久化页/表格/条款候选，并更新 job 统计。"""
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        job = (
+            await session.execute(
+                text(
+                    """
+                    SELECT task_id, status
+                      FROM regulation_pdf_extract_jobs
+                     WHERE job_id = :job_id
+                    """
+                ),
+                {"job_id": job_id},
+            )
+        ).mappings().first()
+        if job is None or job["task_id"] != expected_task_id:
+            raise ValueError(f"直连抽取任务不匹配: {job_id}")
+        if job["status"] not in {"queued", "running"}:
+            raise ValueError(f"直连抽取任务已是终态: {job_id}")
+
+        await session.execute(
+            text("DELETE FROM regulation_pdf_extract_pages WHERE job_id = :job_id"),
+            {"job_id": job_id},
+        )
+        await session.execute(
+            text("DELETE FROM regulation_pdf_extract_tables WHERE job_id = :job_id"),
+            {"job_id": job_id},
+        )
+        await session.execute(
+            text("DELETE FROM regulation_pdf_extract_clauses WHERE job_id = :job_id"),
+            {"job_id": job_id},
+        )
+
+        for page_score in sorted(report.page_scores, key=lambda item: item["page_number"]):
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO regulation_pdf_extract_pages
+                        (job_id, page_number, engine_id, score, markdown)
+                    VALUES
+                        (:job_id, :page_number, :engine_id, :score, :markdown)
+                    """
+                ),
+                {
+                    "job_id": job_id,
+                    "page_number": page_score["page_number"],
+                    "engine_id": report.engine_id,
+                    "score": int(page_score.get("score") or 0),
+                    "markdown": page_markdown.get(page_score["page_number"], ""),
+                },
+            )
+
+        for table in report.tables:
+            table_id = await session.scalar(
+                text(
+                    """
+                    INSERT INTO regulation_pdf_extract_tables
+                        (job_id, page_numbers, unit_no, title, table_role, table_html,
+                         row_count, source_text, indicators, continuation)
+                    VALUES
+                        (:job_id, CAST(:page_numbers AS JSONB), :unit_no, :title,
+                         :table_role, :table_html, :row_count, :source_text,
+                         CAST(:indicators AS JSONB), :continuation)
+                    RETURNING id
+                    """
+                ),
+                {
+                    "job_id": job_id,
+                    "page_numbers": json.dumps(table.page_numbers),
+                    "unit_no": table.unit_no,
+                    "title": table.title,
+                    "table_role": table.table_role,
+                    "table_html": table.table_html,
+                    "row_count": table.table_rows,
+                    "source_text": table.source_text,
+                    "indicators": json.dumps(table.indicators, ensure_ascii=False),
+                    "continuation": table.continuation,
+                },
+            )
+            for row_number, indicator in enumerate(table.indicators, 1):
+                await session.execute(
+                    text(
+                        """
+                        INSERT INTO regulation_pdf_extract_indicators
+                            (job_id, table_id, row_number, pollutant, metric, limit_value,
+                         unit_no, unit, condition, category, period, page_numbers, status)
+                        VALUES
+                            (:job_id, :table_id, :row_number, :pollutant, :metric,
+                         :limit_value, :unit_no, :unit, :condition, :category, :period,
+                             CAST(:page_numbers AS JSONB), 'candidate')
+                        """
+                    ),
+                    {
+                        "job_id": job_id,
+                        "table_id": table_id,
+                        "row_number": row_number,
+                    "unit_no": table.unit_no,
+                    "page_numbers": json.dumps(table.page_numbers),
+                    **indicator,
+                },
+            )
+
+        for clause in report.clauses:
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO regulation_pdf_extract_clauses
+                        (job_id, page_number, clause_no, title, content, requirement_hits)
+                    VALUES
+                        (:job_id, :page_number, :clause_no, :title, :content, :requirement_hits)
+                    ON CONFLICT (job_id, page_number, clause_no) DO UPDATE SET
+                        title = EXCLUDED.title,
+                        content = EXCLUDED.content,
+                        requirement_hits = EXCLUDED.requirement_hits
+                    """
+                ),
+                {
+                    "job_id": job_id,
+                    "page_number": clause.page_number,
+                    "clause_no": clause.clause_no,
+                    "title": clause.title,
+                    "content": clause.content,
+                    "requirement_hits": clause.requirement_hits,
+                },
+            )
+
+        await session.execute(
+            text(
+                """
+                UPDATE regulation_pdf_extract_jobs
+                   SET total_pages = :total_pages,
+                       total_tables = :total_tables,
+                       total_clauses = :total_clauses,
+                       candidate_pages = CAST(:candidate_pages AS JSONB),
+                       progress = 90,
+                       updated_at = now()
+                 WHERE job_id = :job_id
+                """
+            ),
+            {
+                "total_pages": report.pdf_pages,
+                "total_tables": len(report.tables),
+                "total_clauses": len(report.clauses),
+                "candidate_pages": json.dumps(report.candidate_pages),
+                "job_id": job_id,
+            },
+        )
+        await session.commit()
+
+    return {
+        "pages": report.pdf_pages,
+        "tables": len(report.tables),
+        "clauses": len(report.clauses),
+    }
+
+
+async def finish_pdf_extract_job(
+    job_id: str,
+    status: str,
+    *,
+    expected_task_id: str,
+    error_message: str | None = None,
+    result: dict[str, Any] | None = None,
+) -> None:
+    """guarded 收敛直连抽取任务终态。"""
+    if status not in {"success", "partial", "failed", "canceled", "conflict"}:
+        raise ValueError(f"不支持的直连抽取任务终态: {status}")
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        result = await session.execute(
+            text(
+                """
+                UPDATE regulation_pdf_extract_jobs
+                   SET status = CAST(:status AS VARCHAR),
+                       progress = 100,
+                       error_message = :error_message,
+                       result = CAST(:result AS JSONB),
+                       finished_at = now(),
+                       updated_at = now()
+                 WHERE job_id = :job_id
+                   AND status IN ('queued', 'running')
+                   AND task_id = :task_id
+                """
+            ),
+            {
+                "job_id": job_id,
+                "status": status,
+                "task_id": expected_task_id,
+                "error_message": error_message,
+                "result": json.dumps(result, ensure_ascii=False) if result else None,
+            },
+        )
+        if result.rowcount == 0:
+            raise ValueError(f"直连抽取任务不存在或已是终态: {job_id}")
+        await session.commit()
+
+
+async def cancel_pdf_extract_job(job_id: str, *, expected_task_id: str) -> bool:
+    """取消仍处 active 状态的直连抽取 job。"""
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        result = await session.execute(
+            text(
+                """
+                UPDATE regulation_pdf_extract_jobs
+                   SET status = 'canceled',
+                       progress = 100,
+                       error_message = 'cancelled',
+                       finished_at = now(),
+                       updated_at = now()
+                 WHERE job_id = :job_id
+                   AND status IN ('queued', 'running')
+                   AND task_id = :task_id
+                """
+            ),
+            {"job_id": job_id, "task_id": expected_task_id},
+        )
+        await session.commit()
+        return result.rowcount > 0
+
+
+async def get_pdf_extract_job_status(job_id: str, task_id: str) -> dict[str, Any] | None:
+    """供 task hook 校验 job 与 durable task 对齐。"""
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        row = (
+            await session.execute(
+                text(
+                    """
+                    SELECT status, task_id
+                      FROM regulation_pdf_extract_jobs
+                     WHERE job_id = :job_id
+                    """
+                ),
+                {"job_id": job_id},
+            )
+        ).mappings().first()
+    if row is None or row["task_id"] != task_id:
+        return None
+    return dict(row)
+
+
+async def get_pdf_extract_indicator_candidate(candidate_id: int) -> dict[str, Any] | None:
+    """读取候选指标及其任务库归属。"""
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        row = (
+            await session.execute(
+                text(
+                    """
+                    SELECT i.*, j.kb_id
+                      FROM regulation_pdf_extract_indicators i
+                      JOIN regulation_pdf_extract_jobs j ON j.job_id = i.job_id
+                     WHERE i.id = :candidate_id
+                    """
+                ),
+                {"candidate_id": candidate_id},
+            )
+        ).mappings().first()
+    return dict(row) if row else None
+
+
+async def _apply_indicator_review(
+    session: Any,
+    candidate_id: int,
+    *,
+    action: str,
+    operator: str,
+    updates: dict[str, Any] | None = None,
+    note: str | None = None,
+    skip_processed: bool = False,
+    expected_kb_id: str | None = None,
+) -> dict[str, Any]:
+    """单条候选审核的事务内核心：不加锁外层、不提交，由调用方统一提交。
+
+    skip_processed=True 时（批量场景），已处理候选直接返回 skipped 而不报错；
+    expected_kb_id 提供时校验候选归属，跨库候选按行报错。
+    """
+    updates = updates or {}
+    reviewable = ("pollutant", "metric", "limit_value", "unit", "condition", "category", "period")
+    candidate = (
+        await session.execute(
+            text(
+                """
+                SELECT i.*, j.doc_code, j.doc_name, j.kb_id
+                  FROM regulation_pdf_extract_indicators i
+                  JOIN regulation_pdf_extract_jobs j ON j.job_id = i.job_id
+                 WHERE i.id = :candidate_id
+                 FOR UPDATE OF i
+                """
+            ),
+            {"candidate_id": candidate_id},
+        )
+    ).mappings().first()
+    if candidate is None:
+        raise ValueError(f"候选指标不存在: {candidate_id}")
+    if expected_kb_id and candidate["kb_id"] != expected_kb_id:
+        raise ValueError("候选指标不属于当前绑定知识库")
+    if candidate["status"] not in {"candidate"}:
+        if skip_processed:
+            return {"candidate_id": candidate_id, "skipped": True}
+        raise ValueError("候选指标已处理，不可重复操作")
+
+    after = {
+        key: candidate.get(key)
+        for key in ("pollutant", "metric", "limit_value", "unit", "condition", "category", "period")
+    }
+    if action in {"confirm", "modify"}:
+        for key, value in updates.items():
+            if key not in reviewable:
+                raise ValueError(f"不允许修改字段: {key}")
+            if key == "limit_value":
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise ValueError("限值必须是有限数字")
+                numeric_value = float(value)
+                if not math.isfinite(numeric_value) or numeric_value < 0:
+                    raise ValueError("限值必须是不小于 0 的有限数字")
+                after[key] = numeric_value
+            elif not isinstance(value, str):
+                raise ValueError(f"{key} 必须是字符串")
+            else:
+                after[key] = value.strip()
+
+    if action in {"confirm", "modify"}:
+        if not str(after.get("pollutant") or "").strip():
+            raise ValueError("pollutant 不能为空")
+        if after.get("limit_value") is None:
+            raise ValueError("limit_value 不能为空")
+
+    published_indicator_id = candidate.get("published_indicator_id")
+    if action in {"confirm", "modify"}:
+        indicator_id = published_indicator_id or uuid.uuid4().hex
+        await session.execute(
+            text(
+                """
+                INSERT INTO standard_indicators
+                    (id, doc_code, unit_no, pollutant, metric, limit_value,
+                     unit, condition, category, period, verified_at, verified_by,
+                     source, doc_name, table_key, review_state, review_note,
+                     conflict_state, updated_at)
+                VALUES
+                    (:id, :doc_code, :unit_no, :pollutant, :metric, :limit_value,
+                     :unit, :condition, :category, :period, now(), :operator,
+                     'pdf_direct', :doc_name, :table_key, 'published', :note,
+                     'none', now())
+                ON CONFLICT (id) DO UPDATE SET
+                    pollutant = EXCLUDED.pollutant,
+                    metric = EXCLUDED.metric,
+                    limit_value = EXCLUDED.limit_value,
+                    unit = EXCLUDED.unit,
+                    condition = EXCLUDED.condition,
+                    category = EXCLUDED.category,
+                    period = EXCLUDED.period,
+                    review_state = 'published',
+                    review_note = EXCLUDED.review_note,
+                    updated_at = now()
+                """
+            ),
+            {
+                **after,
+                "id": indicator_id,
+                "doc_code": candidate["doc_code"],
+                "unit_no": candidate["unit_no"],
+                "doc_name": candidate["doc_name"],
+                "table_key": str(candidate["job_id"]),
+                "operator": operator,
+                "note": note,
+            },
+        )
+        status = "published"
+        indicator_id_final = indicator_id
+    else:
+        indicator_id_final = published_indicator_id
+        status = "discarded"
+        if indicator_id_final:
+            await session.execute(
+                text(
+                    """
+                    UPDATE standard_indicators
+                       SET review_state = 'discarded',
+                           discarded_at = now(),
+                           discarded_by = :operator,
+                           review_note = :note,
+                           updated_at = now()
+                     WHERE id = :indicator_id
+                    """
+                ),
+                {"indicator_id": indicator_id_final, "operator": operator, "note": note},
+            )
+
+    await session.execute(
+        text(
+            """
+            UPDATE regulation_pdf_extract_indicators
+               SET status = :status,
+                   review_note = :note,
+                   reviewed_by = :operator,
+                   reviewed_at = now(),
+                   published_indicator_id = :indicator_id,
+                   pollutant = :pollutant,
+                   metric = :metric,
+                   limit_value = :limit_value,
+                   unit = :unit,
+                   condition = :condition,
+                   category = :category,
+                   period = :period,
+                   updated_at = now()
+             WHERE id = :candidate_id
+            """
+        ),
+        {
+            "status": status,
+            "note": note,
+            "operator": operator,
+            "indicator_id": indicator_id_final,
+            "candidate_id": candidate_id,
+            **after,
+        },
+    )
+
+    return {
+        "candidate_id": candidate_id,
+        "action": action,
+        "status": status,
+        "published_indicator_id": indicator_id_final,
+        "after": after if action in {"confirm", "modify"} else {},
+    }
+
+
+def _validate_review_action(action: str, updates: dict[str, Any] | None) -> None:
+    """校验审核动作与字段修改的合法性；批量路径不允许携带 updates。"""
+    if action not in {"confirm", "modify", "discard"}:
+        raise ValueError(f"不支持的候选指标动作: {action}")
+    if updates:
+        for key in updates:
+            if key not in ("pollutant", "metric", "limit_value", "unit", "condition", "category", "period"):
+                raise ValueError(f"不允许修改字段: {key}")
+
+
+async def review_pdf_extract_indicator(
+    candidate_id: int,
+    *,
+    action: str,
+    operator: str,
+    updates: dict[str, Any] | None = None,
+    note: str | None = None,
+    expected_kb_id: str | None = None,
+) -> dict[str, Any]:
+    """确认/修改/丢弃原文直连指标候选；确认后发布为 reviewed 行。"""
+    await ensure_schema()
+    updates = updates or {}
+    if not isinstance(updates, dict):
+        raise ValueError("updates 必须是对象")
+    if note is not None and not isinstance(note, str):
+        raise ValueError("note 必须是字符串")
+    _validate_review_action(action, updates)
+    async with pg_manager.get_async_session_context() as session:
+        result = await _apply_indicator_review(
+            session, candidate_id, action=action, operator=operator,
+            updates=updates, note=note, expected_kb_id=expected_kb_id,
+        )
+        await session.commit()
+    return result
+
+
+async def review_pdf_extract_indicators_batch(
+    candidate_ids: list[int],
+    *,
+    action: str,
+    operator: str,
+    note: str | None = None,
+    expected_kb_id: str | None = None,
+) -> dict[str, Any]:
+    """批量确认/丢弃候选指标（按抽取原样发布，不支持逐行改值）。
+
+    单行失败不阻塞整批：已处理行计 skipped，非法行计入 failed 明细；
+    全部行在同一事务内提交。
+    """
+    await ensure_schema()
+    _validate_review_action(action, None)
+    # 批量按抽取原样发布/丢弃，不支持逐行改值语义（modify 仅限单条路径）
+    if action not in {"confirm", "discard"}:
+        raise ValueError(f"批量审核仅支持 confirm/discard，收到: {action}")
+    if not candidate_ids:
+        raise ValueError("candidate_ids 不能为空")
+    # KB 归属在 executor 处 fail-closed：未提供绑定库时拒绝整批而非放行跨库候选
+    if not expected_kb_id:
+        raise ValueError("expected_kb_id 不能为空")
+    published = 0
+    discarded = 0
+    skipped = 0
+    failed: list[dict[str, Any]] = []
+    async with pg_manager.get_async_session_context() as session:
+        for candidate_id in candidate_ids:
+            try:
+                result = await _apply_indicator_review(
+                    session, candidate_id, action=action, operator=operator, note=note,
+                    skip_processed=True, expected_kb_id=expected_kb_id,
+                )
+            except ValueError as e:
+                failed.append({"candidate_id": candidate_id, "error": str(e)})
+                continue
+            if result.get("skipped"):
+                skipped += 1
+            elif result["status"] == "published":
+                published += 1
+            else:
+                discarded += 1
+        await session.commit()
+    return {
+        "action": action,
+        "total": len(candidate_ids),
+        "published": published,
+        "discarded": discarded,
+        "skipped": skipped,
+        "failed": failed,
+    }

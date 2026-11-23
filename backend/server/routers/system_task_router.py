@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from pisuan.storage.postgres.models_business import User
-from pisuan.services.task_service import tasker
+from pisuan.services.task_service import (
+    TaskCancellationUnsupportedError,
+    TaskNotCancellableError,
+    TaskNotFoundError,
+    tasker,
+)
 from server.utils.auth_middleware import get_admin_user
 
 tasks = APIRouter(prefix="/tasks", tags=["tasks"])
@@ -28,10 +33,20 @@ async def get_task(task_id: str, current_user: User = Depends(get_admin_user)):
 
 @tasks.post("/{task_id}/cancel")
 async def cancel_task(task_id: str, current_user: User = Depends(get_admin_user)):
-    """Request cancellation of a task."""
-    task = await tasker.cancel_task(task_id)
-    if task is None:
-        raise HTTPException(status_code=400, detail="Task cannot be cancelled")
+    """Request cancellation through the handler's cancel-capable definition."""
+    try:
+        task = await tasker.cancel_task(task_id)
+    except TaskNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Task not found") from exc
+    except TaskCancellationUnsupportedError as exc:
+        if exc.reason == "unsupported_handler_version":
+            raise HTTPException(
+                status_code=409,
+                detail="Task cancellation is not supported for this handler version",
+            ) from exc
+        raise HTTPException(status_code=400, detail="Task cancellation is not supported") from exc
+    except TaskNotCancellableError as exc:
+        raise HTTPException(status_code=409, detail="Task is already terminal") from exc
     return {
         "task_id": task_id,
         "status": task.status,

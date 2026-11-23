@@ -4,13 +4,30 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from importlib import import_module
 from typing import TYPE_CHECKING
+from typing import Literal
 
 if TYPE_CHECKING:
     from pisuan.services.task_service import TaskContext
 
+@dataclass(frozen=True)
+class TaskHookOutcome:
+    """hook 返回的 Task 对齐终态；message 表达 Task 可观察结果。"""
+
+    status: Literal["success", "failed", "cancelled"]
+    message: str
+
+    def __post_init__(self):
+        if self.status not in {"success", "failed", "cancelled"}:
+            raise ValueError(
+                "TaskHookOutcome.status 必须是 success/failed/cancelled: "
+                f"got {self.status!r}"
+            )
+
+
 TaskHandler = Callable[["TaskContext"], Awaitable[object]]
-TaskSuccessHandler = Callable[[object, object, object], Awaitable[None]]
-TaskFailureHandler = Callable[[object, object, str], Awaitable[None]]
+TaskSuccessHandler = Callable[[object, object, object], Awaitable[TaskHookOutcome | None]]
+TaskFailureHandler = Callable[[object, object, str], Awaitable[TaskHookOutcome | None]]
+TaskCancelHandler = Callable[[object, object], Awaitable[TaskHookOutcome | None]]
 
 
 @dataclass(frozen=True)
@@ -22,6 +39,7 @@ class TaskDefinition:
     function: str
     success_function: str | None = None
     failure_function: str | None = None
+    cancel_function: str | None = None
     version: int = 1
 
     def load_handler(self) -> TaskHandler:
@@ -32,6 +50,9 @@ class TaskDefinition:
 
     def load_failure_handler(self) -> TaskFailureHandler | None:
         return self._load(self.failure_function, "failure handler") if self.failure_function is not None else None
+
+    def load_cancel_handler(self) -> TaskCancelHandler | None:
+        return self._load(self.cancel_function, "cancel handler") if self.cancel_function is not None else None
 
     def _load(self, function: str, label: str):
         """惰性加载并校验一个注册 Handler。"""
@@ -116,6 +137,20 @@ _TASK_DEFINITIONS = {
             "eia_corpus_process",
             "pisuan.services.eia_corpus_task_service",
             "run_eia_corpus_process",
+        ),
+        TaskDefinition(
+            "regulation_enrich",
+            "pisuan.extensions.regulation_library.enrichment_worker",
+            "run_regulation_enrich",
+            failure_function="fail_regulation_enrich",
+            cancel_function="cancel_regulation_enrich",
+        ),
+        TaskDefinition(
+            "regulation_pdf_direct_extract",
+            "pisuan.extensions.regulation_library.pdf_direct_worker",
+            "run_pdf_direct_extract",
+            failure_function="fail_pdf_direct_extract",
+            cancel_function="cancel_pdf_direct_extract",
         ),
     )
 }

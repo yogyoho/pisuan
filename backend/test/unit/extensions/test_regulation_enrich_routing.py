@@ -392,9 +392,16 @@ T_AMBIG = "表3 监测布点位置\n| 点位 | 位置 |\n| 1 | 厂址 |"
 class FakeResult:
     def __init__(self, rows):
         self._rows = rows
+        self.rowcount = 1
 
     def scalars(self):
         return self
+
+    def mappings(self):
+        return self
+
+    def first(self):
+        return self._rows[0] if self._rows else None
 
     def all(self):
         return self._rows
@@ -410,8 +417,9 @@ class FakeCount:
 class FakeSession:
     """假会话：knowledge_chunks 查询返回预置 chunks，其余语句仅记录。"""
 
-    def __init__(self, chunks):
+    def __init__(self, chunks, protected_rows=()):
         self.chunks = chunks
+        self.protected_rows = list(protected_rows)
         self.statements = []
 
     async def execute(self, stmt, params=None):
@@ -421,6 +429,8 @@ class FakeSession:
             return FakeResult(self.chunks)
         if "count(*)" in sql.lower():
             return FakeCount()
+        if "from standard_indicators" in sql.lower():
+            return FakeResult(self.protected_rows)
         return FakeResult([])
 
     async def __aenter__(self):
@@ -526,7 +536,14 @@ async def test_routing_limit_extracts_and_method_maps_to_tags(monkeypatch):
     result = await enrich_regulation_file("kb1", "f1", "GB X-2019", "标准", "technical_standard")
 
     assert result["indicators"] == 1
-    assert result["table_roles"] == {"limit": 1, "method": 1, "criteria": 0, "param": 0, "other": 0}
+    assert result["table_roles"] == {
+        "limit": 1,
+        "method": 1,
+        "criteria": 0,
+        "param": 0,
+        "taxonomy": 0,
+        "other": 0,
+    }
     assert ext.extract_calls == ["表1"]  # 仅 limit 表进指标抽取
     assert ext.method_calls == ["表2"]
     assert clf.calls == []  # 快路径全命中，未走 LLM
@@ -649,7 +666,15 @@ async def test_insert_path_limit_value_all_numeric(monkeypatch):
 def test_ddl_statements_all_idempotent():
     stmts = [s.strip() for s in _DDL.strip().split(";") if s.strip()]
     assert len(stmts) >= 5
-    assert all("IF NOT EXISTS" in s for s in stmts)  # 全部语句可重复执行
+
+    def _reexecutable(s: str) -> bool:
+        u = s.upper()
+        if "IF NOT EXISTS" in u or "IF EXISTS" in u:
+            return True
+        # 有界数据回填（带 WHERE 的 UPDATE）可重复执行且收敛
+        return u.startswith("UPDATE") and " WHERE " in u
+
+    assert all(_reexecutable(s) for s in stmts)  # 全部语句可重复执行
     assert any("ADD COLUMN IF NOT EXISTS category" in s for s in stmts)
     assert any("ADD COLUMN IF NOT EXISTS period" in s for s in stmts)
 

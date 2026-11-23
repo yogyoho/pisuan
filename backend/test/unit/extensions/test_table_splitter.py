@@ -162,9 +162,16 @@ METHOD_MAP = [{"pollutant": "COD", "method_name": "重铬酸盐法", "method_cod
 class FakeResult:
     def __init__(self, rows):
         self._rows = rows
+        self.rowcount = 1
 
     def scalars(self):
         return self
+
+    def mappings(self):
+        return self
+
+    def first(self):
+        return self._rows[0] if self._rows else None
 
     def all(self):
         return self._rows
@@ -178,8 +185,9 @@ class FakeCount:
 
 
 class FakeSession:
-    def __init__(self, chunks):
+    def __init__(self, chunks, protected_rows=()):
         self.chunks = chunks
+        self.protected_rows = list(protected_rows)
         self.statements = []
 
     async def execute(self, stmt, params=None):
@@ -189,6 +197,8 @@ class FakeSession:
             return FakeResult(self.chunks)
         if "count(*)" in sql.lower():
             return FakeCount()
+        if "from standard_indicators" in sql.lower():
+            return FakeResult(self.protected_rows)
         return FakeResult([])
 
     async def __aenter__(self):
