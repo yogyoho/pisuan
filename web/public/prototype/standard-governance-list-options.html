@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>标准限值治理 · 标准列表 UI 方案</title>
+<style>
+:root {
+  --main-600:#4f46e5; --main-500:#6366f1; --main-400:#818cf8; --main-300:#a5b4fc;
+  --main-200:#c7d2fe; --main-100:#e0e7ff; --main-50:#eef2ff; --main-10:#fbfaff; --main-0:#fff;
+  --main-color:#4f46e5;
+  --second-600:#ea580c; --second-500:#f97316; --second-50:#fff7ed;
+  --gray-900:#27272a; --gray-800:#3f3f46; --gray-700:#52525b; --gray-600:#71717a;
+  --gray-500:#a1a1aa; --gray-400:#c4c4cb; --gray-300:#d4d4d8; --gray-200:#e4e4e7;
+  --gray-150:#ececee; --gray-100:#f4f4f5; --gray-50:#fafafa; --gray-25:#fbfbfc; --gray-0:#fff;
+  --success-50:#e6f7e6; --success-700:#389e0d; --success-500:#52c41a;
+  --error-50:#fff2f0; --error-700:#cf1322; --warn-50:#fffbe6; --warn-700:#d48806;
+  --info-50:#e6f4ff; --info-700:#0958d9; --violet-50:#f5f3ff; --violet-700:#6d28d9;
+  --text:var(--gray-900); --text-2:var(--gray-600); --text-3:var(--gray-500);
+  --hairline:var(--gray-200); --mono:ui-monospace,'Cascadia Code',Consolas,monospace;
+  --shadow-pop:0 6px 16px rgba(0,0,0,.08),0 3px 6px -4px rgba(0,0,0,.12),0 9px 28px 8px rgba(0,0,0,.05);
+}
+.proto-dark {
+  --main-600:#818cf8; --main-500:#7279f5; --main-400:#7279f5; --main-300:#6366f1;
+  --main-200:#4338ca; --main-100:#3730a3; --main-50:#312e81; --main-10:#07071b; --main-0:#171717;
+  --main-color:#818cf8; --second-600:#fb923c; --second-500:#f97316; --second-50:#2a1206;
+  --gray-900:#e4e4e7; --gray-800:#d4d4d8; --gray-700:#a1a1aa; --gray-600:#8b8b93;
+  --gray-500:#71717a; --gray-400:#52525b; --gray-300:#3f3f46; --gray-200:#27272a;
+  --gray-150:#232326; --gray-100:#1e1e20; --gray-50:#171717; --gray-25:#121214; --gray-0:#0a0a0a;
+  --success-50:#0d2410; --success-700:#7dd87d; --error-50:#2c1210; --error-700:#ff7875;
+  --warn-50:#2a2205; --warn-700:#f5c542; --info-50:#0c2238; --info-700:#69b1ff;
+  --violet-50:#241543; --violet-700:#c4b5fd;
+  --text:#fafafa; --text-2:rgba(255,255,255,.65); --text-3:rgba(255,255,255,.45); --hairline:var(--gray-200);
+  --shadow-pop:0 6px 16px rgba(0,0,0,.5),0 9px 28px 8px rgba(0,0,0,.4);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; background:var(--gray-25); color:var(--text); font-size:14px; line-height:1.6; min-height:100vh; }
+button { font:inherit; cursor:pointer; border:0; background:none; color:inherit; }
+.num { font-variant-numeric:tabular-nums; } .mono { font-family:var(--mono); font-size:12px; }
+.topbar { position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:10px; padding:14px 28px; background:var(--gray-0); border-bottom:1px solid var(--hairline); }
+.topbar h1 { font-size:16px; font-weight:600; margin-right:auto; }
+.tag { height:22px; display:inline-flex; align-items:center; padding:0 8px; border-radius:5px; background:var(--main-50); color:var(--main-600); font-size:12px; font-weight:600; }
+.proto-dark .tag { background:var(--main-100); }
+.btn { height:30px; padding:0 12px; border-radius:6px; border:1px solid var(--hairline); color:var(--text-2); background:var(--gray-0); display:inline-flex; align-items:center; gap:6px; transition:.15s; }
+.btn:hover { color:var(--main-600); border-color:var(--main-400); background:var(--main-10); }
+.btn.on { color:var(--main-600); border-color:var(--main-400); background:var(--main-50); font-weight:600; }
+.proto-dark .btn.on { background:var(--main-100); }
+.workspace { max-width:1320px; margin:0 auto; padding:18px 28px 48px; }
+.option-head { display:flex; align-items:center; gap:10px; padding:12px 16px; margin-bottom:12px; border:1px solid var(--hairline); border-radius:8px; background:var(--gray-0); }
+.option-head h2 { font-size:15px; font-weight:600; margin-right:auto; }
+.option-head p { font-size:12px; color:var(--text-3); }
+.option { display:none; } .option.on { display:block; }
+.list-card { border:1px solid var(--hairline); border-radius:8px; background:var(--gray-0); overflow:hidden; }
+.list-toolbar { display:flex; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--hairline); flex-wrap:wrap; }
+.chip { height:28px; padding:0 10px; border-radius:6px; border:1px solid var(--hairline); background:var(--gray-0); color:var(--text-2); display:inline-flex; align-items:center; gap:5px; font-size:12px; transition:.15s; }
+.chip b { font-size:11px; color:var(--text-3); font-variant-numeric:tabular-nums; }
+.chip.on { border-color:var(--main-400); background:var(--main-50); color:var(--main-600); font-weight:600; }
+.chip.on b { color:var(--main-500); }
+.proto-dark .chip.on { background:var(--main-100); }
+.pill { display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 8px; border-radius:999px; font-size:12px; font-weight:500; white-space:nowrap; }
+.pill-ok { background:var(--success-50); color:var(--success-700); }
+.pill-run { background:var(--info-50); color:var(--info-700); }
+.pill-warn { background:var(--warn-50); color:var(--warn-700); }
+.pill-err { background:var(--error-50); color:var(--error-700); }
+.pill-violet { background:var(--violet-50); color:var(--violet-700); }
+.pill-gray { background:var(--gray-100); color:var(--gray-600); }
+.pill-orange { background:var(--second-50); color:var(--second-600); }
+.dot { width:6px; height:6px; border-radius:50%; background:currentColor; flex:none; }
+.layer { display:inline-flex; align-items:center; gap:3px; font-size:12px; color:var(--text-2); }
+.layer b { min-width:16px; padding:1px 4px; border-radius:4px; text-align:center; font-size:11px; font-variant-numeric:tabular-nums; }
+.layer .a { background:var(--success-50); color:var(--success-700); }
+.layer .r { background:var(--main-50); color:var(--main-600); }
+.layer .c { background:var(--second-50); color:var(--second-600); }
+.proto-dark .layer .r { background:var(--main-100); }
+.meter { height:5px; border-radius:3px; background:var(--gray-100); width:52px; display:inline-block; overflow:hidden; margin-right:7px; }
+.meter i { display:block; height:100%; border-radius:3px; background:var(--main-500); }
+.meter.low i { background:var(--second-500); }
+.tbl { width:100%; border-collapse:collapse; }
+.tbl th { text-align:left; padding:9px 12px; font-size:12px; font-weight:500; color:var(--text-3); border-bottom:1px solid var(--hairline); white-space:nowrap; }
+.tbl td { padding:8px 12px; border-bottom:1px solid var(--gray-100); font-size:13px; vertical-align:middle; }
+.tbl tbody tr:hover td { background:var(--gray-50); }
+.tbl .r { text-align:right; } .tbl .code { font-weight:600; } .tbl .sub { font-size:11px; color:var(--text-3); }
+.group-row { display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--gray-50); border-bottom:1px solid var(--hairline); font-size:12px; font-weight:600; color:var(--text-2); }
+.group-row .chev { color:var(--text-3); transition:transform .15s; }
+.group-row.on .chev { transform:rotate(90deg); }
+.group-row .count { margin-left:auto; color:var(--text-3); font-variant-numeric:tabular-nums; }
+.group-items { padding:4px 0 5px; } .group-items.hidden { display:none; }
+.tree-item { display:grid; grid-template-columns:minmax(0,1fr) 104px 76px; gap:10px; padding:8px 14px 8px 34px; border-bottom:1px solid var(--gray-100); }
+.tree-item:hover { background:var(--gray-50); }
+.tree-item .name { font-weight:600; } .tree-item .sub { font-size:11px; color:var(--text-3); margin-top:2px; }
+.side-meta { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+.card-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:14px; }
+.std-card { border:1px solid var(--hairline); border-radius:7px; padding:13px 14px; background:var(--gray-0); transition:border-color .15s; }
+.std-card:hover { border-color:var(--main-400); }
+.std-card .head { display:flex; align-items:flex-start; gap:8px; }
+.std-card .code { font-size:15px; font-weight:700; } .std-card .name { font-size:12px; color:var(--text-2); margin-top:2px; }
+.std-card .pill { margin-left:auto; }
+.std-card .metrics { display:flex; gap:14px; margin:10px 0 9px; } .std-card .metrics span { font-size:11px; color:var(--text-3); } .std-card .metrics b { display:block; font-size:16px; color:var(--gray-800); }
+.std-card .bottom { display:flex; align-items:center; gap:8px; padding-top:8px; border-top:1px dashed var(--gray-150); font-size:12px; color:var(--text-2); }
+.std-card .bottom .btn-mini { margin-left:auto; color:var(--main-600); font-size:12px; }
+.lanes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:14px; }
+.lane { border:1px solid var(--hairline); border-radius:7px; background:var(--gray-25); min-height:280px; }
+.lane-hd { display:flex; align-items:center; justify-content:space-between; padding:9px 11px; border-bottom:1px solid var(--hairline); font-size:12px; font-weight:600; color:var(--text-2); background:var(--gray-0); }
+.lane-count { min-width:20px; text-align:center; background:var(--gray-100); color:var(--gray-600); border-radius:4px; padding:1px 5px; font-size:11px; font-variant-numeric:tabular-nums; }
+.lane-bd { padding:8px; display:grid; gap:7px; }
+.lane-card { border:1px solid var(--hairline); border-radius:6px; background:var(--gray-0); padding:9px 10px; }
+.lane-card .code { font-size:13px; font-weight:600; } .lane-card .name { font-size:11px; color:var(--text-3); margin:2px 0 7px; }
+.lane-card .foot { display:flex; align-items:center; justify-content:space-between; font-size:11px; color:var(--text-2); }
+.mini-card { border:1px solid var(--hairline); border-radius:6px; background:var(--gray-0); padding:8px 10px; margin-bottom:7px; }
+.mini-card .top { display:flex; justify-content:space-between; gap:8px; } .mini-card .code { font-weight:600; }
+.mini-card .meta { margin-top:4px; font-size:11px; color:var(--text-3); display:flex; justify-content:space-between; }
+.footer { padding:9px 14px; border-top:1px solid var(--hairline); font-size:12px; color:var(--text-3); }
+.proto-dark .tree-item:hover, .proto-dark .std-card:hover, .proto-dark .lane-card:hover { background:var(--gray-50); }
+.proto-dark .group-row { background:var(--gray-100); }
+.proto-dark .lane { background:var(--gray-100); } .proto-dark .lane-hd { background:var(--gray-0); }
+.proto-dark .indicator-card, .proto-dark .std-card, .proto-dark .lane-card, .proto-dark .mini-card { background:var(--gray-0); }
+.@media (max-width:900px) { .card-grid { grid-template-columns:1fr; } .lanes { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>标准列表区域 · UI 方案对比</h1>
+  <span class="tag">4 种可选原型</span>
+  <button class="btn" id="darkToggle">切换暗色</button>
+</header>
+
+<main class="workspace">
+  <div class="summary-row">
+    <button class="btn on" data-option="A">A · 紧凑数据清单</button>
+    <button class="btn" data-option="B">B · 类型分组树</button>
+    <button class="btn" data-option="C">C · 状态卡片流</button>
+    <button class="btn" data-option="D">D · 处理泳道</button>
+    <span class="muted">点击切换；所有徽标均由字典渲染</span>
+  </div>
+
+  <section class="option on" id="optionA">
+    <div class="option-head"><h2>A · 紧凑数据清单</h2><p>信息密度最高；适合治理人员按 doc_code 精确查找、核对与批量操作。</p></div>
+    <div class="list-card">
+      <div class="list-toolbar"><button class="chip on">全部 <b>9</b></button><button class="chip">成功 <b>2</b></button><button class="chip">加工中 <b>1</b></button><span style="flex:1"></span><span class="muted">演示 9 / 62 条</span></div>
+      <table class="tbl"><thead><tr><th>标准 / 标题</th><th>领域</th><th>处理状态</th><th>核验分布</th><th>覆盖率</th><th class="r">指标行</th></tr></thead><tbody id="tableBody"></tbody></table>
+      <div class="footer">推荐：精确查找、批量核验和数据治理为主时保留当前形态。</div>
+    </div>
+  </section>
+
+  <section class="option" id="optionB">
+    <div class="option-head"><h2>B · 类型分组树</h2><p>按标准类型折叠分组；适合浏览 62 份标准、定位同领域文件。</p></div>
+    <div class="list-card">
+      <div class="list-toolbar"><span class="muted">分组方式</span><button class="chip on">标准类型</button><button class="chip">核验状态</button><span style="flex:1"></span><span class="muted">演示 9 / 62 条</span></div>
+      <div id="treeBody"></div>
+      <div class="footer">推荐：标准数量增长后，减少长列表扫描成本。</div>
+    </div>
+  </section>
+
+  <section class="option" id="optionC">
+    <div class="option-head"><h2>C · 状态卡片流</h2><p>以卡片突出关键数量和限值分层；适合管理层巡检，但密度低于表格。</p></div>
+    <div class="list-card">
+      <div class="list-toolbar"><button class="chip on">全部</button><button class="chip">有候选</button><button class="chip">待治理</button><span style="flex:1"></span><span class="muted">演示 9 / 62 条</span></div>
+      <div class="card-grid" id="cardBody"></div>
+      <div class="footer">推荐：汇报、质量巡检和向非治理角色展示覆盖情况。</div>
+    </div>
+  </section>
+
+  <section class="option" id="optionD">
+    <div class="option-head"><h2>D · 处理泳道</h2><p>按处理状态分列；加工排队、失败和冲突的推进动作一目了然。</p></div>
+    <div class="list-card">
+      <div class="list-toolbar"><span class="muted">按处理状态</span><span style="flex:1"></span><span class="muted">仅显示含演示数据的状态</span></div>
+      <div class="lanes" id="laneBody"></div>
+      <div class="footer">推荐：与批量任务中心联动；不适合作为完整 62 份标准的唯一清单。</div>
+    </div>
+  </section>
+</main>
+
+<script>
+const labels = Object.freeze({
+  domains: Object.freeze({ quality:'环境质量', emission:'污染物排放', solid:'固废贮存' }),
+  statuses: Object.freeze({ success:'成功', running:'加工中', queued:'排队', partial:'部分成功', failed:'失败', conflict:'冲突', indexed:'仅索引' }),
+  statusPills: Object.freeze({ success:'pill-ok', running:'pill-run', queued:'pill-warn', partial:'pill-warn', failed:'pill-err', conflict:'pill-violet', indexed:'pill-gray' }),
+  layers: Object.freeze({ authority:'权威', reviewed:'已核验', candidate:'候选' })
+});
+const rows = Object.freeze([
+  { code:'GB 3838-2002', name:'地表水环境质量标准', domain:'quality', status:'success', a:0, r:0, c:206, total:206, coverage:100, tables:12 },
+  { code:'GB 3095-2012', name:'环境空气质量标准', domain:'quality', status:'running', a:0, r:0, c:24, total:24, coverage:35, tables:6 },
+  { code:'GB/T 14848-2017', name:'地下水质量标准', domain:'quality', status:'conflict', a:2, r:0, c:6, total:8, coverage:65, tables:7 },
+  { code:'GB 8978-1996', name:'污水综合排放标准', domain:'emission', status:'partial', a:0, r:8, c:19, total:27, coverage:78, tables:8 },
+  { code:'GB 12348-2008', name:'工业企业厂界环境噪声排放标准', domain:'emission', status:'failed', a:0, r:0, c:6, total:6, coverage:20, tables:3 },
+  { code:'GB 18599-2020', name:'一般工业固体废物贮存和填埋污染控制标准', domain:'solid', status:'success', a:12, r:3, c:17, total:32, coverage:92, tables:4 },
+  { code:'GB 15618-2018', name:'土壤环境质量 农用地土壤污染风险管控标准', domain:'quality', status:'queued', a:0, r:0, c:0, total:0, coverage:0, tables:0 },
+  { code:'HJ 130-2019', name:'规划环境影响评价技术导则 总纲', domain:'quality', status:'indexed', a:0, r:0, c:0, total:0, coverage:0, tables:0 },
+  { code:'GB 20426-2006', name:'煤炭工业污染物排放标准', domain:'emission', status:'success', a:4, r:2, c:9, total:15, coverage:70, tables:5 }
+]);
+const $ = (s,c=document)=>c.querySelector(s);
+const $$ = (s,c=document)=>Array.from(c.querySelectorAll(s));
+function domainLabel(key){ return labels.domains[key] || '通用标准' }
+function statusLabel(key){ return labels.statuses[key] || key }
+function statusClass(key){ return labels.statusPills[key] || 'pill-gray' }
+function layerHtml(item){
+  return `<span class="layer"><b class="a">${item.a}</b>${labels.layers.authority}</span>
+          <span class="layer"><b class="r">${item.r}</b>${labels.layers.reviewed}</span>
+          <span class="layer"><b class="c">${item.c}</b>${labels.layers.candidate}</span>`;
+}
+function renderTable(){
+  $('#tableBody').innerHTML = rows.map(row=>`
+    <tr>
+      <td><div class="code">${row.code}</div><div class="sub">${row.name}</div></td>
+      <td><span class="pill pill-gray">${domainLabel(row.domain)}</span></td>
+      <td><span class="pill ${statusClass(row.status)}"><span class="dot"></span>${statusLabel(row.status)}</span></td>
+      <td>${layerHtml(row)}</td>
+      <td><span class="meter ${row.coverage<50?'low':''}"><i style="width:${row.coverage}%"></i></span><span class="num">${row.coverage}%</span></td>
+      <td class="r num">${row.total}</td>
+    </tr>`).join('');
+}
+function renderTree(){
+  const groups = new Map();
+  rows.forEach(row=>groups.set(row.domain,[...(groups.get(row.domain)||[]),row]));
+  $('#treeBody').innerHTML = Array.from(groups.entries()).map(([domain,items],index)=>`
+    <div class="group-row" data-group="${domain}">
+      <span class="chev">▸</span>${domainLabel(domain)}
+      <span class="count">${items.length} 份</span>
+    </div>
+    <div class="group-items ${index===0?'':'hidden'}" data-items="${domain}">
+      ${items.map(row=>`
+        <div class="tree-item">
+          <div><div class="name">${row.code}</div><div class="sub">${row.name}</div></div>
+          <div><span class="pill ${statusClass(row.status)}">${statusLabel(row.status)}</span></div>
+          <div class="side-meta"><span class="num">${row.total} 行</span></div>
+        </div>`).join('')}
+    </div>`).join('');
+  $$('#treeBody .group-row').forEach(head=>head.addEventListener('click',()=>{
+    head.classList.toggle('on');
+    const body = $(`[data-items="${head.dataset.group}"]`);
+    body.classList.toggle('hidden');
+  }));
+}
+function renderCards(){
+  $('#cardBody').innerHTML = rows.map(row=>`
+    <article class="std-card">
+      <div class="head"><div><div class="code">${row.code}</div><div class="name">${row.name}</div></div><span class="pill ${statusClass(row.status)}">${statusLabel(row.status)}</span></div>
+      <div class="metrics">
+        <span>指标行<b class="num">${row.total}</b></span>
+        <span>权威<b class="num">${row.a}</b></span>
+        <span>已核验<b class="num">${row.r}</b></span>
+        <span>候选<b class="num">${row.c}</b></span>
+      </div>
+      <div class="bottom"><span class="pill pill-gray">${domainLabel(row.domain)}</span><span>${row.tables} 表</span><button class="btn-mini">查看详情</button></div>
+    </article>`).join('');
+}
+function renderLanes(){
+  const keys=['queued','running','partial','failed'];
+  $('#laneBody').innerHTML = keys.map(key=>{
+    const items=rows.filter(row=>row.status===key);
+    return `<div class="lane"><div class="lane-hd">${statusLabel(key)}<span class="lane-count">${items.length}</span></div>
+      <div class="lane-bd">${items.map(row=>`
+        <article class="lane-card"><div class="code">${row.code}</div><div class="name">${row.name}</div>
+          <div class="foot"><span class="num">${row.total} 行</span><span class="meter low"><i style="width:${row.coverage}%"></i></span></div>
+        </article>`).join('') || '<div class="mini-card"><div class="meta">暂无标准</div></div>'}</div></div>`;
+  }).join('');
+}
+function showOption(key){
+  $$('[data-option]').forEach(b=>b.classList.toggle('on',b.dataset.option===key));
+  $$('.option').forEach(s=>s.classList.toggle('on',s.id===`option${key}`));
+}
+$$('[data-option]').forEach(b=>b.addEventListener('click',()=>showOption(b.dataset.option)));
+$('#darkToggle').addEventListener('click',()=>document.body.classList.toggle('proto-dark'));
+renderTable();renderTree();renderCards();renderLanes();
+console.assert(labels.layers.candidate==='候选');
+console.assert(labels.statuses.conflict==='冲突');
+</script>
+</body>
+</html>

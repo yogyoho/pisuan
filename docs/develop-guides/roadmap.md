@@ -1,10 +1,8 @@
 # 开发路线图
 
-这里记录尚未完成的方向，不代表已经实现或一定会在某个版本发布。需求和优先级会根据 Issue、讨论和维护资源调整；欢迎在 [GitHub Issues](https://github.com/yogyoho/pisuan/issues) 提交建议。
-
 ## 计划中的不兼容方向
 
-后续 0.8 版本可能包含：
+后续版本可能包含：
 
 - 升级 Milvus 3.0；
 - 进一步解除 API/worker 对共享文件系统的依赖，支持更清晰的分布式部署边界。
@@ -27,7 +25,6 @@
 ## 其他
 
 - 继续完善基于 DeepAgents 文件后端的 Memory 方案，并明确它与现有用户级 Memory 的边界。
-- 改进 `ask_user_question`：支持较长文本回答，并让流式输出期间的聊天区域保持跟随最新内容（[#753](https://github.com/yogyoho/pisuan/issues/753)）。
 
 ## 已知问题
 

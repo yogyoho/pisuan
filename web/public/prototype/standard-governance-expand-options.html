@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>标准限值治理 · 展开布局方案对比</title>
+<style>
+:root {
+  --main-600:#4f46e5; --main-500:#6366f1; --main-400:#818cf8; --main-300:#a5b4fc;
+  --main-200:#c7d2fe; --main-100:#e0e7ff; --main-50:#eef2ff; --main-10:#fbfaff;
+  --second-600:#ea580c; --second-500:#f97316; --second-50:#fff7ed;
+  --gray-1000:#18181b; --gray-900:#27272a; --gray-800:#3f3f46; --gray-700:#52525b;
+  --gray-600:#71717a; --gray-500:#a1a1aa; --gray-400:#c4c4cb; --gray-300:#d4d4d8;
+  --gray-200:#e4e4e7; --gray-150:#ececee; --gray-100:#f4f4f5; --gray-50:#fafafa; --gray-25:#fbfbfc; --gray-0:#fff;
+  --success-50:#e6f7e6; --success-700:#389e0d; --success-500:#52c41a;
+  --error-50:#fff2f0; --error-700:#cf1322; --warn-50:#fffbe6; --warn-700:#d48806;
+  --info-50:#e6f4ff; --info-700:#0958d9; --violet-50:#f5f3ff; --violet-700:#6d28d9;
+  --text:var(--gray-900); --text-2:var(--gray-600); --text-3:var(--gray-500); --hairline:var(--gray-200);
+  --mono:ui-monospace,'Cascadia Code',Consolas,monospace;
+  --shadow:0 8px 24px rgba(0,0,0,.1),0 3px 8px rgba(0,0,0,.06);
+}
+.proto-dark {
+  --main-600:#818cf8; --main-500:#7279f5; --main-400:#7279f5; --main-300:#6366f1;
+  --main-200:#4338ca; --main-100:#3730a3; --main-50:#312e81; --main-10:#07071b; --main-0:#171717;
+  --second-600:#fb923c; --second-500:#f97316; --second-50:#2a1206;
+  --gray-1000:#fafafa; --gray-900:#e4e4e7; --gray-800:#d4d4d8; --gray-700:#a1a1aa;
+  --gray-600:#8b8b93; --gray-500:#71717a; --gray-400:#52525b; --gray-300:#3f3f46;
+  --gray-200:#27272a; --gray-150:#232326; --gray-100:#1e1e20; --gray-50:#171717; --gray-25:#121214; --gray-0:#0a0a0a;
+  --success-50:#0d2410; --success-700:#7dd87d; --error-50:#2c1210; --error-700:#ff7875;
+  --warn-50:#2a2205; --warn-700:#f5c542; --info-50:#0c2238; --info-700:#69b1ff;
+  --violet-50:#241543; --violet-700:#c4b5fd;
+  --text:#fafafa; --text-2:rgba(255,255,255,.65); --text-3:rgba(255,255,255,.45); --hairline:var(--gray-200);
+  --shadow:0 10px 36px rgba(0,0,0,.5);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:-apple-system,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif; background:var(--gray-25); color:var(--text); font-size:14px; line-height:1.6; min-height:100vh; }
+button { font:inherit; border:0; background:none; color:inherit; cursor:pointer; }
+.num { font-variant-numeric:tabular-nums; } .mono { font-family:var(--mono); font-size:12px; }
+.topbar { display:flex; align-items:center; gap:12px; padding:16px 28px; background:var(--gray-0); border-bottom:1px solid var(--hairline); position:sticky; top:0; z-index:20; }
+.topbar h1 { font-size:16px; font-weight:600; margin-right:auto; }
+.badge { padding:3px 8px; border-radius:5px; background:var(--main-50); color:var(--main-600); font-size:12px; font-weight:600; }
+.proto-dark .badge { background:var(--main-100); }
+.btn { height:30px; padding:0 12px; border-radius:6px; border:1px solid var(--hairline); color:var(--text-2); background:var(--gray-0); display:inline-flex; align-items:center; gap:6px; transition:.15s; }
+.btn:hover { color:var(--main-600); border-color:var(--main-400); background:var(--main-10); }
+.btn.on { background:var(--main-50); border-color:var(--main-400); color:var(--main-600); font-weight:600; }
+.proto-dark .btn.on { background:var(--main-100); }
+.workspace { max-width:1420px; margin:0 auto; padding:20px 28px 50px; }
+.intro { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:12px; margin-bottom:16px; }
+.card { border:1px solid var(--hairline); border-radius:8px; background:var(--gray-0); }
+.card-hd { padding:11px 16px; border-bottom:1px solid var(--hairline); display:flex; align-items:center; gap:8px; }
+.card-hd h2 { font-size:14px; font-weight:600; margin-right:auto; }
+.card-bd { padding:14px 16px; }
+.muted { color:var(--text-3); font-size:12px; }
+.desc { font-size:13px; color:var(--text-2); line-height:1.7; margin-bottom:10px; }
+.pros { display:flex; gap:6px; flex-wrap:wrap; }
+.chip { padding:4px 8px; border-radius:5px; background:var(--gray-100); color:var(--text-2); font-size:12px; }
+.chip.hot { background:var(--main-50); color:var(--main-600); }
+.proto-dark .chip.hot { background:var(--main-100); }
+.pill { display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 8px; border-radius:999px; font-size:12px; font-weight:500; white-space:nowrap; }
+.pill-ok { background:var(--success-50); color:var(--success-700); }
+.pill-warn { background:var(--warn-50); color:var(--warn-700); }
+.pill-main { background:var(--main-50); color:var(--main-600); }
+.pill-violet { background:var(--violet-50); color:var(--violet-700); }
+.pill-gray { background:var(--gray-100); color:var(--gray-600); }
+.proto-dark .pill-main { background:var(--main-100); color:var(--main-400); }
+.dot { width:6px; height:6px; border-radius:50%; background:var(--success-500); }
+.tbl { width:100%; border-collapse:collapse; } .tbl th { text-align:left; font-size:12px; color:var(--text-3); padding:8px 12px; border-bottom:1px solid var(--hairline); white-space:nowrap; } .tbl td { padding:8px 12px; border-bottom:1px solid var(--gray-100); font-size:13px; vertical-align:middle; } .tbl tr:last-child td { border-bottom:0; } .r { text-align:right; }
+.option { display:none; } .option.on { display:block; }
+.summary-row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:6px 0 12px; }
+.source-card { padding:12px; border-radius:6px; border:1px solid var(--hairline); background:var(--gray-25); }
+.proto-dark .source-card { background:var(--gray-100); }
+.source-card .title { font-size:12px; font-weight:600; margin-bottom:6px; }
+.source-card .line { font-size:12px; color:var(--text-2); display:flex; justify-content:space-between; gap:8px; }
+.source-card + .source-card { margin-top:8px; }
+.indicator-card { border:1px solid var(--hairline); border-radius:7px; background:var(--gray-0); padding:11px 13px; transition:border-color .15s; }
+.indicator-card:hover { border-color:var(--main-400); }
+.indicator-card .head { display:flex; align-items:center; gap:8px; }
+.indicator-card .name { font-weight:600; margin-right:auto; }
+.indicator-card .value { font-size:16px; font-weight:700; font-variant-numeric:tabular-nums; }
+.indicator-card .meta { display:flex; gap:10px; margin-top:5px; font-size:12px; color:var(--text-2); flex-wrap:wrap; }
+.grid-indicators { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.three-col { display:grid; grid-template-columns:220px 190px minmax(0,1fr); gap:12px; align-items:start; }
+.drawer-wrap { position:fixed; inset:0; z-index:30; display:none; } .drawer-wrap.on { display:block; }
+.scrim { position:absolute; inset:0; background:rgba(0,0,0,.42); }
+.drawer { position:absolute; top:0; right:0; bottom:0; width:min(1000px,92vw); background:var(--gray-0); border-left:1px solid var(--hairline); box-shadow:var(--shadow); display:flex; flex-direction:column; }
+.drawer-hd { padding:13px 18px; border-bottom:1px solid var(--hairline); display:flex; align-items:center; gap:10px; } .drawer-hd h3 { font-size:15px; font-weight:600; margin-right:auto; }
+.drawer-bd { flex:1; overflow:auto; padding:15px 18px; }
+.detail-grid { display:grid; grid-template-columns:230px 200px minmax(0,1fr); gap:12px; }
+.tabbar { display:flex; gap:5px; padding:3px; border:1px solid var(--hairline); border-radius:7px; background:var(--gray-25); width:fit-content; margin-bottom:12px; }
+.proto-dark .tabbar { background:var(--gray-100); }
+.tabbar button { padding:5px 11px; border-radius:5px; color:var(--text-2); } .tabbar button.on { background:var(--gray-0); color:var(--main-600); font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+.master { display:grid; grid-template-columns:300px minmax(0,1fr); gap:12px; }
+.std-item { padding:9px 12px; border-bottom:1px solid var(--gray-100); cursor:pointer; transition:background .15s; }
+.std-item:hover { background:var(--gray-50); } .std-item.on { background:var(--main-50); box-shadow:inset 2px 0 0 var(--main-500); }
+.proto-dark .std-item.on { background:var(--main-100); }
+.std-item .code { font-weight:600; } .std-item .m { display:flex; justify-content:space-between; font-size:12px; color:var(--text-3); margin-top:3px; }
+.workbench { min-height:520px; } .workbench .card-bd { height:calc(100% - 46px); overflow:auto; }
+.group-h { display:flex; align-items:center; gap:8px; margin:12px 0 8px; font-size:12px; font-weight:600; color:var(--text-2); }
+.group-h:first-child { margin-top:0; } .group-h::after { content:''; flex:1; height:1px; background:var(--hairline); }
+.actions { display:flex; gap:6px; align-items:center; margin-top:9px; padding-top:9px; border-top:1px dashed var(--hairline); }
+.mini { font-size:12px; color:var(--main-600); padding:2px 5px; border-radius:4px; } .mini:hover { background:var(--main-50); } .proto-dark .mini:hover { background:var(--main-100); }
+.decision { display:flex; align-items:center; gap:10px; margin-top:14px; padding:12px 14px; border:1px solid var(--main-200); background:var(--main-10); border-radius:8px; color:var(--text-2); font-size:13px; }
+.selected-label { color:var(--main-600); font-weight:600; }
+.mobile { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-top:10px; }
+.mobile .card-bd { padding:10px; }
+@media (max-width:1100px) {
+  .intro, .three-col, .master { grid-template-columns:1fr; }
+  .grid-indicators { grid-template-columns:1fr; }
+  .workspace { padding:16px; } .detail-grid { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>标准限值治理 · 记录展开布局方案</h1>
+  <span class="badge">3 种可选原型</span>
+  <button class="btn" id="darkToggle">切换暗色</button>
+</header>
+
+<main class="workspace">
+  <div class="intro">
+    <div class="card">
+      <div class="card-hd"><h2>设计判断</h2><span class="muted">示例数据 · 中文徽标全部来自字典</span></div>
+      <div class="card-bd">
+        <div class="desc">展开信息分为三层：注册与登记来源、数据库限值行、人工治理动作。当前实现的“三栏挤压 + 裸枚举”已拆解为下面三种布局。你可以按主要使用场景选择；确认后我会把选定方案迁移到 Vue 页面，并补 mounted DOM / 交互测试。</div>
+        <div class="pros">
+          <span class="chip">A 抽屉工作台 · 适合诊断单条标准</span>
+          <span class="chip">B 连续展开 · 适合列表连续比对</span>
+          <span class="chip hot">C 主从治理台 · 适合专家批量核验</span>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><h2>选择结果</h2><span class="muted">保存在本机演示状态</span></div>
+      <div class="card-bd">
+        <div class="desc">当前选择：<span class="selected-label" id="selectedLabel">尚未选择</span></div>
+        <div class="pros">
+          <button class="btn" data-decision="A">选 A</button>
+          <button class="btn" data-decision="B">选 B</button>
+          <button class="btn" data-decision="C">选 C</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary-row">
+    <button class="btn on" data-option="A">方案 A · 侧滑详情工作台</button>
+    <button class="btn" data-option="B">方案 B · 连续展开面板</button>
+    <button class="btn" data-option="C">方案 C · 主从治理台</button>
+    <span class="muted">点击切换原型</span>
+  </div>
+
+  <section class="option on" id="optionA">
+    <div class="card">
+      <div class="card-hd"><h2>A · 点击行后打开侧滑详情工作台</h2><span class="muted">列表保持紧凑，来源/指标/动作分层处理</span></div>
+      <div class="card-bd">
+        <div class="desc">列表行只保留判断所需信息；点击后打开 1000px 右侧抽屉。左侧固定来源登记，右侧指标行带层级筛选和滚动区。适合文档表较宽、指标较多、需要专注诊断单条标准的场景。</div>
+        <table class="tbl">
+          <thead><tr><th>标准 / 标题</th><th>领域</th><th>登记状态</th><th>权威 / 已核验 / 候选</th><th class="r">操作</th></tr></thead>
+          <tbody>
+            <tr><td><b>GB 3838-2002</b><div class="muted">地表水环境质量标准</div></td><td><span class="pill pill-main">环评域</span></td><td><span class="pill pill-ok">已登记</span></td><td class="r num">0 / 0 / 206</td><td class="r"><button class="btn on" id="openA">打开详情</button></td></tr>
+            <tr><td><b>GB 3095-2012</b><div class="muted">环境空气质量标准</div></td><td><span class="pill pill-main">环评域</span></td><td><span class="pill pill-ok">已登记</span></td><td class="r num">0 / 0 / 24</td><td class="r"><button class="btn">打开详情</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="option" id="optionB">
+    <div class="card">
+      <div class="card-hd"><h2>B · 行下连续展开面板</h2><span class="muted">不离开列表，来源与指标保持上下文连续</span></div>
+      <div class="card-bd">
+        <div class="desc">点击展开按钮后，面板在当前行下方连续打开。上方是三张轻量来源卡，下方是指标卡网格；适合在多条标准之间反复展开比对，但长列表会占更高的垂直空间。</div>
+        <table class="tbl">
+          <thead><tr><th style="width:32px"></th><th>标准 / 标题</th><th>登记状态</th><th class="r">候选</th></tr></thead>
+          <tbody>
+            <tr><td><button class="btn on">▾</button></td><td><b>GB 3838-2002</b><div class="muted">地表水环境质量标准</div></td><td><span class="pill pill-ok">已登记</span></td><td class="r num">206</td></tr>
+            <tr><td></td><td colspan="3">
+              <div class="three-col">
+                <div class="source-card"><div class="title">注册来源</div><div class="line"><span>Owner</span><b>文件注册投影</b></div><div class="line"><span>标准号</span><b class="mono">GB 3838-2002</b></div></div>
+                <div class="source-card"><div class="title">登记注册表</div><div class="line"><span>状态</span><span class="pill pill-ok">已登记</span></div><div class="line"><span>批次</span><b class="mono">ref-a364…4e823</b></div></div>
+                <div class="source-card"><div class="title">数据库限值行</div><div class="line"><span>总数</span><b>206</b></div><div class="line"><span>待核对</span><span class="pill pill-warn">候选 206</span></div></div>
+              </div>
+              <div class="grid-indicators" style="margin-top:10px">
+                <div class="indicator-card"><div class="head"><span class="name">水温 · 周平均最大温升</span><span class="pill pill-orange">候选</span></div><div class="value num">≤1 ℃</div><div class="meta"><span>III 类 · 周平均</span><span class="mono">表1</span><span>机器抽取</span></div></div>
+                <div class="indicator-card"><div class="head"><span class="name">水温 · 周平均最大温降</span><span class="pill pill-orange">候选</span></div><div class="value num">≤2 ℃</div><div class="meta"><span>III 类 · 周平均</span><span class="mono">表1</span><span>机器抽取</span></div></div>
+                <div class="indicator-card"><div class="head"><span class="name">pH 值</span><span class="pill pill-orange">候选</span></div><div class="value num">6 – 9</div><div class="meta"><span>III 类 · 任意时</span><span class="mono">表1</span><span>机器抽取</span></div></div>
+                <div class="indicator-card"><div class="head"><span class="name">溶解氧</span><span class="pill pill-ok">权威</span></div><div class="value num">≥5 mg/L</div><div class="meta"><span>III 类</span><span class="mono">表1</span><span>专家行</span></div></div>
+              </div>
+            </td></tr>
+            <tr><td><button class="btn">▸</button></td><td><b>GB 3095-2012</b><div class="muted">环境空气质量标准</div></td><td><span class="pill pill-ok">已登记</span></td><td class="r num">24</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="option" id="optionC">
+    <div class="card">
+      <div class="card-hd"><h2>C · 主从治理台</h2><span class="muted">列表与详情常驻同屏，适合专家逐批核验</span></div>
+      <div class="card-bd">
+        <div class="desc">左侧是标准队列，右侧是常驻详情。指标按“表号 + 污染物”分组，人工动作固定在卡片底部。适合专家需要连续核验、修改、丢弃候选行的场景；首屏信息密度最高，但会改变当前表格形态。</div>
+        <div class="card master">
+          <div>
+            <div class="card-hd"><h3>标准队列</h3></div>
+            <div class="std-item"><div class="code">GB 3838-2002</div><div class="m"><span>候选 206</span><span>已登记</span></div></div>
+            <div class="std-item"><div class="code">GB 3095-2012</div><div class="m"><span>候选 24</span><span>已登记</span></div></div>
+            <div class="std-item"><div class="code">GB/T 14848-2017</div><div class="m"><span>冲突 1</span><span>已登记</span></div></div>
+          </div>
+          <div class="workbench">
+            <div class="card-hd"><h3>地表水环境质量标准</h3><span class="pill pill-violet">待治理</span><div class="hd-right muted">canonical 已登记 · ref-a364…4e823</div></div>
+            <div class="card-bd">
+              <div class="tabbar"><button class="on">指标治理</button><button>来源追溯</button><button>登记审计</button></div>
+              <div class="group-h">表1 · 水温</div>
+              <div class="grid-indicators">
+                <div class="indicator-card"><div class="head"><span class="name">周平均最大温升</span><span class="pill pill-orange">候选</span></div><div class="value num">≤1 ℃</div><div class="meta"><span>III 类</span><span>周平均</span><span class="mono">chunk_005</span></div><div class="actions"><button class="mini">确认</button><button class="mini">修改后核验</button><button class="mini">丢弃</button></div></div>
+                <div class="indicator-card"><div class="head"><span class="name">周平均最大温降</span><span class="pill pill-orange">候选</span></div><div class="value num">≤2 ℃</div><div class="meta"><span>III 类</span><span>周平均</span><span class="mono">chunk_005</span></div><div class="actions"><button class="mini">确认</button><button class="mini">修改后核验</button><button class="mini">丢弃</button></div></div>
+              </div>
+              <div class="group-h">表1 · pH 值 / 溶解氧</div>
+              <div class="grid-indicators">
+                <div class="indicator-card"><div class="head"><span class="name">pH 值</span><span class="pill pill-orange">候选</span></div><div class="value num">6 – 9</div><div class="meta"><span>任意时</span><span class="mono">chunk_006</span></div><div class="actions"><button class="mini">确认</button><button class="mini">修改后核验</button><button class="mini">丢弃</button></div></div>
+                <div class="indicator-card"><div class="head"><span class="name">溶解氧</span><span class="pill pill-ok">权威</span></div><div class="value num">≥5 mg/L</div><div class="meta"><span>III 类</span><span class="mono">expert_row</span></div><div class="actions"><button class="mini">查看审计</button></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="decision">请确认一个方案；如果你选择 C，我会同步评估把当前表格页拆成标准治理子路由，避免单文件页面继续膨胀。</div>
+</main>
+
+<div class="drawer-wrap" id="drawerA">
+  <div class="scrim"></div>
+  <aside class="drawer">
+    <div class="drawer-hd"><h3>GB 3838-2002 · 详情工作台</h3><span class="pill pill-violet">候选 206</span><button class="btn" id="closeA">关闭</button></div>
+    <div class="drawer-bd">
+      <div class="detail-grid">
+        <div class="source-card"><div class="title">注册来源</div><div class="line"><span>Owner</span><b>文件注册投影</b></div><div class="line"><span>路径</span><b class="mono">standards_index.json</b></div></div>
+        <div class="source-card"><div class="title">登记注册表</div><div class="line"><span>状态</span><span class="pill pill-ok">已登记</span></div><div class="line"><span>批次</span><b class="mono">ref-a364…4e823</b></div></div>
+        <div class="source-card"><div class="title">数据库限值行</div><div class="line"><span>总数</span><b>206</b></div><div class="line"><span>Owner</span><b>PostgreSQL</b></div></div>
+      </div>
+      <div class="tabbar"><button class="on">全部</button><button>候选 206</button><button>已核验 0</button><button>权威 0</button></div>
+      <div class="grid-indicators">
+        <div class="indicator-card"><div class="head"><span class="name">水温 · 周平均最大温升</span><span class="pill pill-orange">候选</span></div><div class="value num">≤1 ℃</div><div class="meta"><span>III 类</span><span>周平均</span><span class="mono">表1</span><span>机器抽取</span></div></div>
+        <div class="indicator-card"><div class="head"><span class="name">水温 · 周平均最大温降</span><span class="pill pill-orange">候选</span></div><div class="value num">≤2 ℃</div><div class="meta"><span>III 类</span><span>周平均</span><span class="mono">表1</span><span>机器抽取</span></div></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+const labels = Object.freeze({
+  domains: Object.freeze({ eia:'环评域', general:'通用域' }),
+  statuses: Object.freeze({ registered:'已登记', missing:'未登记', unregistered:'仅数据库' }),
+  layers: Object.freeze({ authority:'权威', reviewed:'已核验', candidate:'候选' }),
+  sources: Object.freeze({ enrich:'机器抽取', expert:'专家行' })
+});
+function label(map,key,fallback='—') { return map[key] || fallback }
+const $ = (s,c=document)=>c.querySelector(s);
+$$ = (s,c=document)=>Array.from(c.querySelectorAll(s));
+function showOption(key) {
+  $$('[data-option]').forEach(b=>b.classList.toggle('on', b.dataset.option===key));
+  $$('.option').forEach(s=>s.classList.toggle('on', s.id===`option${key}`));
+}
+$$('[data-option]').forEach(b=>b.addEventListener('click',()=>showOption(b.dataset.option)));
+$$('[data-decision]').forEach(b=>b.addEventListener('click',()=>{
+  localStorage.setItem('standard-governance-expand-choice', b.dataset.decision);
+  $('#selectedLabel').textContent = `方案 ${b.dataset.decision}`;
+  showOption(b.dataset.decision);
+}));
+const savedChoice = localStorage.getItem('standard-governance-expand-choice');
+if (savedChoice) { $('#selectedLabel').textContent=`方案 ${savedChoice}`; showOption(savedChoice); }
+$('#openA').addEventListener('click',()=>$('#drawerA').classList.add('on'));
+$('#closeA').addEventListener('click',()=>$('#drawerA').classList.remove('on'));
+$('#drawerA').addEventListener('click',e=>{ if(e.target.id==='drawerA') $('#drawerA').classList.remove('on'); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') $('#drawerA').classList.remove('on'); });
+$('#darkToggle').addEventListener('click',()=>document.body.classList.toggle('proto-dark'));
+// Demo assertion: badge text must come from dictionary, not ad-hoc English enums.
+console.assert(label(labels.layers,'candidate')==='候选');
+console.assert(label(labels.statuses,'registered')==='已登记');
+</script>
+</body>
+</html>
