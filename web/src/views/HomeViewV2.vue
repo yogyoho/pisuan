@@ -33,10 +33,7 @@
       <section class="lp-hero">
         <div class="lp-container lp-hero-grid">
           <div class="lp-hero-copy">
-            <span class="lp-badge">
-              <Sparkles :size="14" />
-              <span>AI 驱动 · 工程报告智能写智能体</span>
-            </span>
+            <span class="lp-badge">工程报告写作 · 从资料到成稿</span>
             <h1 class="lp-hero-title">
               <template v-if="titleLines.length > 1">
                 <span class="lp-title-line">{{ titleLines[0] }}</span>
@@ -233,7 +230,6 @@ import { useUserStore } from '@/stores/user'
 import { useInfoStore } from '@/stores/info'
 import { useAgentStore } from '@/stores/agent'
 import {
-  Sparkles,
   ArrowRight,
   ArrowDown,
   ArrowUpRight,
