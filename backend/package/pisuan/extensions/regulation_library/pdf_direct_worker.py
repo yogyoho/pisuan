@@ -16,6 +16,22 @@ from pisuan.services.task_registry import TaskHookOutcome
 from pisuan.utils import logger
 
 
+
+
+def _terminal_status_for(report) -> tuple[str, str | None]:
+    """按抽取报告收敛任务终态。
+
+    有失败且有产物(表格/条款)→ partial;有失败且零产物 → failed;
+    无失败 → success。错误摘要逐条以「；」连接，供卡片与详情展示。
+    """
+    if not report.errors:
+        return "success", None
+    message = "；".join(report.errors)
+    if report.tables or report.clauses:
+        return "partial", message
+    return "failed", message
+
+
 async def run_pdf_direct_extract(context) -> dict[str, Any]:
     job_id = str(context.payload.get("job_id") or "")
     if not job_id:
@@ -73,10 +89,18 @@ async def run_pdf_direct_extract(context) -> dict[str, Any]:
         await _converge_cancelled(job_id, context.task_id)
         raise
 
-    result = {"job_id": job_id, **summary, "engine_id": job["engine_id"]}
+    # A2 单表失败继续:按报告收敛终态(有失败有产物=partial,零产物=failed)
+    terminal_status, error_message = _terminal_status_for(report)
+    result = {
+        "job_id": job_id,
+        "failed_pages": report.failed_pages,
+        **summary,
+        "engine_id": job["engine_id"],
+    }
     await finish_pdf_direct_extract(
         job_id,
-        "success",
+        terminal_status,
+        error_message=error_message,
         result=result,
         expected_task_id=context.task_id,
     )

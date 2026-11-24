@@ -12,7 +12,7 @@ import json
 import re
 import tempfile
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +99,8 @@ class DirectExtractReport:
     started_at: float
     finished_at: float
     errors: list[str]
+    # 页级抽取失败的页码(A2 单表失败继续);空列表 = 全部页抽取成功
+    failed_pages: list[int] = field(default_factory=list)
 
 
 def score_pdf_page(page_text: str) -> dict[str, Any]:
@@ -453,22 +455,30 @@ async def extract_pdf_file(
         (file_output / f"page-{page_number:02d}.md").write_text(markdown, encoding="utf-8")
     tables: list[DirectTableCandidate] = []
     clauses: list[DirectClauseCandidate] = []
+    failed_pages: list[int] = []
     for page_number in selected_pages:
         source_text = text_pages[page_number - 1] if text_layer else page_markdown.get(page_number, "")
-        tables.extend(await
-            extract_table_candidates(
-                page_number,
-                page_markdown.get(page_number, ""),
-                source_page_text=source_text,
-                extract_limit_rows=extract_limit_rows,
+        # 单页失败不阻塞其余页(A2 单表失败继续):失败页记入 errors/failed_pages 供重试与 partial 收敛
+        try:
+            tables.extend(
+                await extract_table_candidates(
+                    page_number,
+                    page_markdown.get(page_number, ""),
+                    source_page_text=source_text,
+                    extract_limit_rows=extract_limit_rows,
+                )
             )
-        )
-        clauses.extend(
-            await extract_clause_candidates(
-                page_number,
-                source_text if text_layer else page_markdown.get(page_number, ""),
+            clauses.extend(
+                await extract_clause_candidates(
+                    page_number,
+                    source_text if text_layer else page_markdown.get(page_number, ""),
+                )
             )
-        )
+        except Exception as exc:
+            message = f"第 {page_number} 页候选抽取失败: {exc}"
+            errors.append(message)
+            failed_pages.append(page_number)
+            logger.warning(message)
     tables = merge_direct_table_candidates(tables)
 
     report = DirectExtractReport(
@@ -486,6 +496,7 @@ async def extract_pdf_file(
         started_at=started_at,
         finished_at=time.time(),
         errors=errors,
+        failed_pages=failed_pages,
     )
 
     file_output = output_dir / file_id
