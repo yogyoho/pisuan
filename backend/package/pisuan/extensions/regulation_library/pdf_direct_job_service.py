@@ -307,7 +307,9 @@ async def get_pdf_extract_job(job_id: str, kb_id: str | None = None) -> dict[str
                     SELECT id, page_number, clause_no, title, content, requirement_hits
                       FROM regulation_pdf_extract_clauses
                      WHERE job_id = :job_id
-                     ORDER BY page_number, clause_no
+                     -- 点分数组逐元素比较(短数组在前)即 4.1 < 4.2 < ... < 4.10 的层级序;
+                 -- 勿改回 VARCHAR 字典序。写入端正则保证 clause_no 为纯点分数字
+                 ORDER BY page_number, string_to_array(clause_no, '.')::int[]
                     """
                 ),
                 {"job_id": job_id},
