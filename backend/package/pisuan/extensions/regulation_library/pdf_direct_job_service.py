@@ -16,6 +16,7 @@ from pisuan.extensions.regulation_library.enrichment_service import _suggest_doc
 from pisuan.extensions.regulation_library.pdf_direct_extraction import (
     extract_pdf_file,
 )
+from pisuan.extensions.regulation_library import limits_export_service
 from pisuan.extensions.regulation_library.models import ensure_schema
 from pisuan.services.task_service import Tasker
 from pisuan.storage.postgres.manager import pg_manager
@@ -725,6 +726,7 @@ async def _apply_indicator_review(
 
     return {
         "candidate_id": candidate_id,
+        "doc_code": str(candidate["doc_code"] or ""),
         "action": action,
         "status": status,
         "published_indicator_id": indicator_id_final,
@@ -765,6 +767,11 @@ async def review_pdf_extract_indicator(
             updates=updates, note=note, expected_kb_id=expected_kb_id,
         )
         await session.commit()
+    # 提交后物化已核验限值到写作技能(尽力而为,失败不回滚审核)
+    if result["status"] in {"published", "discarded"} and result.get("doc_code"):
+        result["materialization"] = await limits_export_service.try_export_assertable_limits(
+            result["doc_code"], operator
+        )
     return result
 
 
@@ -795,6 +802,7 @@ async def review_pdf_extract_indicators_batch(
     discarded = 0
     skipped = 0
     failed: list[dict[str, Any]] = []
+    doc_codes_touched: dict[str, bool] = {}
     async with pg_manager.get_async_session_context() as session:
         for candidate_id in candidate_ids:
             try:
@@ -807,11 +815,20 @@ async def review_pdf_extract_indicators_batch(
                 continue
             if result.get("skipped"):
                 skipped += 1
-            elif result["status"] == "published":
-                published += 1
             else:
-                discarded += 1
+                if result["status"] == "published":
+                    published += 1
+                else:
+                    discarded += 1
+                doc_codes_touched[result["doc_code"]] = True
         await session.commit()
+
+    # 提交后按受影响 doc_code 逐个物化(尽力而为,失败计入明细不阻塞)
+    materialization = []
+    for doc_code in sorted(doc_codes_touched):
+        materialization.append(
+            await limits_export_service.try_export_assertable_limits(doc_code, operator)
+        )
     return {
         "action": action,
         "total": len(candidate_ids),
@@ -819,4 +836,5 @@ async def review_pdf_extract_indicators_batch(
         "discarded": discarded,
         "skipped": skipped,
         "failed": failed,
+        "materialization": materialization,
     }
