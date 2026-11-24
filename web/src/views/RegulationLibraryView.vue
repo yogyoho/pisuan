@@ -888,7 +888,7 @@ onMounted(async () => {
                   </a-tooltip>
                 </th>
                 <th style="width: 150px">最近提取</th>
-                <th style="width: 156px">操作</th>
+                <th style="width: 180px">操作</th>
               </tr>
             </thead>
             <tbody>
