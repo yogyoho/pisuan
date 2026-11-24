@@ -716,7 +716,7 @@ async def _apply_indicator_review(
         key: candidate.get(key)
         for key in ("pollutant", "metric", "limit_value", "unit", "condition", "category", "period")
     }
-    if action in {"confirm", "modify"}:
+    if action in {"confirm", "modify", "save_only"}:
         for key, value in updates.items():
             if key not in reviewable:
                 raise ValueError(f"不允许修改字段: {key}")
@@ -732,13 +732,38 @@ async def _apply_indicator_review(
             else:
                 after[key] = value.strip()
 
-    if action in {"confirm", "modify"}:
+    if action in {"confirm", "modify", "save_only"}:
         if not str(after.get("pollutant") or "").strip():
             raise ValueError("pollutant 不能为空")
         if after.get("limit_value") is None:
             raise ValueError("limit_value 不能为空")
 
     published_indicator_id = candidate.get("published_indicator_id")
+    if action == "save_only":
+        await session.execute(
+            text(
+                """
+                UPDATE regulation_pdf_extract_indicators
+                   SET pollutant = :pollutant, metric = :metric, limit_value = :limit_value,
+                       unit = :unit, condition = :condition, category = :category, period = :period,
+                       review_note = :note, updated_at = now()
+                 WHERE id = :candidate_id
+                """
+            ),
+            {
+                "candidate_id": candidate_id,
+                "note": note,
+                **after,
+            },
+        )
+        return {
+            "candidate_id": candidate_id,
+            "doc_code": str(candidate["doc_code"] or ""),
+            "action": action,
+            "status": "candidate",
+            "published_indicator_id": published_indicator_id,
+            "after": after,
+        }
     if action in {"confirm", "modify"}:
         indicator_id = published_indicator_id or uuid.uuid4().hex
         await session.execute(
@@ -841,7 +866,7 @@ async def _apply_indicator_review(
 
 def _validate_review_action(action: str, updates: dict[str, Any] | None) -> None:
     """校验审核动作与字段修改的合法性；批量路径不允许携带 updates。"""
-    if action not in {"confirm", "modify", "discard"}:
+    if action not in {"confirm", "modify", "discard", "save_only"}:
         raise ValueError(f"不支持的候选指标动作: {action}")
     if updates:
         for key in updates:

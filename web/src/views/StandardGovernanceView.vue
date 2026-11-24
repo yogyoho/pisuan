@@ -211,6 +211,7 @@
                   <th style="width: 90px">限值</th>
                   <th style="width: 80px">单位</th>
                   <th>条件 / 类别 / 周期</th>
+                  <th style="width: 110px">来源</th>
                   <th style="width: 90px">状态</th>
                   <th style="width: 170px">操作</th>
                 </tr>
@@ -231,6 +232,9 @@
                   <td class="mono">{{ indicator.limit_value }}</td>
                   <td>{{ indicator.unit || '—' }}</td>
                   <td>{{ [indicator.condition, indicator.category, indicator.period].filter(Boolean).join(' / ') || '—' }}</td>
+                  <td class="mono">
+                    {{ indicator.unit_no || '—' }}<template v-if="indicator.page_numbers?.length"> · 页 {{ indicator.page_numbers.join('、') }}</template>
+                  </td>
                   <td>
                     <span class="pill pill-sm" :class="`pill-${pdfDirectIndicatorStatusClass(indicator.status)}`">
                       {{ pdfDirectIndicatorStatusLabel(indicator.status) }}
@@ -262,13 +266,40 @@
 
     <a-modal
       :open="indicatorReviewOpen"
-      :title="indicatorReviewAction === 'confirm' ? '确认发布原文直连指标' : '丢弃原文直连指标'"
+      :title="
+        indicatorReviewAction === 'discard'
+          ? '丢弃原文直连指标'
+          : indicatorReviewAction === 'save_only'
+            ? '修正候选字段（保存后仍为候选）'
+            : '确认发布原文直连指标'
+      "
       :confirm-loading="indicatorReviewing"
-      ok-text="保存"
       cancel-text="取消"
-      @ok="submitIndicatorReview"
       @cancel="indicatorReviewOpen = false"
     >
+      <template #footer>
+        <a-button @click="indicatorReviewOpen = false">取消</a-button>
+        <template v-if="indicatorReviewAction !== 'discard'">
+          <a-button
+            :disabled="indicatorReviewing"
+            :loading="indicatorReviewing && indicatorReviewAction === 'save_only'"
+            @click="submitIndicatorReview('save_only')"
+          >
+            仅保存
+          </a-button>
+          <a-button
+            type="primary"
+            :disabled="indicatorReviewing"
+            :loading="indicatorReviewing && indicatorReviewAction === 'confirm'"
+            @click="submitIndicatorReview('confirm')"
+          >
+            保存并核验
+          </a-button>
+        </template>
+        <a-button v-else type="primary" danger :loading="indicatorReviewing" @click="submitIndicatorReview('discard')">
+          确认丢弃
+        </a-button>
+      </template>
       <a-form layout="vertical">
         <a-form-item label="污染物 / 因子">
           <a-input v-model:value="indicatorReviewForm.pollutant" />
@@ -293,6 +324,9 @@
         </a-form-item>
         <a-form-item label="审查说明">
           <a-textarea v-model:value="indicatorReviewForm.note" :rows="3" />
+          <p v-if="indicatorReviewAction !== 'discard'" class="indicator-review-hint">
+            「仅保存」修正字段后仍为 candidate；「保存并核验」进入 reviewed 可被写作引用。
+          </p>
         </a-form-item>
       </a-form>
     </a-modal>
@@ -534,7 +568,13 @@ const submitIndicatorReview = async () => {
             },
       note: indicatorReviewForm.note
     })
-    message.success(indicatorReviewAction.value === 'discard' ? '候选已丢弃' : '候选已发布为 reviewed')
+    message.success(
+      indicatorReviewAction.value === 'discard'
+        ? '候选已丢弃'
+        : indicatorReviewAction.value === 'save_only'
+          ? '候选字段已保存（仍为候选）'
+          : '候选已发布为 reviewed'
+    )
     indicatorReviewOpen.value = false
     const job = directJobs.value.find((item) => item.job_id === selectedDirectJobId.value)
     if (job) await reviewDirectJob(job)
