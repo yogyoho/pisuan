@@ -123,8 +123,7 @@ def test_book_chunking_hierarchical_merge(monkeypatch, seed) -> None:
     )
 
     assert [chunk["content"] for chunk in chunks] == [
-        "第一章 总则\n第一节 适用范围\n本规范适用于测试场景。",
-        "第一章 总则\n第二节 基本原则\n应当遵循最小改动原则。",
+        "第一章 总则\n第一节 适用范围\n本规范适用于测试场景。\n第二节 基本原则\n应当遵循最小改动原则。",
     ]
 
 

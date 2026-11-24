@@ -419,7 +419,12 @@ def test_slim_office_backend_unloads_after_conversion_error(
             unloaded = True
 
     input_document = SimpleNamespace(valid=True, _backend=FailingBackend())
-    monkeypatch.setattr(parser_unified, "InputDocument", lambda *_args: input_document)
+    # 惰性导入后转换接缝是 _office_backends():返回 (后端映射, InputDocument 类)
+    monkeypatch.setattr(
+        parser_unified,
+        "_office_backends",
+        lambda: ({".docx": (object(), object())}, lambda *_args: input_document),
+    )
 
     with pytest.raises(RuntimeError, match="conversion failed"):
         parser_unified._convert_office_document(tmp_path / "failure.docx")

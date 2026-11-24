@@ -6,7 +6,8 @@ from pisuan.storage.postgres import manager as manager_module
 from pisuan.storage.postgres.manager import PostgresManager
 
 
-def test_langgraph_pool_checks_connections_before_checkout(monkeypatch):
+@pytest.mark.asyncio
+async def test_langgraph_pool_checks_connections_before_checkout(monkeypatch):
     """Checkpoint 连接池必须淘汰 PostgreSQL 重启后留下的坏连接。"""
     captured = {}
 
@@ -27,11 +28,14 @@ def test_langgraph_pool_checks_connections_before_checkout(monkeypatch):
     manager.__init__()
 
     manager.initialize()
+    # 池为惰性创建(WIP:避免急切建池留下空转后台连接),显式触发后断言
+    manager.get_langgraph_checkpointer()
 
     assert captured["check"] is Pool.check_connection
 
 
-def test_postgres_pool_capacity_uses_environment(monkeypatch):
+@pytest.mark.asyncio
+async def test_postgres_pool_capacity_uses_environment(monkeypatch):
     """SQLAlchemy 与 LangGraph 连接池容量必须由部署配置拥有。"""
     engine_options = {}
     pool_options = {}
@@ -60,7 +64,10 @@ def test_postgres_pool_capacity_uses_environment(monkeypatch):
 
     manager = object.__new__(PostgresManager)
     manager.__init__()
+
     manager.initialize()
+    # 池为惰性创建,显式触发后断言容量来自部署配置
+    manager.get_langgraph_checkpointer()
 
     assert engine_options["pool_size"] == 120
     assert engine_options["max_overflow"] == 30

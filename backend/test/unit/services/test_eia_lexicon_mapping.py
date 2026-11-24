@@ -102,6 +102,8 @@ async def test_export_overrides_skips_unmapped(monkeypatch, label_map, tmp_path)
     svc._service = None
     overrides = tmp_path / "curated_lexicon.json"
     monkeypatch.setattr(svc, "OVERRIDES_PATH", overrides)
+    # 导出实际写入 _OVERRIDE_PATHS(writer 单写 + chapter 运行时回落),一并指向 tmp
+    monkeypatch.setattr(svc, "_OVERRIDE_PATHS", [overrides])
     monkeypatch.setattr(svc, "collect_stage_values", lambda: ({}, {}))
 
     res = await svc.get_eia_lexicon_service().export_overrides("tester")

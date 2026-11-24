@@ -17,12 +17,6 @@ from pathlib import Path
 from typing import Any
 
 import aiofiles
-from docling.backend.msexcel_backend import MsExcelDocumentBackend
-from docling.backend.mspowerpoint_backend import MsPowerpointDocumentBackend
-from docling.backend.msword_backend import MsWordDocumentBackend
-from docling.datamodel.base_models import InputFormat
-from docling.datamodel.document import InputDocument
-from docling_core.types.doc import DoclingDocument
 from markdownify import markdownify as md_convert
 from pypdf import PdfReader
 
@@ -35,12 +29,31 @@ from pisuan.knowledge.utils.pdf_utils import validate_pdf_page_tree_loadable
 from pisuan.storage.minio import get_minio_client
 from pisuan.utils import logger
 
-_OFFICE_BACKENDS = {
-    ".docx": (InputFormat.DOCX, MsWordDocumentBackend),
-    ".pptx": (InputFormat.PPTX, MsPowerpointDocumentBackend),
-    ".xlsx": (InputFormat.XLSX, MsExcelDocumentBackend),
-    ".xls": (InputFormat.XLS, MsExcelDocumentBackend),
-}
+# docling 为重依赖:惰性导入,避免 knowledge 路由导入链急切加载(导入守卫测试在册)
+_OFFICE_BACKENDS: dict[str, tuple[Any, Any]] | None = None
+_OFFICE_INPUT_DOCUMENT: Any = None
+
+
+def _office_backends() -> tuple[dict[str, tuple[Any, Any]], Any]:
+    """惰性导入 docling,返回 (格式→后端映射, InputDocument 类)。"""
+    global _OFFICE_BACKENDS, _OFFICE_INPUT_DOCUMENT
+    if _OFFICE_BACKENDS is None:
+        from docling.backend.msexcel_backend import MsExcelDocumentBackend
+        from docling.backend.mspowerpoint_backend import MsPowerpointDocumentBackend
+        from docling.backend.msword_backend import MsWordDocumentBackend
+        from docling.datamodel.base_models import InputFormat
+        from docling.datamodel.document import InputDocument
+
+        _OFFICE_BACKENDS = {
+            ".docx": (InputFormat.DOCX, MsWordDocumentBackend),
+            ".pptx": (InputFormat.PPTX, MsPowerpointDocumentBackend),
+            ".xlsx": (InputFormat.XLSX, MsExcelDocumentBackend),
+            ".xls": (InputFormat.XLS, MsExcelDocumentBackend),
+        }
+        _OFFICE_INPUT_DOCUMENT = InputDocument
+    return _OFFICE_BACKENDS, _OFFICE_INPUT_DOCUMENT
+
+
 _docling_office_lock = threading.Lock()
 
 
@@ -258,12 +271,13 @@ async def parse_resolved_document(source: str, params: dict | None = None) -> st
 
 def _convert_office_document(file_path: Path) -> DoclingDocument:
     """用 Docling Slim 的格式 backend 转换一个 Office 文件。"""
+    backends, input_document_cls = _office_backends()
     try:
-        input_format, backend_type = _OFFICE_BACKENDS[file_path.suffix.lower()]
+        input_format, backend_type = backends[file_path.suffix.lower()]
     except KeyError as exc:
         raise ValueError(f"Docling 不支持该 Office 格式: {file_path.suffix}") from exc
 
-    input_document = InputDocument(file_path, input_format, backend_type)
+    input_document = input_document_cls(file_path, input_format, backend_type)
     backend = getattr(input_document, "_backend", None)
     if backend is None:
         raise RuntimeError(f"Docling 无法读取 Office 文件: {file_path.name}")

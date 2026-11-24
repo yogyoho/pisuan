@@ -90,7 +90,15 @@ class _FakeEntityService:
 
     async def save_extracted_entities(self, entities, domain_code: str):
         self.saved = (entities, domain_code)
-        return {"inserted": 1, "updated": 0}
+        # WIP 为导入结果新增记账键(rejected 明细),路由层据此拼接提示
+        return {
+            "inserted": 1,
+            "updated": 0,
+            "skipped": 0,
+            "remapped": 0,
+            "rejected": [],
+            "properties_added": 0,
+        }
 
 
 async def test_import_extracted_defaults_to_general(monkeypatch):

@@ -89,7 +89,9 @@ def test_scan_all_matches_census():
     枚举后 range_ready 6→9）。"""
     entries = _scan_all()
     assert len(entries) == 92
-    assert sum(1 for e in entries if e["category"] == "measure") == 34
+    # measure 34→33:043-1000 样本迁至规划环评样本库并整编后,一个 measure 命中
+    # 随段落重排移出行匹配边界(commit 21ca337d2);site/其余口径不变
+    assert sum(1 for e in entries if e["category"] == "measure") == 33
     assert sum(1 for e in entries if e["category"] == "site") == 34
     assert sum(1 for e in entries if e["range_ready"]) == 9
 
