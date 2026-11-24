@@ -49,6 +49,7 @@ const detailDirectLoading = ref(false)
 const detailDirectError = ref('')
 const directOpen = ref(false)
 const directCreating = ref(false)
+const retryingFailedPages = ref(false)
 const directLoading = ref(false)
 const directLoaded = ref(false)
 const directError = ref('')
@@ -409,6 +410,25 @@ const closeDirectConfirm = () => {
 const confirmDirectExtraction = async () => {
   directConfirmOpen.value = false
   await createDirectJobs([...directConfirmIds.value])
+}
+
+// 部分成功/失败任务的失败页重试：新任务只处理源任务 failed_pages
+const jobFailedPages = (job) =>
+  Array.isArray(job.result?.failed_pages) ? job.result.failed_pages : []
+
+const retryFailedPages = async (job) => {
+  const pages = jobFailedPages(job)
+  if (!pages.length || retryingFailedPages.value) return
+  retryingFailedPages.value = true
+  try {
+    await regulationApi.retryPdfExtractFailedPages(job.job_id)
+    message.success('失败页重试任务已创建，可在本列表查看进度')
+    await fetchDirectJobs()
+  } catch (e) {
+    message.error(e.message || '失败页重试创建失败')
+  } finally {
+    retryingFailedPages.value = false
+  }
 }
 
 const copyJobTaskId = async (job) => {
@@ -1067,6 +1087,13 @@ onMounted(async () => {
               <span v-if="jobDurationLabel(job)" class="job-dur mono">{{ jobDurationLabel(job) }}</span>
               <span class="job-foot-acts">
                 <button class="btn btn-txt btn-sm" @click="copyJobTaskId(job)">复制 ID</button>
+                <button
+                  v-if="['partial', 'failed'].includes(job.status) && jobFailedPages(job).length"
+                  class="btn btn-txt btn-sm"
+                  @click="retryFailedPages(job)"
+                >
+                  重试失败页
+                </button>
                 <button
                   v-if="job.status === 'failed'"
                   class="btn btn-txt btn-sm"

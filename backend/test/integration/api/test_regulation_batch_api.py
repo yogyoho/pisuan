@@ -615,3 +615,83 @@ async def test_batch_job_cancel_rejects_unsupported_version_without_state_change
     assert run_state["status"] == "queued"
     assert run_state["stage"] == "queued"
     assert run_state["progress"] == 0
+
+
+async def test_retry_pdf_extract_failed_pages_creates_page_scoped_job(admin_client, batch_environment):
+    """失败页重试：新 queued 任务仅携带失败页,result 记录 retry_of,源任务终态不变。"""
+    file_id = await batch_environment["add_file"]("gb 12357-2026.txt")
+    source_job_id = uuid.uuid4().hex
+    source_task_id = uuid.uuid4().hex
+    async with pg_manager.get_async_session_context() as session:
+        await session.execute(
+            text(
+                """
+                INSERT INTO regulation_pdf_extract_jobs
+                    (job_id, task_id, kb_id, file_id, doc_code, doc_name, engine_id,
+                     status, candidate_pages, result, started_by)
+                VALUES
+                    (:job_id, :task_id, :kb_id, :file_id, 'GB12357-2026', '重试测试标准',
+                     'deepseek_ocr', 'partial', '[1, 2, 3]'::jsonb,
+                     '{"failed_pages": [2, 3], "errors": ["第 2 页候选抽取失败"]}'::jsonb,
+                     'retry-t')
+                """
+            ),
+            {"job_id": source_job_id, "task_id": source_task_id,
+             "kb_id": batch_environment["kb_id"], "file_id": file_id},
+        )
+        await session.commit()
+
+    response = await admin_client.post(
+        f"/api/regulation-library/pdf-extract/jobs/{source_job_id}/retry", json={}
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["retry_pages"] == [2, 3]
+    assert payload["source_job_id"] == source_job_id
+    assert payload["status"] == "queued"
+
+    async with pg_manager.get_async_session_context() as session:
+        new_job = (
+            await session.execute(
+                text("SELECT * FROM regulation_pdf_extract_jobs WHERE job_id = :job_id"),
+                {"job_id": payload["job_id"]},
+            )
+        ).mappings().one()
+        assert new_job["status"] == "queued"
+        assert new_job["candidate_pages"] == [2, 3]
+        assert new_job["result"]["retry_of"] == source_job_id
+        source = (
+            await session.execute(
+                text("SELECT status FROM regulation_pdf_extract_jobs WHERE job_id = :job_id"),
+                {"job_id": source_job_id},
+            )
+        ).scalar_one()
+        assert source == "partial"
+
+
+async def test_retry_pdf_extract_rejects_success_job(admin_client, batch_environment):
+    """成功任务没有失败页可重试：400。"""
+    file_id = await batch_environment["add_file"]("gb 12358-2026.txt")
+    job_id = uuid.uuid4().hex
+    async with pg_manager.get_async_session_context() as session:
+        await session.execute(
+            text(
+                """
+                INSERT INTO regulation_pdf_extract_jobs
+                    (job_id, task_id, kb_id, file_id, doc_code, doc_name, engine_id,
+                     status, started_by)
+                VALUES
+                    (:job_id, :task_id, :kb_id, :file_id, 'GB12358-2026', '成功任务',
+                     'deepseek_ocr', 'success', 'retry-t')
+                """
+            ),
+            {"job_id": job_id, "task_id": uuid.uuid4().hex,
+             "kb_id": batch_environment["kb_id"], "file_id": file_id},
+        )
+        await session.commit()
+
+    response = await admin_client.post(
+        f"/api/regulation-library/pdf-extract/jobs/{job_id}/retry", json={}
+    )
+    assert response.status_code == 400, response.text
+    assert "可重试" in response.text

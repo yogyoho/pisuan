@@ -12,10 +12,19 @@ from pisuan.extensions.regulation_library.pdf_direct_job_service import (
     review_pdf_extract_indicator,
     review_pdf_extract_indicators_batch,
 )
+from pisuan.extensions.regulation_library.limits_export_service import LIMITS_DIR
 from pisuan.extensions.regulation_library.models import ensure_schema
+from pisuan.services.eia_limit_extract_core import norm_code
 from pisuan.storage.postgres.manager import pg_manager
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
+
+
+def _cleanup_limits_file(doc_code: str) -> None:
+    """物化自动触发会把已核验限值写入技能 references/limits,测试结束清理。"""
+    target = LIMITS_DIR / f"{norm_code(doc_code)}.json"
+    if target.exists():
+        target.unlink()
 
 
 async def test_confirm_pdf_direct_indicator_publishes_reviewed_row():
@@ -105,6 +114,7 @@ async def test_confirm_pdf_direct_indicator_publishes_reviewed_row():
         assert published["source"] == "pdf_direct"
         assert published["verified_by"] == "pdf-review-tester"
     finally:
+        _cleanup_limits_file("GB 12402-2026")
         async with pg_manager.get_async_session_context() as session:
             await session.execute(
                 text("DELETE FROM standard_indicator_reviews WHERE indicator_id IN (SELECT published_indicator_id FROM regulation_pdf_extract_indicators WHERE job_id = :job_id)"),
@@ -225,6 +235,12 @@ async def test_batch_review_publishes_confirms_and_skips_processed():
         assert result["published"] == 2
         assert result["skipped"] == 1
         assert result["failed"] == []
+        # 提交后自动物化:受影响 doc_code 的可断言限值写入技能 references/limits
+        assert len(result["materialization"]) == 1
+        mat = result["materialization"][0]
+        assert mat["doc_code"] == "GB 12402-2026"
+        assert mat["rows"] >= 3  # 预发布 1 条 + 本批确认 2 条
+        assert "error" not in mat
         async with pg_manager.get_async_session_context() as session:
             statuses = (
                 await session.execute(
@@ -242,6 +258,7 @@ async def test_batch_review_publishes_confirms_and_skips_processed():
             assert len(published_rows) == 3
             assert all(row["verified_by"] == "batch-t" for row in published_rows)
     finally:
+        _cleanup_limits_file("GB 12402-2026")
         await _cleanup_review_fixture(job_id)
 
 
@@ -274,6 +291,7 @@ async def test_batch_review_discards_and_counts_cross_kb_failed():
             ).mappings().all()
             assert all(row["status"] == "discarded" for row in statuses)
     finally:
+        _cleanup_limits_file("GB 12402-2026")
         await _cleanup_review_fixture(job_id)
 
 

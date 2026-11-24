@@ -359,6 +359,37 @@ async def create_pdf_extract_jobs(
         raise HTTPException(status_code=500, detail=f"原文直连抽取任务创建失败: {str(e)}")
 
 
+@regulation_library.post("/pdf-extract/jobs/{job_id}/retry")
+async def retry_pdf_extract_failed_pages(
+    job_id: str = Path(...),
+    payload: dict[str, Any] = Body(default={}),
+    current_user: User = Depends(get_admin_user),
+) -> dict[str, Any]:
+    """重抽部分成功/失败任务的失败页：创建仅处理失败页的新直连任务。"""
+    bound_kb_id = await enrichment_service.get_bound_kb_id()
+    if not bound_kb_id:
+        raise HTTPException(status_code=400, detail="当前部署未绑定标准规范库")
+    pages = payload.get("pages")
+    if pages is not None and (
+        not isinstance(pages, list)
+        or any(not isinstance(p, int) or isinstance(p, bool) or p < 1 for p in pages)
+    ):
+        raise HTTPException(status_code=400, detail="pages 必须是正整数列表")
+    try:
+        return await pdf_direct_job_service.create_pdf_extract_retry_job(
+            job_id,
+            operator=current_user.username,
+            tasker=tasker,
+            expected_kb_id=bound_kb_id,
+            pages=pages,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=409 if "正在执行" in str(e) else 400, detail=str(e))
+    except Exception as e:
+        logger.error(f"失败页重试创建失败: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"失败页重试创建失败: {str(e)}")
+
+
 @regulation_library.get("/pdf-extract/jobs")
 async def list_pdf_extract_jobs(
     status: str | None = Query(None),

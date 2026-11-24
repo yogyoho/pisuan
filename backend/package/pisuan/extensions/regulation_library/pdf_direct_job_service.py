@@ -155,6 +155,111 @@ async def create_pdf_extract_jobs(
     return created
 
 
+async def create_pdf_extract_retry_job(
+    source_job_id: str,
+    *,
+    operator: str,
+    tasker: Tasker,
+    expected_kb_id: str,
+    pages: list[int] | None = None,
+) -> dict[str, Any]:
+    """为部分成功/失败任务重抽失败页：新任务仅处理指定页(默认源任务 failed_pages)。
+
+    源任务须属于绑定库且终态为 partial/failed;失败页取自任务 result JSONB 的
+    failed_pages。新任务复用源任务的文件/标准号/引擎,candidate_pages=失败页,
+    result 记录 retry_of/retry_pages 供追溯;与进行中的同文件同引擎任务互斥。
+    """
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        source = (
+            await session.execute(
+                text("SELECT * FROM regulation_pdf_extract_jobs WHERE job_id = :job_id"),
+                {"job_id": source_job_id},
+            )
+        ).mappings().first()
+        if source is None or source["kb_id"] != expected_kb_id:
+            raise ValueError(f"直连抽取任务不存在: {source_job_id}")
+        if source["status"] not in {"partial", "failed"}:
+            raise ValueError(f"仅部分成功/失败任务可重试失败页，当前状态: {source['status']}")
+
+        source_result = source["result"] if isinstance(source["result"], dict) else {}
+        failed_pages = [int(p) for p in (source_result.get("failed_pages") or [])]
+        if pages is not None:
+            try:
+                target_pages = sorted({int(p) for p in pages})
+            except (TypeError, ValueError) as exc:
+                raise ValueError("pages 必须是正整数列表") from exc
+        else:
+            target_pages = sorted(set(failed_pages))
+        if not target_pages:
+            raise ValueError("源任务没有可重试的失败页")
+
+        active = await session.scalar(
+            text(
+                """
+                SELECT 1
+                  FROM regulation_pdf_extract_jobs
+                 WHERE kb_id = :kb_id
+                   AND file_id = :file_id
+                   AND engine_id = :engine_id
+                   AND status IN ('queued', 'running')
+                 LIMIT 1
+                """
+            ),
+            {"kb_id": expected_kb_id, "file_id": source["file_id"], "engine_id": source["engine_id"]},
+        )
+        if active:
+            raise ValueError("该文件已有同引擎直连抽取任务正在执行")
+
+        new_job_id = uuid.uuid4().hex
+        retry_meta = {"retry_of": source_job_id, "retry_pages": target_pages}
+        await session.execute(
+            text(
+                """
+                INSERT INTO regulation_pdf_extract_jobs
+                    (job_id, kb_id, file_id, doc_code, doc_name, engine_id,
+                     status, candidate_pages, result, started_by)
+                VALUES
+                    (:job_id, :kb_id, :file_id, :doc_code, :doc_name, :engine_id,
+                     'queued', CAST(:candidate_pages AS JSONB), CAST(:result AS JSONB), :started_by)
+                """
+            ),
+            {
+                "job_id": new_job_id,
+                "kb_id": source["kb_id"],
+                "file_id": source["file_id"],
+                "doc_code": source["doc_code"],
+                "doc_name": source["doc_name"],
+                "engine_id": source["engine_id"],
+                "candidate_pages": json.dumps(target_pages),
+                "result": json.dumps(retry_meta, ensure_ascii=False),
+                "started_by": operator,
+            },
+        )
+        task = await tasker.create_in_session(
+            session,
+            name=f"regulation pdf direct extract retry {source['doc_code']}",
+            task_type="regulation_pdf_direct_extract",
+            payload={"job_id": new_job_id},
+        )
+        await session.execute(
+            text("UPDATE regulation_pdf_extract_jobs SET task_id = :task_id WHERE job_id = :job_id"),
+            {"task_id": task.id, "job_id": new_job_id},
+        )
+        await session.commit()
+
+    await tasker.publish(task)
+    return {
+        "job_id": new_job_id,
+        "task_id": task.id,
+        "source_job_id": source_job_id,
+        "doc_code": str(source["doc_code"] or ""),
+        "file_id": str(source["file_id"]),
+        "retry_pages": target_pages,
+        "status": "queued",
+    }
+
+
 async def get_pdf_extract_job(job_id: str, kb_id: str | None = None) -> dict[str, Any] | None:
     """读取直连抽取任务；详情包含页、表格和条款候选。"""
     await ensure_schema()

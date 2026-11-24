@@ -57,6 +57,8 @@ async def run_pdf_direct_extract(context) -> dict[str, Any]:
     page_markdown: dict[int, str] = {}
     try:
         with tempfile.TemporaryDirectory(prefix=f"regulation-pdf-{job_id}-") as temp_dir:
+            # 重试任务携带 candidate_pages(失败页),只重抽这些页
+            retry_pages = job["candidate_pages"] if isinstance(job.get("candidate_pages"), list) else None
             report = await extract_pdf_file(
                 job["file_id"],
                 output_dir=Path(temp_dir),
@@ -64,6 +66,7 @@ async def run_pdf_direct_extract(context) -> dict[str, Any]:
                 engine_id=job["engine_id"],
                 doc_code=job["doc_code"],
                 page_markdown_sink=page_markdown,
+                candidate_pages=retry_pages or None,
             )
         await _classify_and_extract_indicator_candidates(
             report,
