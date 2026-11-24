@@ -70,7 +70,7 @@ test('record extraction replaces chunk enrichment and powers detail data', () =>
   const template = descriptor.template?.content || ''
 
   assert.match(template, /批量原文提取/)
-  assert.match(template, /原文提取/)
+  assert.match(template, /hasDirectExtracted\(record\) \? '重抽' : '抽取'/)
   assert.match(template, /@click="openDirectConfirm\(\[record\.file_id\]\)"/)
   assert.match(template, /directConfirmOpen/)
   assert.doesNotMatch(template, /@click="openEnrich"/)

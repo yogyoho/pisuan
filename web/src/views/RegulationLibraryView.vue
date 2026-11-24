@@ -874,8 +874,6 @@ onMounted(async () => {
                   />
                 </th>
                 <th>规范文档</th>
-                <th style="width: 132px">建议标准号</th>
-  <th style="width: 76px">处理状态</th>
                 <th style="width: 64px" class="r">候选页</th>
                 <th style="width: 72px" class="r">表格候选</th>
                 <th style="width: 72px" class="r">指标候选</th>
@@ -890,7 +888,7 @@ onMounted(async () => {
                   </a-tooltip>
                 </th>
                 <th style="width: 150px">最近提取</th>
-                <th style="width: 196px">操作</th>
+                <th style="width: 156px">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -910,22 +908,20 @@ onMounted(async () => {
                 <td>
                   <div class="doc-cell">
                     <span class="doc-name" :title="record.filename">{{ record.filename }}</span>
-                    <span class="file-id mono">{{ record.file_id }}</span>
+                    <div class="doc-meta">
+                      <span v-if="record.doc_codes.length" class="pill pill-ok pill-sm mono">
+                        {{ record.doc_codes[0] }}
+                      </span>
+                      <span v-else-if="record.suggested_doc_code" class="pill pill-main pill-sm mono">
+                        {{ record.suggested_doc_code }}
+                      </span>
+                      <span v-else class="pill pill-err pill-sm">待补充</span>
+                      <span class="pill pill-sm" :class="`pill-${regulationStatusClass(record.run_status)}`">
+                        {{ regulationStatusLabel(record.run_status, '未提取') }}
+                      </span>
+                      <span class="file-id mono">{{ record.file_id }}</span>
+                    </div>
                   </div>
-                </td>
-                <td>
-                  <span v-if="record.doc_codes.length" class="pill pill-ok pill-sm mono">
-                    {{ record.doc_codes[0] }}
-                  </span>
-                  <span v-else-if="record.suggested_doc_code" class="pill pill-main pill-sm mono">
-                    {{ record.suggested_doc_code }}
-                  </span>
-                  <span v-else class="pill pill-err pill-sm">待补充</span>
-                </td>
-                <td>
-  <span class="pill pill-sm" :class="`pill-${regulationStatusClass(record.run_status)}`">
-    {{ regulationStatusLabel(record.run_status, '未提取') }}
-  </span>
                 </td>
                 <td class="r val">{{ record.metrics.pages }}</td>
                 <td class="r val">{{ record.metrics.tables }}</td>
@@ -959,7 +955,7 @@ onMounted(async () => {
                       :disabled="actionDisabled(record)"
                       @click="openDirectConfirm([record.file_id])"
                     >
-                      {{ hasDirectExtracted(record) ? '重新抽取' : '原文提取' }}
+                      {{ hasDirectExtracted(record) ? '重抽' : '抽取' }}
                     </button>
                   </a-tooltip>
                   </div>
@@ -1489,6 +1485,13 @@ onMounted(async () => {
   min-width: 0;
 }
 
+.doc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
 .doc-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1496,7 +1499,7 @@ onMounted(async () => {
 }
 
 .file-id {
-  margin-top: 2px;
+  align-self: center;
   font-size: 11px;
   color: var(--gray-400);
 }
