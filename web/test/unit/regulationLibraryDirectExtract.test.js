@@ -97,5 +97,6 @@ test('standard governance exposes direct extraction candidates for review', () =
   assert.match(governanceSource, /条款候选/)
   assert.match(governanceSource, /指标候选/)
   assert.match(governanceSource, /reviewPdfExtractIndicator/)
-  assert.match(governanceSource, /sanitizedTableHtml\(table\.table_html\)/)
+  // 表格候选渲染修正优先(corrected_html ?? table_html),守护 b1fd3fb6+71cd69e6 的行为
+  assert.match(governanceSource, /sanitizedTableHtml\(table\.corrected_html \|\| table\.table_html\)/)
 })
