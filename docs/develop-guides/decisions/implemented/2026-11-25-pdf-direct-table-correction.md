@@ -24,8 +24,24 @@
 3. **双重 sanitize**:编辑态渲染输入经前端 DOMPurify(与只读渲染同一策略),保存时
    后端 stdlib HTMLParser 白名单重建(仅 table/tr/td/th/br + 整数 colspan/rowspan,
    文本转义);过滤后为空则拒绝入库,避免"已人工修正"徽标与实际内容不一致。
-4. **修正不触碰权威层**:只影响候选阅读层;已发布指标行不受表格修正影响。从修正后
-   表格重新解析指标行(替换 candidate 行)为后续独立任务(P3),本批次不含。
+4. **修正不触碰权威层**:只影响候选阅读层;已发布指标行不受表格修正影响。
+5. **修正后表格重新解析指标行(P3)**:端点
+   `POST /pdf-extract/tables/{id}/reparse-indicators` 从
+   `corrected_html ?? table_html` 调用 `extract_indicators` 重新解析,仅替换
+   `status='candidate'` 行,published/discarded(专家结论)原样保留。
+   - **失败语义**:`extract_indicators` 提供 `raise_on_error` 开关。默认
+     fail-closed 返回 [](既有调用方语义不变);reparse 传 True——LLM 失败
+     不得伪装为「0 条指标行」而清空旧候选,异常时整体回滚,旧候选原样保留。
+   - **row_number 接续**:新行从现有 MAX(row_number) 之后接续,避开
+     UNIQUE(job_id, table_id, row_number) 与已发布行冲突。
+   - **门控**:仅 table_role='limit' 可解析(指标行语义只对限值表存在),
+     非限值 400 带当前角色显式失败;表角色误分类的改判属另一功能缺口,
+     不由 reparse 绕过。
+   - **并发**:同表并发 reparse 由 candidate 行 DELETE 行锁自然串行化;
+     唯一冲突窗口为「无 candidate 时双方同读 MAX 后同 INSERT」,后提交方
+     UNIQUE 违反 → 500 整体回滚,数据无损,重试即成,暂不加锁硬化。
+   - **同步请求承载 LLM**:当前以同步 HTTP 承载(实测 12s),admin 工具
+     可接受;表更大时需任务化。
 
 ## 真实替代项
 
@@ -55,3 +71,8 @@
   覆盖区扩列/跨行跨列格防双次自增)、撤销链;
 - 真实页面:编辑保存后 DB 持久化(admin/时间戳)、已人工修正徽标、看原文/恢复原文;
   结构工具栏渲染、右并/撤销 DOM 实测。
+- 真实 PostgreSQL 集成测试(`test_pdf_direct_table_reparse.py`):重解析替换
+  candidate 并保留 published(row_number 接续)、tables.indicators 同步、
+  LLM 失败旧候选原样保留(负向)、非 limit 表拒绝;
+- 真实页面:GB15618 已修正 limit 表点击「重新解析指标」,HTTP 200(12s),
+  候选替换为修正后表格解析行。
