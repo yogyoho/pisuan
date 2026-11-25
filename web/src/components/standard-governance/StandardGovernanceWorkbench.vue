@@ -28,8 +28,16 @@
           >
             {{ canonicalStatusLabel(standard.canonical_status) }}
           </span>
-          <span class="fam-cnt num" title="候选指标行数">
+          <span class="fam-cnt num" title="候选指标行数(运营限值表)">
             {{ standard.indicator_summary?.candidate || 0 }} 候选
+          </span>
+          <span
+            v-if="(standard.direct_candidates || 0) > 0"
+            class="fam-cnt num"
+            style="color: var(--warn, #ea580c)"
+            title="原文直连抽取候选(待核验,在原文候选审查抽屉处理)"
+          >
+            {{ standard.direct_candidates }} 直连
           </span>
         </button>
       </div>
@@ -60,13 +68,16 @@
         <div><small>权威</small><b class="num">{{ selected.indicator_summary?.authority || 0 }}</b></div>
         <div><small>已核验</small><b class="num">{{ selected.indicator_summary?.reviewed || 0 }}</b></div>
         <div><small>候选</small><b class="num">{{ selected.indicator_summary?.candidate || 0 }}</b></div>
+        <div><small>直连候选</small><b class="num">{{ selected.direct_candidates || 0 }}</b></div>
         <div><small>条款 / 表</small><b class="num">{{ indicatorGroups.length }}</b></div>
         <div><small>种子行</small><b class="num">{{ seedRowCount }}</b></div>
       </div>
 
       <div class="detail-tabs">
-        <button :class="{ on: tab === 'indicators' }" @click="tab = 'indicators'">指标治理</button>
-        <button :class="{ on: tab === 'sources' }" @click="tab = 'sources'">来源与登记</button>
+        <div class="seg">
+          <button :class="{ on: tab === 'indicators' }" @click="tab = 'indicators'">指标治理</button>
+          <button :class="{ on: tab === 'sources' }" @click="tab = 'sources'">来源与登记</button>
+        </div>
       </div>
 
       <div v-if="tab === 'indicators'" class="tab-body">
@@ -144,7 +155,8 @@
               </div>
               <div class="provenance mono">
                 {{ sourceLabel(row.source) }} · {{ row.unit_no || '未编号' }} ·
-                {{ row.provenance?.chunk_id || '无 chunk 锚点' }}
+                <template v-if="row.source === 'pdf_direct'">原文直连锚点(表内)</template>
+                <template v-else>{{ row.provenance?.chunk_id || '无 chunk 锚点' }}</template>
               </div>
               <div class="row-actions">
                 <button

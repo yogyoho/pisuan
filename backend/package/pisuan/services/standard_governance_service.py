@@ -86,6 +86,27 @@ async def _fetch_indicator_rows() -> list[dict[str, Any]]:
         return [dict(row) for row in result.mappings()]
 
 
+async def _fetch_direct_candidate_counts() -> dict[str, int]:
+    """直连抽取候选层的待核验计数(按 doc_code 归一化键聚合)。
+
+    Owner 是 regulation_pdf_extract_indicators(原文直连候选层),与本文件的
+    standard_indicators(运营限值行)分层不同,快照仅聚合计数供展示。
+    """
+    query = """
+        SELECT j.doc_code AS doc_code, count(*) AS n
+          FROM regulation_pdf_extract_indicators i
+          JOIN regulation_pdf_extract_jobs j ON j.job_id = i.job_id
+         WHERE i.status = 'candidate'
+         GROUP BY j.doc_code
+    """
+    async with pg_manager.get_async_session_context() as session:
+        result = await session.execute(text(query))
+        counts: dict[str, int] = {}
+        for row in result.mappings():
+            counts[_code_key(row["doc_code"])] = int(row["n"] or 0)
+        return counts
+
+
 def _normalise_indicator(row: dict[str, Any], linked: bool) -> dict[str, Any]:
     limit_value = row.get("limit_value")
     return {
@@ -283,6 +304,11 @@ async def get_standard_governance_snapshot(
 
     normalised_keyword = keyword.strip()
     filtered: list[dict[str, Any]] = []
+    direct_candidate_counts = await _fetch_direct_candidate_counts()
+    for standard in standards:
+        standard["direct_candidates"] = direct_candidate_counts.get(
+            _code_key(standard.get("doc_code") or ""), 0
+        )
     for standard in standards:
         if domain != "all" and standard["domain"] != domain:
             continue
