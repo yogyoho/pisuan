@@ -217,15 +217,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr
-                  v-for="indicator in directDetail.indicators"
-                  :key="indicator.id"
-                  :class="[
-                    'cand-row',
-                    `row-${indicator.status}`,
-                    { 'row-selected': selectedCandidateIds.includes(indicator.id) }
-                  ]"
-                >
+                <tr v-for="indicator in directDetail.indicators" :key="indicator.id">
                   <td>
                     <input
                       v-if="indicator.status === 'candidate'"
@@ -235,20 +227,11 @@
                       @change="toggleCandidate(indicator.id, $event.target.checked)"
                     />
                   </td>
-                  <td class="cell-pollutant">{{ indicator.pollutant }}</td>
+                  <td>{{ indicator.pollutant }}</td>
                   <td>{{ indicator.metric }}</td>
-                  <td class="mono cell-limit">{{ indicator.limit_value }}</td>
+                  <td class="mono">{{ indicator.limit_value }}</td>
                   <td>{{ indicator.unit || '—' }}</td>
-                  <td>
-                    <div class="cell-cond">
-                      <template v-if="indicator.condition || indicator.category || indicator.period">
-                        <span v-if="indicator.condition">{{ indicator.condition }}</span>
-                        <span v-if="indicator.category">{{ indicator.category }}</span>
-                        <span v-if="indicator.period">{{ indicator.period }}</span>
-                      </template>
-                      <span v-else>—</span>
-                    </div>
-                  </td>
+                  <td>{{ [indicator.condition, indicator.category, indicator.period].filter(Boolean).join(' / ') || '—' }}</td>
                   <td class="mono">
                     {{ indicator.unit_no || '—' }}<template v-if="indicator.page_numbers?.length"> · 页 {{ indicator.page_numbers.join('、') }}</template>
                   </td>
@@ -682,105 +665,15 @@ onBeforeUnmount(() => { requestId += 1 })
  .candidate-detail { min-width: 0; }
  .candidate-detail h3, .candidate-detail h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
  .candidate-detail h4 { display: flex; align-items: center; gap: 10px; }
+ .candidate-batch-bar { display: inline-flex; align-items: center; gap: 8px; }
+ .candidate-batch-bar .batch-hint { color: var(--main-600); font-size: 12px; font-weight: 500; }
  .candidate-table { margin-bottom: 16px; padding: 12px; border: 1px solid var(--gray-200); border-radius: 8px; }
  .candidate-table-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; font-weight: 600; span { color: var(--gray-500); font-size: 12px; font-weight: 400; } }
  .candidate-table-html { max-height: 420px; overflow: auto; /* table_html 经 v-html 注入、不带 scoped 标记，需 :deep 穿透；栅格描边与偶数行弱底色 */ :deep(table) { min-width: 680px; border-collapse: collapse; font-size: 12.5px; } :deep(th), :deep(td) { padding: 6px 10px; border: 1px solid var(--gray-200); vertical-align: top; } :deep(th) { background: var(--gray-50); font-weight: 600; text-align: left; white-space: nowrap; } :deep(tr:nth-child(even) td) { background: var(--gray-25); } }
  .candidate-clause { padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--gray-200); border-radius: 8px; background: var(--gray-25); p { margin: 6px 0 0; color: var(--gray-600); font-size: 13px; line-height: 1.6; } b { color: var(--main-600, #4f46e5); } }
  .candidate-indicators { margin-bottom: 16px; }
- .candidate-indicator-table {
-   width: 100%;
-   border-collapse: separate;
-   border-spacing: 0;
-   table-layout: fixed;
-
-   thead th {
-     position: sticky;
-     top: 0;
-     z-index: 1;
-     background: var(--gray-50);
-     padding: 10px;
-     border-bottom: 1px solid var(--gray-200);
-     color: var(--gray-500);
-     font-weight: 500;
-     font-size: 12px;
-     text-align: left;
-     white-space: nowrap;
-   }
-
-   td {
-     padding: 9px 10px;
-     border-bottom: 1px solid var(--gray-100);
-     font-size: 13px;
-     text-align: left;
-     vertical-align: middle;
-   }
-
-   .cell-pollutant {
-     font-weight: 600;
-     color: var(--gray-900);
-   }
-
-   .cell-limit {
-     font-variant-numeric: tabular-nums;
-     font-weight: 600;
-     color: var(--main-600, #4f46e5);
-   }
-
-   .cell-cond {
-     display: flex;
-     flex-direction: column;
-     gap: 2px;
-     font-size: 12px;
-     color: var(--gray-600);
-   }
-
-   tbody .cand-row td {
-     transition: background 0.15s ease;
-   }
-
-   tbody .cand-row {
-     &:hover td {
-       background: var(--gray-25);
-     }
-
-     &.row-selected td {
-       background: var(--main-50, #eef2ff);
-     }
-
-     &.row-published td {
-       background: color-mix(in srgb, var(--success-50, #e6f7e6) 55%, transparent);
-     }
-
-     &.row-discarded td {
-       color: var(--gray-400);
-
-       .cell-cond {
-         color: inherit;
-       }
-     }
-
-     &.row-discarded .cell-pollutant,
-     &.row-discarded .cell-limit {
-       text-decoration: line-through;
-     }
-   }
- }
-
- .candidate-batch-bar {
-   display: inline-flex;
-   align-items: center;
-   gap: 8px;
-   margin-left: 10px;
-   padding: 3px 10px;
-   border-radius: 99px;
-   background: var(--main-50, #eef2ff);
-
-   .batch-hint {
-     font-size: 12px;
-     color: var(--main-600, #4f46e5);
-   }
- }
- .candidate-reviewed { color: var(--success-700, #389e0d); font-size: 12px;}
+ .candidate-indicator-table { width: 100%; border-collapse: collapse; table-layout: fixed; th, td { padding: 9px 10px; border-bottom: 1px solid var(--gray-100); font-size: 13px; text-align: left; vertical-align: middle; } th { color: var(--gray-500); font-weight: 500; white-space: nowrap; } }
+ .candidate-reviewed { color: var(--success-700, #389e0d); font-size: 12px; }
  .candidate-empty { padding: 24px; border: 1px dashed var(--gray-200); border-radius: 8px; color: var(--gray-500); text-align: center; }
  .candidate-state { padding: 24px; color: var(--gray-500); text-align: center; }
 @media (max-width: 900px) { .metric-strip { grid-template-columns: repeat(2, 1fr); } .metric-cell { border-bottom: 1px solid var(--gray-200); } }
