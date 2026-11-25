@@ -35,9 +35,9 @@
             v-if="(standard.direct_candidates || 0) > 0"
             class="fam-cnt num"
             style="color: var(--warn, #ea580c)"
-            title="原文直连抽取候选(待核验,在原文候选审查抽屉处理)"
+            title="原文直连抽取新产出、尚未核验的候选指标行;在「原文候选审查」抽屉逐条确认或丢弃"
           >
-            {{ standard.direct_candidates }} 直连
+            待核验 {{ standard.direct_candidates }}
           </span>
         </button>
       </div>
@@ -68,7 +68,7 @@
         <div><small>权威</small><b class="num">{{ selected.indicator_summary?.authority || 0 }}</b></div>
         <div><small>已核验</small><b class="num">{{ selected.indicator_summary?.reviewed || 0 }}</b></div>
         <div><small>候选</small><b class="num">{{ selected.indicator_summary?.candidate || 0 }}</b></div>
-        <div><small>直连候选</small><b class="num">{{ selected.direct_candidates || 0 }}</b></div>
+        <div><small>直连待核验</small><b class="num">{{ selected.direct_candidates || 0 }}</b></div>
         <div><small>条款 / 表</small><b class="num">{{ indicatorGroups.length }}</b></div>
         <div><small>种子行</small><b class="num">{{ seedRowCount }}</b></div>
       </div>
@@ -501,6 +501,11 @@ watch(() => props.standards, () => {
   background: var(--gray-0);
   overflow: hidden;
 }
+/* 主体面板内的左右分栏不再叠加圆角外框，与上方统计带保持方角 */
+.gov-master .queue-panel,
+.gov-master .detail-panel {
+  border-radius: 0;
+}
 .queue-panel.fam-list { max-height: 700px; display: flex; flex-direction: column; }
 .queue-panel.fam-list,
 .queue-panel.fam-list .fam-item { text-align: left; }
@@ -549,9 +554,7 @@ watch(() => props.standards, () => {
   b { font-size: 17px; }
 }
 .detail-tabs {
-  display: flex; gap: 5px; padding: 8px 12px; border-bottom: 1px solid var(--gray-200);
-  button { padding: 5px 12px; border-radius: 5px; color: var(--gray-600); }
-  button.on { color: var(--main-600, #4f46e5); font-weight: 600; background: var(--main-50, #eef2ff); }
+  display: flex; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--gray-200);
 }
 .tab-body { padding: 14px 16px 20px; min-height: 420px; }
 .action-message { margin-bottom: 10px; padding: 8px 11px; border-radius: 6px; font-size: 12px; &.success { color: var(--success-700, #389e0d); background: var(--success-50, #e6f7e6); } &.error { color: var(--error-700, #cf1322); background: var(--error-50, #fff2f0); } }
