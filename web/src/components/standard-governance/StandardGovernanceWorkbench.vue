@@ -28,16 +28,12 @@
           >
             {{ canonicalStatusLabel(standard.canonical_status) }}
           </span>
-          <span class="fam-cnt num" title="候选指标行数(运营限值表)">
-            {{ standard.indicator_summary?.candidate || 0 }} 候选
-          </span>
           <span
-            v-if="(standard.direct_candidates || 0) > 0"
             class="fam-cnt num"
             style="color: var(--warn, #ea580c)"
-            title="原文直连抽取新产出、尚未核验的候选指标行;在「原文候选审查」抽屉逐条确认或丢弃"
+            title="待专家核验的指标行 = 运营层候选 + 直连抽取候选(直连部分在「原文候选审查」抽屉核验)"
           >
-            待核验 {{ standard.direct_candidates }}
+            待核验 {{ (standard.indicator_summary?.candidate || 0) + (standard.direct_candidates || 0) }}
           </span>
         </button>
       </div>
@@ -67,8 +63,13 @@
         <div><small>结构限值行</small><b class="num">{{ selected.indicator_summary?.total || 0 }}</b></div>
         <div><small>权威</small><b class="num">{{ selected.indicator_summary?.authority || 0 }}</b></div>
         <div><small>已核验</small><b class="num">{{ selected.indicator_summary?.reviewed || 0 }}</b></div>
-        <div><small>候选</small><b class="num">{{ selected.indicator_summary?.candidate || 0 }}</b></div>
-        <div><small>直连待核验</small><b class="num">{{ selected.direct_candidates || 0 }}</b></div>
+        <div>
+          <small>待核验</small>
+          <b
+            class="num"
+            :title="`运营层 ${selected.indicator_summary?.candidate || 0} + 直连抽取 ${selected.direct_candidates || 0}`"
+          >{{ (selected.indicator_summary?.candidate || 0) + (selected.direct_candidates || 0) }}</b>
+        </div>
         <div><small>条款 / 表</small><b class="num">{{ indicatorGroups.length }}</b></div>
         <div><small>种子行</small><b class="num">{{ seedRowCount }}</b></div>
       </div>
