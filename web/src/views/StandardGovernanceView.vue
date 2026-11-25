@@ -180,7 +180,7 @@
               <b>{{ table.unit_no }} {{ table.title }}</b>
               <span>{{ table.page_numbers?.join('、') }} · {{ table.row_count }} 行</span>
             </div>
-            <div class="candidate-table-html" v-html="sanitizedTableHtml(table.table_html)"></div>
+            <div class="candidate-table-html" v-html="sanitizedTableHtml(table.corrected_html || table.table_html)"></div>
           </div>
           <div v-if="!directDetail.tables?.length" class="candidate-empty">没有表格候选</div>
 

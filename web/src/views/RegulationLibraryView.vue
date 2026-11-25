@@ -587,7 +587,7 @@ const exportStructuredResult = () => {
       page_numbers: t.page_numbers,
       row_count: t.row_count,
       confidence: t.confidence,
-      table_html: t.table_html
+      table_html: t.corrected_html || t.table_html
     })),
     indicators: detail.indicators || [],
     clauses: detail.clauses || []
@@ -1332,7 +1332,7 @@ onMounted(async () => {
                   页 {{ table.page_numbers?.join('、') }} · {{ table.row_count }} 行
                 </span>
               </div>
-              <div class="direct-table-html" v-html="sanitizedTableHtml(table.table_html)"></div>
+              <div class="direct-table-html" v-html="sanitizedTableHtml(table.corrected_html || table.table_html)"></div>
             </div>
             <div v-if="!directDetail.tables?.length" class="group-empty">本任务候选页未识别出表格。</div>
           </div>
