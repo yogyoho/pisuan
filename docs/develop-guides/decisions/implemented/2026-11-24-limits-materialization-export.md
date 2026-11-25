@@ -46,3 +46,24 @@ DB 已有 5 条 published 限值行，写作端该标准仍写「需人工对照
   用例结束清理（5 passed）。
 - 真实页面：批量发布 4 条 → 「批量操作完成：发布 4 条」→ `references/limits/GB12402-2026.json`
   生成、表内状态翻转、治理快照已核验 0/122 → 0/126。
+
+## 执行时序:核验同步 → 后台任务(2026-11-25)
+
+单条/批量核验发布后触发的物化(数据库查询 + refs 仓 commit/push + 全技能树
+传播,实测 ~48s)原以同步方式阻塞核验请求(单条确认实测 45-60s)。现改为:
+核验事务提交后仅入队 limits_materialize 任务(task_registry 注册,handler
+limits_export_service.run_limits_materialize),由 ARQ worker 后台执行。
+
+- 触发时机不变:published/discarded 状态变更的 doc_code;导出幂等,重复
+  触发无害;失败留 warning,可由下一次核验或重试自愈。
+- 响应变化:核验响应不再返回 materialization 明细(前端本就未消费),仅
+  返回入队事实。
+- **compose 配套(B2)**:worker 服务补齐 refs-repo bind 挂载与
+  REFS_REPO_WORKTREE/REFS_GITEA_PUSH_URL/GITEA_REFS_USER/GITEA_REFS_PASSWORD
+  (与 api 同值),否则权威 git 链在 worker 静默降级为仅落技能文件。
+- **worker command 调整(其他工作线改动,随本批一并生效)**:worker 启动
+  从 watchfiles 热重载改为 `python -m server.worker_main` 直接运行——物化
+  写盘涉及 /app/package 与技能目录,watchfiles 热重载会令 worker 在物化
+  过程中自重启,恰好复现「事件循环阻塞」症状;直接运行后物化全程不重启。
+- 已知边界:worker 容器需配置 REFS_REPO_WORKTREE/REFS_GITEA_* 才走完整
+  git 链,否则按既有逻辑仅落技能文件(commit=None)。

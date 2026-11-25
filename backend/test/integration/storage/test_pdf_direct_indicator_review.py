@@ -235,12 +235,11 @@ async def test_batch_review_publishes_confirms_and_skips_processed():
         assert result["published"] == 2
         assert result["skipped"] == 1
         assert result["failed"] == []
-        # 提交后自动物化:受影响 doc_code 的可断言限值写入技能 references/limits
+        # 提交后自动物化已改为后台任务(异步,不阻塞核验);响应只带入队回执
         assert len(result["materialization"]) == 1
         mat = result["materialization"][0]
         assert mat["doc_code"] == "GB 12402-2026"
-        assert mat["rows"] >= 3  # 预发布 1 条 + 本批确认 2 条
-        assert "error" not in mat
+        assert mat["queued"] is True
         async with pg_manager.get_async_session_context() as session:
             statuses = (
                 await session.execute(

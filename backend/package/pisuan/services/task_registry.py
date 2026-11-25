@@ -146,6 +146,11 @@ _TASK_DEFINITIONS = {
             cancel_function="cancel_regulation_enrich",
         ),
         TaskDefinition(
+            "limits_materialize",
+            "pisuan.extensions.regulation_library.limits_export_service",
+            "run_limits_materialize",
+        ),
+        TaskDefinition(
             "regulation_pdf_direct_extract",
             "pisuan.extensions.regulation_library.pdf_direct_worker",
             "run_pdf_direct_extract",

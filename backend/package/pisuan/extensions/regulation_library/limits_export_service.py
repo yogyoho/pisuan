@@ -9,6 +9,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -80,18 +81,42 @@ async def export_assertable_limits(doc_code: str, operator: str) -> dict[str, An
         "rows": rows_out,
     }
 
+    return await asyncio.to_thread(_materialize_sync, doc_code, doc, operator, len(rows_out))
+
+
+def _materialize_sync(doc_code: str, doc: dict, operator: str, row_count: int) -> dict:
+    """同步尾段:写文件 + refs 仓 commit/push + 全技能树传播(耗时 ~48s)。
+
+    由 export_assertable_limits 以 asyncio.to_thread 执行,避免阻塞 worker
+    事件循环导致同 worker 其他任务租约心跳停摆;ARQ 并发执行多个物化时
+    (不限同 doc_code)可能遇到 refs 仓 index.lock 竞态,由 try_export 兜底
+    为 error 结果、重试自愈。
+    """
     target = LIMITS_DIR / f"{norm_code(doc_code)}.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
-    sha = commit_refs_export([target], f"export: limits {doc_code} {len(rows_out)} rows（by {operator}）")
-    logger.info(f"[limits-export] {doc_code} 物化 {len(rows_out)} 行 → {target.name}（commit={sha}）")
+    sha = commit_refs_export([target], f"export: limits {doc_code} {row_count} rows（by {operator}）")
+    logger.info(f"[limits-export] {doc_code} 物化 {row_count} 行 → {target.name}（commit={sha}）")
 
     return {
         "doc_code": doc_code,
         "path": "references/limits/" + target.name,
-        "rows": len(rows_out),
+        "rows": row_count,
         "commit": sha,
     }
+
+async def run_limits_materialize(context) -> dict[str, Any]:
+    """ARQ 任务:后台物化某 doc_code 的可断言限值行(refs commit/push/传播)。
+
+    由指标核验/批量核验在事务提交后入队,不阻塞核验请求;导出幂等,
+    失败可由下一次核验或人工重试自愈。
+    """
+    payload = context.payload or {}
+    doc_code = str(payload.get("doc_code") or "")
+    operator = str(payload.get("operator") or "system")
+    if not doc_code:
+        raise ValueError("缺少 doc_code")
+    return await try_export_assertable_limits(doc_code, operator)
 
 
 async def try_export_assertable_limits(doc_code: str, operator: str) -> dict[str, Any]:

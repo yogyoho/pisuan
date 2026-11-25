@@ -18,10 +18,9 @@ from pisuan.extensions.regulation_library.enrichment_service import _suggest_doc
 from pisuan.extensions.regulation_library.pdf_direct_extraction import (
     extract_pdf_file,
 )
-from pisuan.extensions.regulation_library import limits_export_service
 from pisuan.extensions.regulation_library.indicator_extractor import extract_indicators
 from pisuan.extensions.regulation_library.models import ensure_schema
-from pisuan.services.task_service import Tasker
+from pisuan.services.task_service import Tasker, tasker
 from pisuan.storage.postgres.manager import pg_manager
 from pisuan.utils import logger
 
@@ -484,7 +483,7 @@ async def reparse_pdf_extract_table_indicators(
                     """
                     SELECT t.job_id, t.unit_no, t.title, t.table_role, t.page_numbers,
                            COALESCE(t.corrected_html, t.table_html) AS source_html,
-                           j.kb_id
+                           j.kb_id, j.doc_code
                       FROM regulation_pdf_extract_tables t
                       JOIN regulation_pdf_extract_jobs j ON j.job_id = t.job_id
                      WHERE t.id = :table_id
@@ -513,8 +512,10 @@ async def reparse_pdf_extract_table_indicators(
             or 0
         )
 
+    # 与真实抽取链路(worker)同约定:doc_code 在前
+    # raise_on_error=True:LLM 失败不得伪装为「0 条指标行」而清空旧候选
     indicators = await extract_indicators(
-        row.unit_no, row.title or row.unit_no, row.source_html
+        row.doc_code, row.unit_no, row.source_html, raise_on_error=True
     )
     async with pg_manager.get_async_session_context() as session:
         await session.execute(
@@ -1147,10 +1148,13 @@ async def review_pdf_extract_indicator(
             updates=updates, note=note, expected_kb_id=expected_kb_id,
         )
         await session.commit()
-    # 提交后物化已核验限值到写作技能(尽力而为,失败不回滚审核)
+    # 提交后把已核验限值的物化(refs commit/push/传播,实测 ~50s)转入后台任务,
+    # 不阻塞核验请求;导出幂等,失败可由下一次核验或重试自愈。
     if result["status"] in {"published", "discarded"} and result.get("doc_code"):
-        result["materialization"] = await limits_export_service.try_export_assertable_limits(
-            result["doc_code"], operator
+        await tasker.enqueue(
+            name=f"limits materialize {result['doc_code']}",
+            task_type="limits_materialize",
+            payload={"doc_code": str(result["doc_code"]), "operator": operator},
         )
     return result
 
@@ -1203,12 +1207,15 @@ async def review_pdf_extract_indicators_batch(
                 doc_codes_touched[result["doc_code"]] = True
         await session.commit()
 
-    # 提交后按受影响 doc_code 逐个物化(尽力而为,失败计入明细不阻塞)
+    # 提交后按受影响 doc_code 入队后台物化(导出幂等,失败不阻塞核验结果)
     materialization = []
     for doc_code in sorted(doc_codes_touched):
-        materialization.append(
-            await limits_export_service.try_export_assertable_limits(doc_code, operator)
+        await tasker.enqueue(
+            name=f"limits materialize {doc_code}",
+            task_type="limits_materialize",
+            payload={"doc_code": doc_code, "operator": operator},
         )
+        materialization.append({"doc_code": doc_code, "queued": True})
     return {
         "action": action,
         "total": len(candidate_ids),

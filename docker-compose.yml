@@ -165,6 +165,11 @@ services:
       - ./backend/scripts:/app/scripts
       - ./docker/sandbox_provisioner:/app/docker/sandbox_provisioner:ro
       - ./backend/pyproject.toml:/app/pyproject.toml
+      - type: bind
+        source: ${PISUAN_STATE_DIR:-./docker/volumes}/pisuan/refs-repo
+        target: /app/refs-repo
+        bind:
+          create_host_path: true
       - ./backend/uv.lock:/app/uv.lock
     networks:
       - app-network
@@ -175,6 +180,10 @@ services:
     environment:
       <<: *api-worker-env
       PISUAN_RUNTIME_DIR: /app/runtime/worker
+      REFS_REPO_WORKTREE: /app/refs-repo/worktree
+      REFS_GITEA_PUSH_URL: http://gitea:3000/refsadmin/eia-refs.git
+      GITEA_REFS_USER: refsadmin
+      GITEA_REFS_PASSWORD: ${GITEA_REFS_PASSWORD:-}
       PISUAN_USER_DATA_DIR: /app/user-data
       ARQ_MAX_JOBS: ${ARQ_MAX_JOBS:-140}
       REDIS_MAX_CONNECTIONS: ${WORKER_REDIS_MAX_CONNECTIONS:-256}
@@ -183,7 +192,7 @@ services:
       POSTGRES_POOL_TIMEOUT_SECONDS: ${WORKER_POSTGRES_POOL_TIMEOUT_SECONDS:-30}
       LANGGRAPH_POSTGRES_POOL_SIZE: ${WORKER_LANGGRAPH_POSTGRES_POOL_SIZE:-120}
       LANGGRAPH_POSTGRES_POOL_TIMEOUT_SECONDS: ${WORKER_LANGGRAPH_POSTGRES_POOL_TIMEOUT_SECONDS:-30}
-    command: watchfiles --filter python "python -m server.worker_main" /app/server /app/package
+    command: python -m server.worker_main
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-m", "pisuan.services.worker_health"]
