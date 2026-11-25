@@ -446,8 +446,10 @@ const loadDirectJobs = async () => {
   try {
     const result = await regulationApi.listPdfExtractJobs({ limit: 50 })
     directJobs.value = result.items || []
+    return directJobs.value
   } catch (e) {
     message.error(e.message || '加载原文直连抽取任务失败')
+    return []
   } finally {
     directJobsLoading.value = false
   }
@@ -592,11 +594,23 @@ const sanitizedTableHtml = (html) =>
     ADD_ATTR: ['colspan', 'rowspan']
   })
 
-onMounted(() => {
-  // 支持规范库加工行级「核验」深链：?doc_code= 定位该文档的候选治理
+onMounted(async () => {
+  // 支持规范库加工行级「核验」深链:?doc_code= 打开候选审核抽屉并定位该文档任务
   const docCode = route.query.doc_code
-  if (docCode) filters.keyword = String(docCode)
-  load()
+  if (docCode) {
+    filters.keyword = String(docCode)
+    // 快照与抽屉互不依赖:先并行发起,避免被任务列表串行 await 拖后
+    load()
+    directReviewOpen.value = true
+    const jobs = await loadDirectJobs()
+    const keyword = String(docCode)
+    const job =
+      jobs.find(item => item.doc_code === keyword) ||
+      jobs.find(item => (item.doc_code || '').includes(keyword))
+    if (job) await reviewDirectJob(job)
+  } else {
+    load()
+  }
 })
 onBeforeUnmount(() => { requestId += 1 })
 </script>
