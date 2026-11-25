@@ -156,8 +156,18 @@ def _truncate_table_content(doc_code: str, unit_no: str, table_content: str) -> 
     return content
 
 
-async def extract_indicators(doc_code: str, unit_no: str, table_content: str) -> list[dict[str, Any]]:
-    """对单张限值表调用 LLM 提取指标（含 category/period 结构化字段；失败 fail-closed 返回 []）"""
+async def extract_indicators(
+    doc_code: str,
+    unit_no: str,
+    table_content: str,
+    *,
+    raise_on_error: bool = False,
+) -> list[dict[str, Any]]:
+    """对单张限值表调用 LLM 提取指标（含 category/period 结构化字段）。
+
+    默认失败 fail-closed 返回 []（既有调用方语义）；raise_on_error=True 时
+    失败原样抛出，供需要区分「解析失败」与「确实无指标行」的调用方使用。
+    """
     prompt = _PROMPT.format(
         doc_code=doc_code,
         unit_no=unit_no or "未编号表",
@@ -167,6 +177,8 @@ async def extract_indicators(doc_code: str, unit_no: str, table_content: str) ->
         out = await call_structured(IndicatorExtraction, prompt, timeout=_EXTRACT_TIMEOUT_SECONDS)
     except Exception as exc:
         logger.warning(f"指标提取失败 {doc_code} {unit_no}: {exc}")
+        if raise_on_error:
+            raise
         return []
     rows: list[dict[str, Any]] = []
     for r in out.rows:

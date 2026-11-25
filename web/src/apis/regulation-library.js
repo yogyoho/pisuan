@@ -73,6 +73,12 @@ export const regulationApi = {
       payload
     ),
 
+  reparsePdfExtractTableIndicators: (tableId) =>
+    apiAdminPost(
+      `/api/regulation-library/pdf-extract/tables/${encodeURIComponent(tableId)}/reparse-indicators`,
+      {}
+    ),
+
   retryPdfExtractFailedPages: (jobId, payload) =>
     apiAdminPost(
       `/api/regulation-library/pdf-extract/jobs/${encodeURIComponent(jobId)}/retry`,

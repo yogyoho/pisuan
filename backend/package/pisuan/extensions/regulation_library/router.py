@@ -532,6 +532,26 @@ async def save_pdf_extract_table_correction(
         raise HTTPException(status_code=500, detail=f"候选表格修正保存失败: {str(e)}")
 
 
+@regulation_library.post("/pdf-extract/tables/{table_id}/reparse-indicators")
+async def reparse_pdf_extract_table_indicators(
+    table_id: int = Path(...),
+    current_user: User = Depends(get_admin_user),
+) -> dict[str, Any]:
+    """从修正后表格重新解析候选指标行;仅替换 candidate,已发布行不动。"""
+    bound_kb_id = await enrichment_service.get_bound_kb_id()
+    try:
+        return await pdf_direct_job_service.reparse_pdf_extract_table_indicators(
+            table_id,
+            kb_id=bound_kb_id,
+            operator=current_user.username,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"候选指标重新解析失败: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"候选指标重新解析失败: {str(e)}")
+
+
 @regulation_library.post("/pdf-extract/jobs/{job_id}/cancel")
 async def cancel_pdf_extract_job(
     job_id: str = Path(...),

@@ -49,6 +49,7 @@ const tableEditSaving = ref(false)
 const tableOriginalViewIds = ref(new Set())
 const tableEditor = shallowRef(null)
 const tableEditHtmlStr = ref('')
+const reparseLoadingId = ref(null)
 const latestRecordJob = ref(null)
 // 该文件的全部直连任务(新→旧),供运行历史 tab 使用
 const recordJobHistory = ref([])
@@ -779,6 +780,21 @@ const saveTableCorrection = async (table) => {
   }
 }
 
+const reparseTableIndicators = async (table) => {
+  reparseLoadingId.value = table.id
+  try {
+    const result = await regulationApi.reparsePdfExtractTableIndicators(table.id)
+    message.success(
+      `重新解析出 ${result.parsed} 条候选指标(替换 ${result.replaced} 条旧候选)`
+    )
+    await reloadRecordDetail()
+  } catch (e) {
+    message.error('重新解析指标失败: ' + (e.message || '未知错误'))
+  } finally {
+    reparseLoadingId.value = null
+  }
+}
+
 const resetTableCorrection = async (table) => {
   tableEditSaving.value = true
   try {
@@ -1460,6 +1476,14 @@ onMounted(async () => {
                         <template v-if="table.corrected_html">
                           <button class="btn btn-sec btn-sm" @click="toggleOriginalView(table.id)">
                             {{ tableOriginalViewIds.has(table.id) ? '看修正' : '看原文' }}
+                          </button>
+                          <button
+                            v-if="table.table_role === 'limit'"
+                            class="btn btn-sec btn-sm"
+                            :disabled="reparseLoadingId === table.id"
+                            @click="reparseTableIndicators(table)"
+                          >
+                            {{ reparseLoadingId === table.id ? '解析中…' : '重新解析指标' }}
                           </button>
                           <button class="btn btn-sec btn-sm" @click="resetTableCorrection(table)">恢复原文</button>
                         </template>

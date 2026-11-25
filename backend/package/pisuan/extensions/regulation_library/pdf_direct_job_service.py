@@ -19,6 +19,7 @@ from pisuan.extensions.regulation_library.pdf_direct_extraction import (
     extract_pdf_file,
 )
 from pisuan.extensions.regulation_library import limits_export_service
+from pisuan.extensions.regulation_library.indicator_extractor import extract_indicators
 from pisuan.extensions.regulation_library.models import ensure_schema
 from pisuan.services.task_service import Tasker
 from pisuan.storage.postgres.manager import pg_manager
@@ -462,6 +463,129 @@ async def save_pdf_extract_table_correction(
             )
         ).mappings().first()
         return dict(updated) if updated else {}
+
+
+async def reparse_pdf_extract_table_indicators(
+    table_id: int,
+    *,
+    kb_id: str,
+    operator: str,
+) -> dict[str, Any]:
+    """从修正后表格重新解析候选指标行。
+
+    仅替换 status='candidate' 行;published/discarded 是专家结论,不动。
+    新行 row_number 从现有最大值之后接续,避免与已发布行冲突。
+    """
+    await ensure_schema()
+    async with pg_manager.get_async_session_context() as session:
+        row = (
+            await session.execute(
+                text(
+                    """
+                    SELECT t.job_id, t.unit_no, t.title, t.table_role, t.page_numbers,
+                           COALESCE(t.corrected_html, t.table_html) AS source_html,
+                           j.kb_id
+                      FROM regulation_pdf_extract_tables t
+                      JOIN regulation_pdf_extract_jobs j ON j.job_id = t.job_id
+                     WHERE t.id = :table_id
+                    """
+                ),
+                {"table_id": table_id},
+            )
+        ).mappings().first()
+        if row is None or row.kb_id != kb_id:
+            raise ValueError("候选表格不存在")
+        if row.table_role != "limit":
+            raise ValueError(f"仅限值表可解析指标(当前角色: {row.table_role})")
+        replaced = int(
+            (
+                await session.execute(
+                    text(
+                        """
+                        SELECT count(*) AS n
+                          FROM regulation_pdf_extract_indicators
+                         WHERE table_id = :table_id AND status = 'candidate'
+                        """
+                    ),
+                    {"table_id": table_id},
+                )
+            ).mappings().first()["n"]
+            or 0
+        )
+
+    indicators = await extract_indicators(
+        row.unit_no, row.title or row.unit_no, row.source_html
+    )
+    async with pg_manager.get_async_session_context() as session:
+        await session.execute(
+            text(
+                """
+                DELETE FROM regulation_pdf_extract_indicators
+                 WHERE table_id = :table_id AND status = 'candidate'
+                """
+            ),
+            {"table_id": table_id},
+        )
+        base = int(
+            (
+                await session.execute(
+                    text(
+                        """
+                        SELECT COALESCE(MAX(row_number), 0) AS m
+                          FROM regulation_pdf_extract_indicators
+                         WHERE table_id = :table_id
+                        """
+                    ),
+                    {"table_id": table_id},
+                )
+            ).mappings().first()["m"]
+            or 0
+        )
+        for offset, indicator in enumerate(indicators, 1):
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO regulation_pdf_extract_indicators
+                        (job_id, table_id, row_number, pollutant, metric, limit_value,
+                         unit_no, unit, condition, category, period, page_numbers, status)
+                    VALUES
+                        (:job_id, :table_id, :row_number, :pollutant, :metric,
+                         :limit_value, :unit_no, :unit, :condition, :category, :period,
+                         CAST(:page_numbers AS JSONB), 'candidate')
+                    """
+                ),
+                {
+                    "job_id": row.job_id,
+                    "table_id": table_id,
+                    "row_number": base + offset,
+                    "unit_no": row.unit_no,
+                    "page_numbers": json.dumps(row.page_numbers or []),
+                    **indicator,
+                },
+            )
+        await session.execute(
+            text(
+                """
+                UPDATE regulation_pdf_extract_tables
+                   SET indicators = CAST(:indicators AS JSONB)
+                 WHERE id = :table_id
+                """
+            ),
+            {
+                "table_id": table_id,
+                "indicators": json.dumps(indicators, ensure_ascii=False),
+            },
+        )
+        await session.commit()
+    logger.info(
+        f"候选表格重新解析指标: table={table_id} operator={operator} "
+        f"替换={replaced} 解析={len(indicators)}"
+    )
+    return {
+        "table_id": table_id,
+        "replaced": replaced,
+        "parsed": len(indicators),
+    }
 
 
 async def list_pdf_extract_jobs(
