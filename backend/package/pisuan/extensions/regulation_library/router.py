@@ -510,6 +510,28 @@ async def batch_review_pdf_extract_indicators(
     return result
 
 
+@regulation_library.post("/pdf-extract/tables/{table_id}/correction")
+async def save_pdf_extract_table_correction(
+    table_id: int = Path(...),
+    payload: dict[str, Any] = Body(...),
+    current_user: User = Depends(get_admin_user),
+) -> dict[str, Any]:
+    """保存/恢复原文直连候选表格的人工修正;corrected_html 为空表示恢复 OCR 原文。"""
+    bound_kb_id = await enrichment_service.get_bound_kb_id()
+    try:
+        return await pdf_direct_job_service.save_pdf_extract_table_correction(
+            table_id,
+            corrected_html=payload.get("corrected_html"),
+            kb_id=bound_kb_id,
+            operator=current_user.username,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"候选表格修正保存失败: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"候选表格修正保存失败: {str(e)}")
+
+
 @regulation_library.post("/pdf-extract/jobs/{job_id}/cancel")
 async def cancel_pdf_extract_job(
     job_id: str = Path(...),

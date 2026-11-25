@@ -8,6 +8,8 @@ import math
 from collections import Counter
 from dataclasses import asdict
 from datetime import UTC, datetime
+from html import escape
+from html.parser import HTMLParser
 from typing import Any
 
 from sqlalchemy import text
@@ -291,7 +293,8 @@ async def get_pdf_extract_job(job_id: str, kb_id: str | None = None) -> dict[str
                 text(
                     """
                     SELECT id, page_numbers, unit_no, title, table_role, table_html,
-                           row_count, confidence, source_text, indicators, continuation
+                           row_count, confidence, source_text, indicators, continuation,
+                           corrected_html, edited_by, edited_at
                       FROM regulation_pdf_extract_tables
                      WHERE job_id = :job_id
                      ORDER BY id
@@ -338,6 +341,127 @@ async def get_pdf_extract_job(job_id: str, kb_id: str | None = None) -> dict[str
     item["clauses"] = [dict(clause) for clause in clauses]
     item["indicators"] = [dict(indicator) for indicator in indicators]
     return item
+
+
+_TABLE_ALLOWED_TAGS = ("table", "tr", "td", "th", "br")
+_TABLE_ALLOWED_ATTRS = ("colspan", "rowspan")
+
+
+def _sanitize_table_html(html: str) -> str:
+    """白名单重建候选表格 HTML:仅保留表结构标签与整数 colspan/rowspan,文本转义。"""
+
+    class _AllowlistParser(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__(convert_charrefs=True)
+            self.parts: list[str] = []
+
+        def handle_starttag(self, tag: str, attrs) -> None:
+            if tag not in _TABLE_ALLOWED_TAGS:
+                return
+            if tag == "br":
+                self.parts.append("<br>")
+                return
+            keep = "".join(
+                f' {name}="{int(value)}"'
+                for name, value in attrs
+                if name in _TABLE_ALLOWED_ATTRS and value and value.isdigit()
+            )
+            self.parts.append(f"<{tag}{keep}>")
+
+        def handle_startendtag(self, tag: str, attrs) -> None:
+            if tag == "br":
+                self.parts.append("<br>")
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag in _TABLE_ALLOWED_TAGS and tag != "br":
+                self.parts.append(f"</{tag}>")
+
+        def handle_data(self, data: str) -> None:
+            self.parts.append(escape(data))
+
+    parser = _AllowlistParser()
+    parser.feed(html)
+    return "".join(parser.parts)
+
+
+async def save_pdf_extract_table_correction(
+    table_id: int,
+    *,
+    corrected_html: str | None,
+    kb_id: str,
+    operator: str,
+) -> dict[str, Any]:
+    """保存候选表格的人工修正;corrected_html 为 None 表示恢复 OCR 原文。
+
+    原始 table_html 只读保留作对照;仅影响候选阅读层,不触碰已发布指标。
+    """
+    await ensure_schema()
+    if corrected_html is not None and not isinstance(corrected_html, str):
+        raise ValueError("corrected_html 必须是字符串或 null")
+    if corrected_html is not None and not corrected_html.strip():
+        raise ValueError("修正内容不能为空")
+    async with pg_manager.get_async_session_context() as session:
+        owner = (
+            await session.execute(
+                text(
+                    """
+                    SELECT j.kb_id
+                      FROM regulation_pdf_extract_tables t
+                      JOIN regulation_pdf_extract_jobs j ON j.job_id = t.job_id
+                     WHERE t.id = :table_id
+                    """
+                ),
+                {"table_id": table_id},
+            )
+        ).first()
+        if owner is None or owner.kb_id != kb_id:
+            raise ValueError("候选表格不存在")
+        if corrected_html is None:
+            await session.execute(
+                text(
+                    """
+                    UPDATE regulation_pdf_extract_tables
+                       SET corrected_html = NULL, edited_by = NULL, edited_at = NULL
+                     WHERE id = :table_id
+                    """
+                ),
+                {"table_id": table_id},
+            )
+        else:
+            # 白名单过滤后再查非空:纯注释类输入过滤后为空,拒绝入库造成"已修正"假象
+            sanitized = _sanitize_table_html(corrected_html)
+            if not sanitized.strip():
+                raise ValueError("修正内容无效(过滤后为空)")
+            await session.execute(
+                text(
+                    """
+                    UPDATE regulation_pdf_extract_tables
+                       SET corrected_html = :corrected_html,
+                           edited_by = :operator,
+                           edited_at = now()
+                     WHERE id = :table_id
+                    """
+                ),
+                {
+                    "table_id": table_id,
+                    "corrected_html": sanitized,
+                    "operator": operator,
+                },
+            )
+        await session.commit()
+        updated = (
+            await session.execute(
+                text(
+                    """
+                    SELECT id, corrected_html, edited_by, edited_at
+                      FROM regulation_pdf_extract_tables
+                     WHERE id = :table_id
+                    """
+                ),
+                {"table_id": table_id},
+            )
+        ).mappings().first()
+        return dict(updated) if updated else {}
 
 
 async def list_pdf_extract_jobs(

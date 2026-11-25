@@ -67,6 +67,12 @@ export const regulationApi = {
   batchReviewPdfExtractIndicators: (payload) =>
     apiAdminPost('/api/regulation-library/pdf-extract/indicators/batch-review', payload),
 
+  savePdfExtractTableCorrection: (tableId, payload) =>
+    apiAdminPost(
+      `/api/regulation-library/pdf-extract/tables/${encodeURIComponent(tableId)}/correction`,
+      payload
+    ),
+
   retryPdfExtractFailedPages: (jobId, payload) =>
     apiAdminPost(
       `/api/regulation-library/pdf-extract/jobs/${encodeURIComponent(jobId)}/retry`,

@@ -1,11 +1,12 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import DOMPurify from 'dompurify'
 import { copyTextToClipboard } from '@/utils/clipboard'
 import { CircleHelp, Info, RefreshCw, ShieldCheck } from '@lucide/vue'
 import { regulationApi } from '@/apis/regulation-library'
+import { createTableEditor, toTableHtml } from '../utils/tableEditor'
 import {
   regulationStatusClass,
   regulationStatusLabel,
@@ -42,6 +43,12 @@ const detailLoading = ref(false)
 const detail = ref(null)
 const detailTab = ref('tables')
 const directDetailForRecord = ref(null)
+const detailRecord = ref(null)
+const tableEditingId = ref(null)
+const tableEditSaving = ref(false)
+const tableOriginalViewIds = ref(new Set())
+const tableEditor = shallowRef(null)
+const tableEditHtmlStr = ref('')
 const latestRecordJob = ref(null)
 // 该文件的全部直连任务(新→旧),供运行历史 tab 使用
 const recordJobHistory = ref([])
@@ -642,6 +649,8 @@ const openDetail = async (record) => {
   detailLoading.value = true
   detail.value = null
   detailTab.value = 'tables'
+  tableEditingId.value = null
+  detailRecord.value = record
   directDetailForRecord.value = null
   latestRecordJob.value = null
   recordJobHistory.value = []
@@ -657,6 +666,145 @@ const openDetail = async (record) => {
     detailLoading.value = false
   }
 }
+
+const tableEditHtml = () => tableEditHtmlStr.value
+
+const renderEditorTable = () => {
+  const ed = tableEditor.value
+  if (!ed) return
+  tableEditHtmlStr.value =
+    '<table>' +
+    ed.rows
+      .map(
+        (cells, r) =>
+          '<tr>' +
+          cells
+            .map((c, ci) => {
+              const span =
+                (c.rowspan > 1 ? ` rowspan="${c.rowspan}"` : '') +
+                (c.colspan > 1 ? ` colspan="${c.colspan}"` : '')
+              return `<td${span} contenteditable="true" data-r="${r}" data-ci="${ci}">${c.html || ''}</td>`
+            })
+            .join('') +
+          '</tr>'
+      )
+      .join('') +
+    '</table>'
+}
+
+// 结构操作前把 DOM 内最新文字刷回模型,保证文字与结构一致保存
+const syncEditorTexts = () => {
+  const wrapper = document.querySelector('.direct-table-html.table-editing')
+  const ed = tableEditor.value
+  if (!wrapper || !ed) return
+  const domRows = Array.from(wrapper.querySelectorAll('table tr')).map((tr) =>
+    Array.from(tr.querySelectorAll('td,th')).map((td) => td.innerHTML)
+  )
+  ed.syncTexts(domRows)
+}
+
+const tableOp = (name) => {
+  const ed = tableEditor.value
+  if (!ed) return
+  syncEditorTexts()
+  const { r, ci } = ed.selection
+  const fn = ed[name]
+  if (typeof fn !== 'function') return
+  if (fn.call(ed, r, ci)) renderEditorTable()
+}
+
+const tableUndo = () => {
+  const ed = tableEditor.value
+  if (!ed) return
+  syncEditorTexts()
+  if (ed.undo()) renderEditorTable()
+}
+
+const onTableEditClick = (e) => {
+  const td = e.target.closest('td[contenteditable], th[contenteditable]')
+  const ed = tableEditor.value
+  if (!td || !ed) return
+  const r = td.getAttribute('data-r')
+  const ci = td.getAttribute('data-ci')
+  if (r != null && ci != null) ed.select(Number(r), Number(ci))
+}
+
+// Enter 软换行;Ctrl/Cmd+Z 撤销结构操作
+const onTableEditKeydown = (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    tableUndo()
+    return
+  }
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    document.execCommand('insertLineBreak')
+  }
+}
+
+const startTableEdit = (table) => {
+  tableEditor.value = createTableEditor(sanitizedTableHtml(table.corrected_html || table.table_html))
+  renderEditorTable()
+  tableEditingId.value = table.id
+}
+
+const cancelTableEdit = () => {
+  tableEditingId.value = null
+  tableEditor.value = null
+}
+
+// Enter 软换行由 onTableEditKeydown 处理( preventDefault + insertLineBreak )
+const reloadRecordDetail = async () => {
+  if (detailRecord.value) await loadRecordDirect(detailRecord.value)
+}
+
+const saveTableCorrection = async (table) => {
+  const ed = tableEditor.value
+  if (!ed) return
+  syncEditorTexts()
+  tableEditSaving.value = true
+  try {
+    await regulationApi.savePdfExtractTableCorrection(table.id, {
+      kb_id: boundKbId.value,
+      corrected_html: toTableHtml(ed.rows)
+    })
+    message.success('表格修正已保存')
+    tableEditingId.value = null
+    tableEditor.value = null
+    await reloadRecordDetail()
+  } catch (e) {
+    message.error('保存表格修正失败: ' + (e.message || '未知错误'))
+  } finally {
+    tableEditSaving.value = false
+  }
+}
+
+const resetTableCorrection = async (table) => {
+  tableEditSaving.value = true
+  try {
+    await regulationApi.savePdfExtractTableCorrection(table.id, {
+      kb_id: boundKbId.value,
+      corrected_html: null
+    })
+    message.success('已恢复 OCR 原文')
+    const ids = new Set(tableOriginalViewIds.value)
+    ids.delete(table.id)
+    tableOriginalViewIds.value = ids
+    await reloadRecordDetail()
+  } catch (e) {
+    message.error('恢复原文失败: ' + (e.message || '未知错误'))
+  } finally {
+    tableEditSaving.value = false
+  }
+}
+
+const toggleOriginalView = (tableId) => {
+  const ids = new Set(tableOriginalViewIds.value)
+  if (ids.has(tableId)) ids.delete(tableId)
+  else ids.add(tableId)
+  tableOriginalViewIds.value = ids
+}
+
 
 const recordDirectMetrics = computed(() => ({
   pages: directDetailForRecord.value?.candidate_pages?.length || 0,
@@ -1285,12 +1433,55 @@ onMounted(async () => {
                       <span class="pill pill-sm" :class="`pill-${regulationTableRoleClass(table.table_role)}`">
                         {{ regulationTableRoleLabel(table.table_role) }}
                       </span>
+                      <span v-if="table.corrected_html" class="pill pill-ok pill-sm">已人工修正</span>
                       <span class="hd-sub">
                         页 {{ table.page_numbers?.join('、') || '—' }} · {{ table.row_count }} 行
                         <template v-if="table.confidence != null"> · 置信度 {{ table.confidence }}</template>
                       </span>
                     </div>
-                    <div class="direct-table-html" v-html="sanitizedTableHtml(table.table_html)"></div>
+                    <div class="direct-table-actions">
+                      <template v-if="tableEditingId === table.id">
+                        <button class="btn btn-sec btn-sm" @click="tableOp('mergeRight')">右并</button>
+                        <button class="btn btn-sec btn-sm" @click="tableOp('mergeDown')">下并</button>
+                        <button class="btn btn-sec btn-sm" @click="tableOp('split')">拆分</button>
+                        <button class="btn btn-sec btn-sm" @click="tableOp('insertRowBelow')">加行</button>
+                        <button class="btn btn-sec btn-sm" @click="tableOp('insertColumnAfterSelected')">加列</button>
+                        <button class="btn btn-sec btn-sm" @click="tableOp('deleteRow')">删行</button>
+                        <button class="btn btn-sec btn-sm" @click="tableOp('deleteColumnAtSelected')">删列</button>
+                        <button class="btn btn-sec btn-sm" :disabled="!tableEditor?.canUndo" @click="tableUndo">撤销</button>
+                        <button class="btn btn-pri btn-sm" :disabled="tableEditSaving" @click="saveTableCorrection(table)">
+                          {{ tableEditSaving ? '保存中…' : '保存修正' }}
+                        </button>
+                        <button class="btn btn-sec btn-sm" :disabled="tableEditSaving" @click="cancelTableEdit">取消</button>
+                        <small class="hd-sub">点击选中格后用上方工具调整结构,直接点改文字,Enter 换行</small>
+                      </template>
+                      <template v-else>
+                        <button class="btn btn-sec btn-sm" @click="startTableEdit(table)">编辑修正</button>
+                        <template v-if="table.corrected_html">
+                          <button class="btn btn-sec btn-sm" @click="toggleOriginalView(table.id)">
+                            {{ tableOriginalViewIds.has(table.id) ? '看修正' : '看原文' }}
+                          </button>
+                          <button class="btn btn-sec btn-sm" @click="resetTableCorrection(table)">恢复原文</button>
+                        </template>
+                      </template>
+                    </div>
+                    <div
+                      v-if="tableEditingId === table.id"
+                      class="direct-table-html table-editing"
+                      @keydown="onTableEditKeydown"
+                      @click.capture="onTableEditClick"
+                      v-html="tableEditHtml()"
+                    ></div>
+                    <div
+                      v-else-if="table.corrected_html && !tableOriginalViewIds.has(table.id)"
+                      class="direct-table-html"
+                      v-html="sanitizedTableHtml(table.corrected_html)"
+                    ></div>
+                    <div
+                      v-else
+                      class="direct-table-html"
+                      v-html="sanitizedTableHtml(table.table_html)"
+                    ></div>
                   </div>
                   <div v-if="!directDetailForRecord.tables?.length" class="group-empty">候选页未识别出表格。</div>
                 </template>
@@ -2499,6 +2690,33 @@ onMounted(async () => {
 
   :deep(tr:nth-child(even) td) {
     background: var(--gray-25);
+  }
+}
+
+.direct-table-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+
+  .hd-sub {
+    margin-left: 0;
+  }
+}
+
+.table-editing {
+  /* 编辑态单元格虚线描边,聚焦高亮,提示可点改 */
+  :deep(td[contenteditable="true"]),
+  :deep(th[contenteditable="true"]) {
+    outline: 1px dashed var(--main-400, #818cf8);
+    cursor: text;
+    min-width: 28px;
+  }
+
+  :deep(td[contenteditable="true"]:focus),
+  :deep(th[contenteditable="true"]:focus) {
+    outline: 2px solid var(--main-500, #6366f1);
+    background: var(--main-50, #eef2ff);
   }
 }
 

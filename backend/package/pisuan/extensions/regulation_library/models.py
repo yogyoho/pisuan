@@ -142,6 +142,9 @@ CREATE TABLE IF NOT EXISTS regulation_pdf_extract_tables (
 );
 CREATE INDEX IF NOT EXISTS ix_rpext_job_role
     ON regulation_pdf_extract_tables(job_id, table_role);
+ALTER TABLE regulation_pdf_extract_tables ADD COLUMN IF NOT EXISTS corrected_html TEXT;
+ALTER TABLE regulation_pdf_extract_tables ADD COLUMN IF NOT EXISTS edited_by TEXT;
+ALTER TABLE regulation_pdf_extract_tables ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS regulation_pdf_extract_clauses (
     id               BIGSERIAL PRIMARY KEY,
     job_id           VARCHAR(32) NOT NULL,
