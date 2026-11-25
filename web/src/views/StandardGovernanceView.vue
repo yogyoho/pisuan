@@ -206,10 +206,8 @@
                       @change="toggleAllCandidates($event)"
                     />
                   </th>
-                  <th style="width: 130px">污染物 / 因子</th>
-                  <th>指标</th>
-                  <th style="width: 90px">限值</th>
-                  <th style="width: 80px">单位</th>
+                  <th style="width: 190px">污染物 · 指标</th>
+                  <th style="width: 110px">限值</th>
                   <th>条件 / 类别 / 周期</th>
                   <th style="width: 110px">来源</th>
                   <th style="width: 90px">状态</th>
@@ -227,11 +225,23 @@
                       @change="toggleCandidate(indicator.id, $event.target.checked)"
                     />
                   </td>
-                  <td>{{ indicator.pollutant }}</td>
-                  <td>{{ indicator.metric }}</td>
-                  <td class="mono">{{ indicator.limit_value }}</td>
-                  <td>{{ indicator.unit || '—' }}</td>
-                  <td>{{ [indicator.condition, indicator.category, indicator.period].filter(Boolean).join(' / ') || '—' }}</td>
+                  <td>
+                    <div class="cell-name">
+                      <b>{{ indicator.pollutant }}</b>
+                      <small>{{ indicator.metric }}</small>
+                    </div>
+                  </td>
+                  <td class="mono">
+                    <span class="cell-limit">{{ indicator.limit_value }}</span><span class="cell-unit">{{ indicator.unit || '' }}</span>
+                  </td>
+                  <td>
+                    <div class="cell-cond">
+                      <span v-if="indicator.condition"><i>条件</i>{{ indicator.condition }}</span>
+                      <span v-if="indicator.category"><i>类别</i>{{ indicator.category }}</span>
+                      <span v-if="indicator.period"><i>周期</i>{{ indicator.period }}</span>
+                      <span v-if="!indicator.condition && !indicator.category && !indicator.period">—</span>
+                    </div>
+                  </td>
                   <td class="mono">
                     {{ indicator.unit_no || '—' }}<template v-if="indicator.page_numbers?.length"> · 页 {{ indicator.page_numbers.join('、') }}</template>
                   </td>
@@ -672,7 +682,75 @@ onBeforeUnmount(() => { requestId += 1 })
  .candidate-table-html { max-height: 420px; overflow: auto; /* table_html 经 v-html 注入、不带 scoped 标记，需 :deep 穿透；栅格描边与偶数行弱底色 */ :deep(table) { min-width: 680px; border-collapse: collapse; font-size: 12.5px; } :deep(th), :deep(td) { padding: 6px 10px; border: 1px solid var(--gray-200); vertical-align: top; } :deep(th) { background: var(--gray-50); font-weight: 600; text-align: left; white-space: nowrap; } :deep(tr:nth-child(even) td) { background: var(--gray-25); } }
  .candidate-clause { padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--gray-200); border-radius: 8px; background: var(--gray-25); p { margin: 6px 0 0; color: var(--gray-600); font-size: 13px; line-height: 1.6; } b { color: var(--main-600, #4f46e5); } }
  .candidate-indicators { margin-bottom: 16px; }
- .candidate-indicator-table { width: 100%; border-collapse: collapse; table-layout: fixed; th, td { padding: 9px 10px; border-bottom: 1px solid var(--gray-100); font-size: 13px; text-align: left; vertical-align: middle; } th { color: var(--gray-500); font-weight: 500; white-space: nowrap; } }
+ .action-row { display: flex; gap: 6px; }
+ .action-row { display: flex; gap: 6px; }
+ .candidate-indicator-table {
+   width: 100%;
+   border-collapse: separate;
+   border-spacing: 0;
+   table-layout: fixed;
+
+   thead th {
+     background: var(--gray-50);
+     padding: 8px 10px;
+     border-bottom: 1px solid var(--gray-200);
+     color: var(--gray-500);
+     font-weight: 500;
+     font-size: 12px;
+     text-align: left;
+     white-space: nowrap;
+   }
+
+   td {
+     padding: 6px 10px;
+     border-bottom: 1px solid var(--gray-100);
+     font-size: 13px;
+     vertical-align: middle;
+   }
+
+   tbody tr:hover td {
+     background: var(--gray-25);
+   }
+
+   .cell-name b {
+     display: block;
+     font-weight: 600;
+   }
+
+   .cell-name small {
+     display: block;
+     color: var(--gray-500);
+     font-size: 11.5px;
+   }
+
+   .cell-limit {
+     font-variant-numeric: tabular-nums;
+     font-weight: 600;
+     color: var(--main-600, #4f46e5);
+     white-space: nowrap;
+   }
+
+   .cell-unit {
+     color: var(--gray-500);
+     font-weight: 400;
+     margin-left: 3px;
+   }
+
+   .cell-cond {
+     display: flex;
+     flex-direction: column;
+     gap: 1px;
+     font-size: 12px;
+     color: var(--gray-600);
+
+     i {
+       font-style: normal;
+       color: var(--gray-400);
+       margin-right: 4px;
+       font-size: 11px;
+     }
+   }
+ }
  .candidate-reviewed { color: var(--success-700, #389e0d); font-size: 12px; }
  .candidate-empty { padding: 24px; border: 1px dashed var(--gray-200); border-radius: 8px; color: var(--gray-500); text-align: center; }
  .candidate-state { padding: 24px; color: var(--gray-500); text-align: center; }
