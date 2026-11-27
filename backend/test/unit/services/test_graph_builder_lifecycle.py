@@ -605,7 +605,7 @@ def test_delete_document_graph_keeps_std_when_doc_lacks_domain_props():
     suffix = uuid.uuid4().hex[:10]
     kb_id = f"kb_legacy_doc_{suffix}"
     doc_id = f"doc_legacy_{suffix}"
-    std_chapter_id = "CH_general_eia_report_std_1"
+    std_chapter_id = f"CH_general_eia_report_std_{suffix}"
     corpus_chapter_id = f"CH_general_eia_report_1_{suffix}"
 
     driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
