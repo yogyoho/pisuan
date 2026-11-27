@@ -1,5 +1,103 @@
+import uuid
+
 import pytest
+from neo4j import GraphDatabase
 from pisuan.services.graph_query_service import GraphQueryService, flatten_leaf_sections
+
+NEO4J_URI = "bolt://graph:7687"
+NEO4J_AUTH = ("neo4j", "0123456789")
+
+
+def _seed_query_fixture(suffix: str) -> str:
+    """种子一个独立 domain 的最小章节/角色/模板树，返回 domain 供隔离查询。
+
+    结构：
+    - 区域自然和社会经济概况 → 自然环境概况 → 气候、气象 / 地形地貌(→tpl_a)
+    - 规划实施环境影响预测与评价 → 对宁夏灵武白芨滩自然保护区的影响评价 → 地形地貌(→tpl_b)
+    - 另挂一个 canonical=自然环境概况 的模板供递归查询命中
+    """
+    domain = f"test_gq_{suffix}"
+    kb_id = f"kb_gq_{suffix}"
+    nodes = [
+        {"id": f"root_a_{suffix}", "key": "区域自然和社会经济概况", "level": 1, "order": 1, "chapter_no": "3", "parent_id": None},
+        {"id": f"sub_a_{suffix}", "key": "自然环境概况", "level": 2, "order": 1, "chapter_no": "3.1", "parent_id": f"root_a_{suffix}"},
+        {"id": f"leaf_climate_{suffix}", "key": "气候、气象", "level": 3, "order": 1, "chapter_no": "3.1.1", "parent_id": f"sub_a_{suffix}"},
+        {"id": f"leaf_terrain_a_{suffix}", "key": "地形地貌", "level": 3, "order": 2, "chapter_no": "3.2.1", "parent_id": f"sub_a_{suffix}"},
+        {"id": f"root_b_{suffix}", "key": "规划实施环境影响预测与评价", "level": 1, "order": 2, "chapter_no": "6", "parent_id": None},
+        {"id": f"sub_b_{suffix}", "key": "对宁夏灵武白芨滩自然保护区的影响评价", "level": 2, "order": 1, "chapter_no": "6.4", "parent_id": f"root_b_{suffix}"},
+        {"id": f"leaf_terrain_b_{suffix}", "key": "地形地貌", "level": 3, "order": 1, "chapter_no": "6.4.1", "parent_id": f"sub_b_{suffix}"},
+    ]
+    driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
+    with driver.session() as session:
+        session.run(
+            """
+            UNWIND $nodes AS node
+            MERGE (ch:ChapterTemplate {id: node.id})
+            SET ch.domain = $domain, ch.report_type = 'eia_report',
+                ch.canonical_chapter_key = node.key, ch.title = node.key,
+                ch.level = node.level, ch.`order` = node.order,
+                ch.chapter_no = node.chapter_no, ch.kb_id = $kb_id
+            WITH ch, node
+            WHERE node.parent_id IS NOT NULL
+            MATCH (parent:ChapterTemplate {id: node.parent_id})
+            MERGE (parent)-[:HAS_CHILD]->(ch)
+            """,
+            domain=domain,
+            kb_id=kb_id,
+            nodes=nodes,
+        )
+        session.run(
+            """
+            UNWIND $pairs AS pair
+            MATCH (leaf:ChapterTemplate {id: pair.leaf_id})
+            MERGE (role:ParagraphRole {id: pair.role_id})
+            SET role.kb_id = $kb_id, role.role = pair.role_name
+            MERGE (leaf)-[:REQUIRES_PARAGRAPH_ROLE]->(role)
+            MERGE (tpl:ParagraphTemplate {id: pair.tpl_id})
+            SET tpl.kb_id = $kb_id, tpl.domain = $domain, tpl.report_type = 'eia_report',
+                tpl.canonical_chapter_key = pair.tpl_key,
+                tpl.text_pattern = pair.pattern
+            MERGE (role)-[:REALIZED_BY]->(tpl)
+            """,
+            domain=domain,
+            kb_id=kb_id,
+            pairs=[
+                {
+                    "leaf_id": f"leaf_terrain_a_{suffix}",
+                    "role_id": f"role_a_{suffix}",
+                    "role_name": "地形描述",
+                    "tpl_id": f"tpl_a_{suffix}",
+                    "tpl_key": "地形地貌",
+                    "pattern": f"地形描述A_{suffix}",
+                },
+                {
+                    "leaf_id": f"leaf_terrain_b_{suffix}",
+                    "role_id": f"role_b_{suffix}",
+                    "role_name": "地形描述",
+                    "tpl_id": f"tpl_b_{suffix}",
+                    "tpl_key": "地形地貌",
+                    "pattern": f"地形描述B_{suffix}",
+                },
+                {
+                    "leaf_id": f"sub_a_{suffix}",
+                    "role_id": f"role_c_{suffix}",
+                    "role_name": "概况描述",
+                    "tpl_id": f"tpl_c_{suffix}",
+                    "tpl_key": "自然环境概况",
+                    "pattern": f"概况描述C_{suffix}",
+                },
+            ],
+        )
+    driver.close()
+    return domain
+
+
+def _cleanup_query_fixture(suffix: str) -> None:
+    driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
+    with driver.session() as session:
+        session.run("MATCH (n) WHERE n.kb_id = $kb_id DETACH DELETE n", kb_id=f"kb_gq_{suffix}")
+    driver.close()
+
 
 
 def _chapter(node_id: str, *, parent_id: str | None, key: str, level: int, order: int, chapter_no: str) -> dict:
@@ -92,42 +190,49 @@ async def test_list_chapter_keys_unknown_domain_returns_empty():
 @pytest.mark.asyncio
 async def test_list_leaf_sections_returns_exact_path_identity():
     """叶子节清单携带稳定身份与完整父路径。"""
+    suffix = uuid.uuid4().hex[:10]
+    domain = _seed_query_fixture(suffix)
     service = GraphQueryService()
     try:
-        leaves = await service.list_leaf_sections("general", "eia_report")
+        leaves = await service.list_leaf_sections(domain, "eia_report")
         climate = [leaf for leaf in leaves if leaf["canonical_chapter_key"] == "气候、气象"]
 
         assert len(climate) == 1
-        assert climate[0]["section_key"] == "CH_general_eia_report_c6a4592541"
+        assert climate[0]["section_key"] == f"leaf_climate_{suffix}"
         assert climate[0]["path"] == ["区域自然和社会经济概况", "自然环境概况", "气候、气象"]
-        assert climate[0]["chapter_no"] == "3.3.3"
+        assert climate[0]["chapter_no"] == "3.1.1"
         assert climate[0]["is_leaf"] is True
     finally:
         service.close()
+        _cleanup_query_fixture(suffix)
 
 
 @pytest.mark.asyncio
 async def test_get_templates_section_key_scopes_duplicate_titles():
     """同名同层不同父的叶子节只能返回各自模板，不得按 canonical 合并。"""
+    suffix = uuid.uuid4().hex[:10]
+    domain = _seed_query_fixture(suffix)
     service = GraphQueryService()
     try:
-        leaves = await service.list_leaf_sections("general", "eia_report")
+        leaves = await service.list_leaf_sections(domain, "eia_report")
         terrain = [leaf for leaf in leaves if leaf["canonical_chapter_key"] == "地形地貌"]
+        assert len(terrain) == 2
         by_path = {tuple(leaf["path"]): leaf for leaf in terrain}
         left = by_path[("区域自然和社会经济概况", "自然环境概况", "地形地貌")]
         right = by_path[("规划实施环境影响预测与评价", "对宁夏灵武白芨滩自然保护区的影响评价", "地形地貌")]
 
-        left_templates = await service.get_templates("general", "eia_report", section_key=left["section_key"])
-        right_templates = await service.get_templates("general", "eia_report", section_key=right["section_key"])
+        left_templates = await service.get_templates(domain, "eia_report", section_key=left["section_key"])
+        right_templates = await service.get_templates(domain, "eia_report", section_key=right["section_key"])
 
         assert {item["section_key"] for item in left_templates} == {left["section_key"]}
         assert {item["section_key"] for item in right_templates} == {right["section_key"]}
         assert {item["template_id"] for item in left_templates}.isdisjoint(
             {item["template_id"] for item in right_templates}
         )
-        assert "TPL_PARA_c69b5435cd26" not in {item["template_id"] for item in left_templates}
+        assert f"tpl_b_{suffix}" not in {item["template_id"] for item in left_templates}
     finally:
         service.close()
+        _cleanup_query_fixture(suffix)
 
 
 @pytest.mark.asyncio
@@ -272,38 +377,47 @@ async def test_get_chapter_outline_handles_duplicate_chapters():
     """图谱里有重复 ChapterTemplate 时取第一条,不报 multiple records warning"""
     import warnings
 
+    suffix = uuid.uuid4().hex[:10]
+    domain = _seed_query_fixture(suffix)
     service = GraphQueryService()
     try:
         with warnings.catch_warnings(record=True) as w:
             warnings.simplefilter("always")
-            outline = await service.get_chapter_outline("general", "eia_report", "地形地貌")
+            outline = await service.get_chapter_outline(domain, "eia_report", "地形地貌")
             multi_warnings = [x for x in w if "single record" in str(x.message)]
         assert outline is not None
         assert outline.get("canonical_chapter_key") == "地形地貌"
         assert len(multi_warnings) == 0, "不应报 multiple records warning"
     finally:
         service.close()
+        _cleanup_query_fixture(suffix)
 
 
 @pytest.mark.asyncio
 async def test_get_templates_recurses_to_children():
     """顶级章节无模板时,递归查子章节模板"""
+    suffix = uuid.uuid4().hex[:10]
+    domain = _seed_query_fixture(suffix)
     service = GraphQueryService()
     try:
-        templates = await service.get_templates("general", "eia_report", "区域自然和社会经济概况")
+        templates = await service.get_templates(domain, "eia_report", "区域自然和社会经济概况")
         assert isinstance(templates, list)
         assert len(templates) > 0, "应通过递归子章节返回模板"
     finally:
         service.close()
+        _cleanup_query_fixture(suffix)
 
 
 @pytest.mark.asyncio
 async def test_get_templates_subchapter_direct():
     """子章节直接查模板(不递归)"""
+    suffix = uuid.uuid4().hex[:10]
+    domain = _seed_query_fixture(suffix)
     service = GraphQueryService()
     try:
-        templates = await service.get_templates("general", "eia_report", "自然环境概况")
+        templates = await service.get_templates(domain, "eia_report", "自然环境概况")
         assert isinstance(templates, list)
         assert len(templates) > 0
     finally:
         service.close()
+        _cleanup_query_fixture(suffix)
