@@ -602,9 +602,7 @@ class GraphBuilder:
         return stats
 
     @staticmethod
-    def _prune_chapters_and_roles(
-        tx, chapter_ids: list[str], std_prefixes: list[str]
-    ) -> dict[str, int]:
+    def _prune_chapters_and_roles(tx, chapter_ids: list[str], std_prefixes: list[str]) -> dict[str, int]:
         """删除不再被任何文档包含的非 std 章节，以及失去实现的段落角色。"""
         if not chapter_ids:
             return {"chapters_deleted": 0, "roles_deleted": 0}

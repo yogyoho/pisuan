@@ -19,13 +19,62 @@ def _seed_query_fixture(suffix: str) -> str:
     domain = f"test_gq_{suffix}"
     kb_id = f"kb_gq_{suffix}"
     nodes = [
-        {"id": f"root_a_{suffix}", "key": "区域自然和社会经济概况", "level": 1, "order": 1, "chapter_no": "3", "parent_id": None},
-        {"id": f"sub_a_{suffix}", "key": "自然环境概况", "level": 2, "order": 1, "chapter_no": "3.1", "parent_id": f"root_a_{suffix}"},
-        {"id": f"leaf_climate_{suffix}", "key": "气候、气象", "level": 3, "order": 1, "chapter_no": "3.1.1", "parent_id": f"sub_a_{suffix}"},
-        {"id": f"leaf_terrain_a_{suffix}", "key": "地形地貌", "level": 3, "order": 2, "chapter_no": "3.2.1", "parent_id": f"sub_a_{suffix}"},
-        {"id": f"root_b_{suffix}", "key": "规划实施环境影响预测与评价", "level": 1, "order": 2, "chapter_no": "6", "parent_id": None},
-        {"id": f"sub_b_{suffix}", "key": "对宁夏灵武白芨滩自然保护区的影响评价", "level": 2, "order": 1, "chapter_no": "6.4", "parent_id": f"root_b_{suffix}"},
-        {"id": f"leaf_terrain_b_{suffix}", "key": "地形地貌", "level": 3, "order": 1, "chapter_no": "6.4.1", "parent_id": f"sub_b_{suffix}"},
+        {
+            "id": f"root_a_{suffix}",
+            "key": "区域自然和社会经济概况",
+            "level": 1,
+            "order": 1,
+            "chapter_no": "3",
+            "parent_id": None,
+        },
+        {
+            "id": f"sub_a_{suffix}",
+            "key": "自然环境概况",
+            "level": 2,
+            "order": 1,
+            "chapter_no": "3.1",
+            "parent_id": f"root_a_{suffix}",
+        },
+        {
+            "id": f"leaf_climate_{suffix}",
+            "key": "气候、气象",
+            "level": 3,
+            "order": 1,
+            "chapter_no": "3.1.1",
+            "parent_id": f"sub_a_{suffix}",
+        },
+        {
+            "id": f"leaf_terrain_a_{suffix}",
+            "key": "地形地貌",
+            "level": 3,
+            "order": 2,
+            "chapter_no": "3.2.1",
+            "parent_id": f"sub_a_{suffix}",
+        },
+        {
+            "id": f"root_b_{suffix}",
+            "key": "规划实施环境影响预测与评价",
+            "level": 1,
+            "order": 2,
+            "chapter_no": "6",
+            "parent_id": None,
+        },
+        {
+            "id": f"sub_b_{suffix}",
+            "key": "对宁夏灵武白芨滩自然保护区的影响评价",
+            "level": 2,
+            "order": 1,
+            "chapter_no": "6.4",
+            "parent_id": f"root_b_{suffix}",
+        },
+        {
+            "id": f"leaf_terrain_b_{suffix}",
+            "key": "地形地貌",
+            "level": 3,
+            "order": 1,
+            "chapter_no": "6.4.1",
+            "parent_id": f"sub_b_{suffix}",
+        },
     ]
     driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
     with driver.session() as session:
@@ -97,7 +146,6 @@ def _cleanup_query_fixture(suffix: str) -> None:
     with driver.session() as session:
         session.run("MATCH (n) WHERE n.kb_id = $kb_id DETACH DELETE n", kb_id=f"kb_gq_{suffix}")
     driver.close()
-
 
 
 def _chapter(node_id: str, *, parent_id: str | None, key: str, level: int, order: int, chapter_no: str) -> dict:
