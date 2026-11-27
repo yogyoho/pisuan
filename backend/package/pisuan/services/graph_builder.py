@@ -1,4 +1,4 @@
-"""知识图谱构建服务：将领域工厂结构化数据写入 Neo4j 图谱
+﻿"""知识图谱构建服务：将领域工厂结构化数据写入 Neo4j 图谱
 
 写作模具库架构（只存"形"，不存"神"）：
 
@@ -436,13 +436,24 @@ class GraphBuilder:
         domain_code = row["domain_code"] or ""
         report_type_code = row["report_type_code"] or ""
 
+        # std 前缀优先从章节自身 id 收集；旧版文档节点可能缺 domain/report_type
+        # 属性，用文档属性拼前缀会匹配不到真实 std id，导致 std 种子被误删。
+        std_prefixes = sorted(
+            {
+                chapter_id[: chapter_id.index("_std_") + len("_std_")]
+                for chapter_id in chapter_ids
+                if "_std_" in chapter_id
+            }
+        )
+        if not std_prefixes:
+            std_prefixes = [f"CH_{domain_code}_{report_type_code}_std_"]
+
         cleanup = GraphBuilder._reset_document_structure(tx, doc_id)
         tx.run("MATCH (d:Document {id: $doc_id}) DETACH DELETE d", doc_id=doc_id)
 
-        std_prefix = f"CH_{domain_code}_{report_type_code}_std_"
-        prune = GraphBuilder._prune_chapters_and_roles(tx, chapter_ids, std_prefix)
+        prune = GraphBuilder._prune_chapters_and_roles(tx, chapter_ids, std_prefixes)
         for outline_id in outline_ids:
-            GraphBuilder._recompute_outline(tx, outline_id, std_prefix)
+            GraphBuilder._recompute_outline(tx, outline_id, std_prefixes)
         GraphBuilder._recompute_legal_reference_frequency(tx)
         return {
             "skipped": False,
@@ -591,7 +602,9 @@ class GraphBuilder:
         return stats
 
     @staticmethod
-    def _prune_chapters_and_roles(tx, chapter_ids: list[str], std_prefix: str) -> dict[str, int]:
+    def _prune_chapters_and_roles(
+        tx, chapter_ids: list[str], std_prefixes: list[str]
+    ) -> dict[str, int]:
         """删除不再被任何文档包含的非 std 章节，以及失去实现的段落角色。"""
         if not chapter_ids:
             return {"chapters_deleted": 0, "roles_deleted": 0}
@@ -613,12 +626,12 @@ class GraphBuilder:
                 """
                 UNWIND $ids AS id
                 MATCH (ch:ChapterTemplate {id: id})
-                WHERE NOT ch.id STARTS WITH $std_prefix
+                WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
                   AND NOT (ch)<-[:CONTAINS_CHAPTER]-()
                 DETACH DELETE ch
                 """,
                 ids=chapter_ids,
-                std_prefix=std_prefix,
+                std_prefixes=std_prefixes,
             )
             .consume()
             .counters.nodes_deleted
@@ -642,7 +655,7 @@ class GraphBuilder:
         return {"chapters_deleted": chapters_deleted, "roles_deleted": roles_deleted}
 
     @staticmethod
-    def _recompute_outline(tx, outline_id: str, std_prefix: str) -> None:
+    def _recompute_outline(tx, outline_id: str, std_prefixes: list[str]) -> None:
         """重算 outline 的 source_count、章节 frequency/rigidity，并清理空骨架。"""
         tx.run(
             """
@@ -656,28 +669,28 @@ class GraphBuilder:
         tx.run(
             """
             MATCH (dol:DomainOutline {id: $outline_id})-[:HAS_CHAPTER]->(ch:ChapterTemplate)
-            WHERE NOT ch.id STARTS WITH $std_prefix
+            WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
               AND NOT (ch)<-[:CONTAINS_CHAPTER]-()
             DETACH DELETE ch
             """,
             outline_id=outline_id,
-            std_prefix=std_prefix,
+            std_prefixes=std_prefixes,
         )
         tx.run(
             """
             MATCH (dol:DomainOutline {id: $outline_id})-[:HAS_CHAPTER]->(ch:ChapterTemplate)
                   -[:REQUIRES_PARAGRAPH_ROLE]->(pr:ParagraphRole)
-            WHERE NOT ch.id STARTS WITH $std_prefix
+            WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
               AND NOT (pr)-[:REALIZED_BY]->()
             DETACH DELETE pr
             """,
             outline_id=outline_id,
-            std_prefix=std_prefix,
+            std_prefixes=std_prefixes,
         )
         tx.run(
             """
             MATCH (dol:DomainOutline {id: $outline_id})-[:HAS_CHAPTER]->(ch:ChapterTemplate)
-            WHERE NOT ch.id STARTS WITH $std_prefix
+            WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
             OPTIONAL MATCH (d:Document)-[:CONTAINS_CHAPTER]->(ch)
             WITH dol, ch, count(DISTINCT COALESCE(d.document_key, d.id)) AS covered
             SET ch.frequency = CASE
@@ -692,7 +705,7 @@ class GraphBuilder:
                 END
             """,
             outline_id=outline_id,
-            std_prefix=std_prefix,
+            std_prefixes=std_prefixes,
         )
         tx.run(
             """
@@ -1936,9 +1949,9 @@ class GraphBuilder:
             outline_id=outline_id,
         )
 
-        prune = GraphBuilder._prune_chapters_and_roles(tx, previous_chapter_ids, std_prefix)
+        prune = GraphBuilder._prune_chapters_and_roles(tx, previous_chapter_ids, [std_prefix])
         for affected_outline in dict.fromkeys([*previous_outline_ids, outline_id]):
-            GraphBuilder._recompute_outline(tx, affected_outline, std_prefix)
+            GraphBuilder._recompute_outline(tx, affected_outline, [std_prefix])
 
         return {
             "nodes": nodes_created,

@@ -23,7 +23,7 @@ OUTLINES_DIR = (
     / "coal-eia-writer"
     / "outlines"
 )
-DOMAIN = "coal"
+DOMAIN = "general"
 REPORT_TYPE = "eia_report"
 
 

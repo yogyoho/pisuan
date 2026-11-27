@@ -30,7 +30,7 @@ STANDARD_CHAPTERS = [
     ("结论与建议", 13),
 ]
 
-DOMAIN = "coal"
+DOMAIN = "general"
 REPORT_TYPE = "eia_report"
 OUTLINE_ID = f"OUTLINE_{DOMAIN}_{REPORT_TYPE}"
 

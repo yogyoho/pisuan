@@ -61,7 +61,7 @@ def seed(driver, dry_run: bool = False) -> int:
                 continue
 
             content = parse_md(md_files[0])
-            chapter_id = f"CH_coal_eia_report_std_{order}"
+            chapter_id = f"CH_general_eia_report_std_{order}"
 
             if dry_run:
                 print(f"  order={order}: {md_files[0].name} → purpose={len(content['purpose'])}字, key_points={len(content['key_points'])}项, regulations={len(content['regulations'])}项")

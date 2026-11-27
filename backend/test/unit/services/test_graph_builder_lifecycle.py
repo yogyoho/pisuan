@@ -598,3 +598,44 @@ def test_delete_document_graph_keeps_std_role_without_realized_template():
         builder.close()
         _cleanup(driver, kb_id)
         driver.close()
+
+
+def test_delete_document_graph_keeps_std_when_doc_lacks_domain_props():
+    """旧版文档节点缺 domain/report_type 属性时，std 前缀从章节 id 收集，std 不被误删。"""
+    suffix = uuid.uuid4().hex[:10]
+    kb_id = f"kb_legacy_doc_{suffix}"
+    doc_id = f"doc_legacy_{suffix}"
+    std_chapter_id = "CH_general_eia_report_std_1"
+    corpus_chapter_id = f"CH_general_eia_report_1_{suffix}"
+
+    driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
+    builder = GraphBuilder()
+    try:
+        _cleanup(driver, kb_id)
+        with driver.session() as session:
+            # 模拟旧版管线创建的文档节点：没有 domain_code / report_type_code 属性
+            session.run(
+                """
+                CREATE (d:Document {id: $doc_id})
+                SET d.kb_id = $kb_id, d.title = 'legacy doc'
+                MERGE (std:ChapterTemplate {id: $std_id})
+                SET std.kb_id = $kb_id, std.attribution = ''
+                MERGE (corpus:ChapterTemplate {id: $corpus_id})
+                SET corpus.kb_id = $kb_id, corpus.attribution = ''
+                MERGE (d)-[:CONTAINS_CHAPTER]->(std)
+                MERGE (d)-[:CONTAINS_CHAPTER]->(corpus)
+                """,
+                doc_id=doc_id,
+                kb_id=kb_id,
+                std_id=std_chapter_id,
+                corpus_id=corpus_chapter_id,
+            )
+
+        result = builder.delete_document_graph(doc_id)
+        assert result["skipped"] is False
+        assert _node_exists(driver, "ChapterTemplate", std_chapter_id)
+        assert not _node_exists(driver, "ChapterTemplate", corpus_chapter_id)
+    finally:
+        builder.close()
+        _cleanup(driver, kb_id)
+        driver.close()
