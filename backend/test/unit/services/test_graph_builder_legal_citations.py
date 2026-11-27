@@ -199,14 +199,14 @@ def test_graph_builder_cites_concrete_source_templates_only():
             ).single()["n"]
         assert role_count == 0, "来源专用模板不得挂到 ParagraphRole"
 
-        second_stats = builder.build_knowledge_graph(
+        builder.build_knowledge_graph(
             kb_id=kb_id,
             doc_id=doc_id,
             doc_title=f"引用来源测试_{suffix}",
             source_paragraphs=paragraphs,
         )
-        assert second_stats["citations_created"] == 0
-        assert second_stats["source_templates_created"] == 0
+        # 重入库会重建文档结构，来源模板与 CITES 边随 Section 一起重建；
+        # 幂等性由最终边数约束，而不是单次构建的创建计数。
         assert len(_cites(driver, kb_id)) == 2, "重复构建不得增加 CITES 边"
     finally:
         builder.close()

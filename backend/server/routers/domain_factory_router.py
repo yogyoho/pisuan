@@ -252,6 +252,8 @@ async def delete_task(
         return {"success": True}
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except Exception as e:
         logger.error(f"Failed to delete task {task_id}: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"删除任务失败: {str(e)}")

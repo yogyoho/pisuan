@@ -22,6 +22,7 @@ from pisuan.services.domain_factory_region import (
     apply_min_permissive,
     attribution_scope_key,
     derive_template_region,
+    domain_factory_file_ids,
     extract_fact_signal,
     extract_region_signal,
     extract_year,
@@ -6158,15 +6159,62 @@ class DomainFactoryService:
             return {"error": str(e)}
 
     async def delete_task(self, task_id: str) -> bool:
+        """删除任务及其可检索的派生数据。
+
+        先清理知识库文件/向量和 Neo4j 文档图，任一失败保留 PostgreSQL task 行，
+        让用户重试；最后删除 task 行和本地源文件，避免删除成功后仍被检索命中。
+        """
         task = await self.repo.get_task(task_id)
-        if task and task.storage_path:
+        if not task:
+            return False
+        if task.status in ("PARSING", "EXTRACTING", "GENERALIZING", "INGESTING"):
+            raise ValueError(f"任务正在执行中（{task.status}），请稍后再删除")
+
+        await self._delete_task_kb_copies(task)
+        self._delete_task_graph(task_id)
+
+        deleted = await self.repo.delete_task(task_id)
+        if not deleted:
+            return False
+
+        if task.storage_path:
             try:
                 path = Path(task.storage_path)
                 if path.exists():
                     path.unlink()
             except Exception as e:
                 logger.warning(f"Failed to delete task file {task.storage_path}: {e}")
-        return await self.repo.delete_task(task_id)
+        return True
+
+    async def _delete_task_kb_copies(self, task: Any) -> None:
+        """删除任务在当前知识库中的首次入库与再入库文件副本。"""
+        kb_id = getattr(task, "knowledge_base_id", "") or ""
+        if not kb_id:
+            return
+
+        from pisuan.knowledge.base import KBNotFoundError
+        from pisuan.knowledge.runtime import knowledge_base as kb_manager
+
+        for file_id in domain_factory_file_ids(task.id, kb_id):
+            try:
+                await kb_manager.delete_file(kb_id, file_id)
+            except KBNotFoundError:
+                logger.warning(f"删除任务 {task.id} 的知识库副本跳过：知识库 {kb_id} 不存在")
+                return
+
+    def _delete_task_graph(self, task_id: str) -> None:
+        """删除任务的 Neo4j 文档图；Neo4j 不可用时抛错以保留 task 供重试。"""
+        from pisuan.services.graph_builder import GraphBuilder
+
+        builder = GraphBuilder()
+        try:
+            result = builder.delete_document_graph(f"doc_{task_id}")
+        finally:
+            builder.close()
+        if result.get("error"):
+            raise RuntimeError(f"删除任务 {task_id} 的图谱失败: {result['error']}")
+        if result.get("skipped") and result.get("reason") != "document_not_found":
+            raise RuntimeError(f"删除任务 {task_id} 的图谱跳过：Neo4j 不可用")
 
     async def retry_task(self, task_id: str) -> dict[str, Any] | None:
         task = await self.repo.get_task_with_domain(task_id)
