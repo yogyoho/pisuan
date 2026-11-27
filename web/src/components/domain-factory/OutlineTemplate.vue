@@ -1,5 +1,8 @@
 <template>
-  <div class="main-content">
+  <div class="outline-template-root">
+    <a-tabs v-model:activeKey="activeTab" class="outline-tabs" size="small">
+      <a-tab-pane key="editor" tab="结构编辑">
+        <div class="main-content">
     <!-- 左侧: 章节列表 -->
     <div class="left-panel">
       <div class="scope-bar">
@@ -261,7 +264,16 @@
           </div>
         </div>
       </div>
-    </div>
+        </div>
+        </div>
+      </a-tab-pane>
+      <a-tab-pane key="graph" tab="图谱视图">
+        <TemplateGraphSection
+          :report-type="selectedReportType"
+          @open-chapter="handleOpenChapterFromGraph"
+        />
+      </a-tab-pane>
+    </a-tabs>
 
     <!-- 大纲提取预览弹窗 -->
     <a-modal
@@ -293,11 +305,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import { ChevronDown, ChevronRight, RotateCw, Save, Search, Wrench, Zap } from '@lucide/vue'
 import { domainFactoryApi } from '@/apis/domain_factory_api'
+import TemplateGraphSection from '@/components/domain-factory/TemplateGraphSection.vue'
 
+const activeTab = ref('editor')
 const loadingList = ref(false)
 const loadingDetail = ref(false)
 const saving = ref(false)
@@ -527,6 +541,12 @@ const selectChapter = async (key) => {
   }
 }
 
+const handleOpenChapterFromGraph = async (key) => {
+  activeTab.value = 'editor'
+  await nextTick()
+  await selectChapter(key)
+}
+
 const handleSave = async () => {
   if (!selectedKey.value || !detail.value) return
   saving.value = true
@@ -557,10 +577,42 @@ onMounted(async () => {
 </script>
 
 <style scoped lang="less">
+.outline-template-root {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.outline-tabs {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+
+  :deep(.ant-tabs-nav) {
+    margin-bottom: 12px;
+  }
+
+  :deep(.ant-tabs-content-holder) {
+    flex: 1;
+    min-height: 0;
+  }
+
+  :deep(.ant-tabs-content) {
+    height: 100%;
+  }
+
+  :deep(.ant-tabs-tabpane) {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
 .main-content {
   display: flex;
   gap: 16px;
-  flex: 1;
+  height: 100%;
   min-height: 0;
 }
 

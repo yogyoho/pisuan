@@ -22,6 +22,16 @@ def _parse_json_field(value: Any) -> list[str] | None:
         return None
 
 
+def _parse_json_value(value: Any) -> Any:
+    """Neo4j 存的 JSON 字符串解析为 Python 值；非 JSON 原样返回。"""
+    if not isinstance(value, str) or not value:
+        return value
+    try:
+        return json.loads(value)
+    except (json.JSONDecodeError, TypeError):
+        return value
+
+
 def _chapter_scope_filter(
     alias: str,
     domain: str,
@@ -689,3 +699,474 @@ class GraphQueryService:
                 return None
             order = rec["order"]
             return int(order) if order is not None else None
+
+    async def get_template_graph(
+        self,
+        domain: str,
+        report_type: str,
+        *,
+        scope: str = "corpus",
+        attribution: str = "",
+        kb_id: str = "",
+        max_nodes: int = 300,
+    ) -> dict[str, Any]:
+        """返回大纲模板图谱的只读节点/边投影。
+
+        scope=std 只返回标准种子章节层级；corpus 只返回语料章节及其角色/模板；
+        all 同时返回。std 节点始终共享，corpus 节点按 attribution/kb_id 过滤。
+        max_nodes 限制总节点数，超出时 truncated=True。
+        """
+        if scope not in {"std", "corpus", "all"}:
+            raise ValueError(f"不支持的 scope: {scope}")
+        max_nodes = max(1, int(max_nodes))
+        std_prefix = f"CH_{domain}_{report_type}_std_"
+        params: dict[str, Any] = {
+            "domain": domain,
+            "rt": report_type,
+            "std_prefix": std_prefix,
+        }
+
+        conditions: list[str] = []
+        if scope == "std":
+            conditions.append("ch.id STARTS WITH $std_prefix")
+        else:
+            corpus_conditions: list[str] = []
+            if attribution:
+                corpus_conditions.append("ch.attribution = $attribution")
+                params["attribution"] = attribution
+            if kb_id:
+                corpus_conditions.append("ch.kb_id = $kb_id")
+                params["kb_id"] = kb_id
+            if scope == "corpus":
+                conditions.append("NOT ch.id STARTS WITH $std_prefix")
+                conditions.extend(corpus_conditions)
+            elif corpus_conditions:
+                corpus_filter = " AND ".join(corpus_conditions)
+                conditions.append(f"(ch.id STARTS WITH $std_prefix OR ({corpus_filter}))")
+        where_clause = " AND ".join(conditions) if conditions else "true"
+
+        chapter_budget = max(1, max_nodes // 2)
+        with self._driver.session() as session:
+            chapter_rows = [
+                dict(record)
+                for record in session.run(
+                    _render_cypher(
+                        """
+                        MATCH (ch:ChapterTemplate {domain: $domain, report_type: $rt})
+                        WHERE __WHERE__
+                        OPTIONAL MATCH (dol:DomainOutline)-[:HAS_CHAPTER]->(ch)
+                        WITH ch, collect(DISTINCT dol.id) AS outline_ids
+                        ORDER BY ch.level, ch.`order`, ch.id
+                        LIMIT $limit
+                        RETURN ch.id AS id, ch.title AS title,
+                               ch.canonical_chapter_key AS canonical_chapter_key,
+                               ch.level AS level, ch.`order` AS `order`,
+                               ch.chapter_no AS chapter_no, ch.rigidity AS rigidity,
+                               ch.frequency AS frequency, ch.kb_id AS kb_id,
+                               ch.attribution AS attribution, ch.purpose AS purpose,
+                               ch.key_points AS key_points,
+                               ch.content_contract AS content_contract,
+                               ch.id STARTS WITH $std_prefix AS is_std,
+                               outline_ids
+                        """,
+                        where=where_clause,
+                    ),
+                    limit=chapter_budget + 1,
+                    **params,
+                )
+            ]
+            chapter_truncated = len(chapter_rows) > chapter_budget
+            chapter_rows = chapter_rows[:chapter_budget]
+            outline_ids = sorted(
+                {outline_id for row in chapter_rows for outline_id in (row.get("outline_ids") or []) if outline_id}
+            )
+
+            outline_rows = []
+            if outline_ids:
+                outline_rows = [
+                    dict(record)
+                    for record in session.run(
+                        """
+                        MATCH (dol:DomainOutline)
+                        WHERE dol.id IN $ids
+                        RETURN dol.id AS id, dol.domain AS domain,
+                               dol.report_type AS report_type,
+                               dol.source_count AS source_count,
+                               dol.attribution AS attribution,
+                               dol.kb_id AS kb_id
+                        """,
+                        ids=outline_ids,
+                    )
+                ]
+
+            chapter_allowance = max(0, max_nodes - len(outline_rows))
+            if len(chapter_rows) > chapter_allowance:
+                chapter_rows = chapter_rows[:chapter_allowance]
+                chapter_truncated = True
+            chapter_ids = [row["id"] for row in chapter_rows]
+            selected_outline_ids = {
+                outline_id for row in chapter_rows for outline_id in (row.get("outline_ids") or []) if outline_id
+            }
+            outline_rows = [row for row in outline_rows if row["id"] in selected_outline_ids]
+
+            hierarchy_rows: list[dict[str, Any]] = []
+            if chapter_ids:
+                hierarchy_rows = [
+                    dict(record)
+                    for record in session.run(
+                        """
+                        MATCH (parent:ChapterTemplate)-[:HAS_CHILD]->(child:ChapterTemplate)
+                        WHERE parent.id IN $chapter_ids AND child.id IN $chapter_ids
+                        RETURN parent.id AS parent_id, child.id AS child_id
+                        ORDER BY parent.id, child.id
+                        """,
+                        chapter_ids=chapter_ids,
+                    )
+                ]
+
+            role_rows: list[dict[str, Any]] = []
+            role_truncated = False
+            role_budget = 0 if scope == "std" else max(0, max_nodes - len(outline_rows) - len(chapter_rows))
+            if chapter_ids and role_budget > 0:
+                role_rows = [
+                    dict(record)
+                    for record in session.run(
+                        """
+                        UNWIND $chapter_ids AS chapter_id
+                        MATCH (ch:ChapterTemplate {id: chapter_id})-[r:REQUIRES_PARAGRAPH_ROLE]->(pr:ParagraphRole)
+                        RETURN ch.id AS chapter_id, pr.id AS id, pr.role AS role,
+                               pr.`order` AS `order`, pr.required_slots AS required_slots,
+                               pr.kb_id AS kb_id, pr.attribution AS attribution
+                        ORDER BY chapter_id, pr.`order`, pr.id
+                        LIMIT $limit
+                        """,
+                        chapter_ids=chapter_ids,
+                        limit=role_budget + 1,
+                    )
+                ]
+                role_truncated = len(role_rows) > role_budget
+                role_rows = role_rows[:role_budget]
+            role_ids = [row["id"] for row in role_rows]
+
+            template_rows: list[dict[str, Any]] = []
+            template_truncated = False
+            template_budget = max(
+                0,
+                max_nodes - len(outline_rows) - len(chapter_rows) - len(role_rows),
+            )
+            if role_ids and template_budget > 0:
+                template_rows = [
+                    dict(record)
+                    for record in session.run(
+                        """
+                        UNWIND $role_ids AS role_id
+                        MATCH (pr:ParagraphRole {id: role_id})-[r:REALIZED_BY]->(pt:ParagraphTemplate)
+                        RETURN pr.id AS role_id, pt.id AS id, pt.text_pattern AS text_pattern,
+                               pt.classify_type AS classify_type, pt.source_only AS source_only,
+                               pt.kb_id AS kb_id, pt.attribution AS attribution
+                        ORDER BY role_id, pt.id
+                        LIMIT $limit
+                        """,
+                        role_ids=role_ids,
+                        limit=template_budget + 1,
+                    )
+                ]
+                template_truncated = len(template_rows) > template_budget
+                template_rows = template_rows[:template_budget]
+            template_ids = [row["id"] for row in template_rows]
+
+            slot_rows: list[dict[str, Any]] = []
+            slot_truncated = False
+            slot_budget = max(
+                0,
+                max_nodes - len(outline_rows) - len(chapter_rows) - len(role_rows) - len(template_rows),
+            )
+            if template_ids and slot_budget > 0:
+                slot_rows = [
+                    dict(record)
+                    for record in session.run(
+                        """
+                        UNWIND $template_ids AS template_id
+                        MATCH (pt:ParagraphTemplate {id: template_id})
+                        OPTIONAL MATCH (pt)-[:HAS_SLOT]->(slot:Slot)
+                        OPTIONAL MATCH (slot)-[:CONSTRAINS]->(es:EntitySchema)
+                        RETURN pt.id AS template_id, slot.id AS slot_id,
+                               slot.name AS slot_name, slot.type AS slot_type,
+                               es.id AS entity_id, es.name AS entity_name
+                        ORDER BY template_id, slot_id, entity_id
+                        LIMIT $limit
+                        """,
+                        template_ids=template_ids,
+                        limit=slot_budget + 1,
+                    )
+                ]
+                slot_truncated = len(slot_rows) > slot_budget
+                slot_rows = slot_rows[:slot_budget]
+
+            ref_rows: list[dict[str, Any]] = []
+            ref_truncated = False
+            ref_budget = max(
+                0,
+                max_nodes
+                - len(outline_rows)
+                - len(chapter_rows)
+                - len(role_rows)
+                - len(template_rows)
+                - len(slot_rows),
+            )
+            if template_ids and ref_budget > 0:
+                ref_rows = [
+                    dict(record)
+                    for record in session.run(
+                        """
+                        UNWIND $template_ids AS template_id
+                        MATCH (pt:ParagraphTemplate {id: template_id})-[:CITES]->(lr:LegalReference)
+                        RETURN pt.id AS template_id, lr.id AS id, lr.name AS name,
+                               lr.code AS code, lr.type AS type, lr.frequency AS frequency
+                        ORDER BY template_id, lr.id
+                        LIMIT $limit
+                        """,
+                        template_ids=template_ids,
+                        limit=ref_budget + 1,
+                    )
+                ]
+                ref_truncated = len(ref_rows) > ref_budget
+                ref_rows = ref_rows[:ref_budget]
+
+            document_rows: list[dict[str, Any]] = []
+            document_truncated = False
+            document_budget = max(
+                0,
+                max_nodes
+                - len(outline_rows)
+                - len(chapter_rows)
+                - len(role_rows)
+                - len(template_rows)
+                - len(slot_rows)
+                - len(ref_rows),
+            )
+            if chapter_ids and scope != "std" and document_budget > 0:
+                document_rows = [
+                    dict(record)
+                    for record in session.run(
+                        """
+                        UNWIND $chapter_ids AS chapter_id
+                        MATCH (d:Document)-[:CONTAINS_CHAPTER]->(ch:ChapterTemplate {id: chapter_id})
+                        WITH d, collect(DISTINCT ch.id) AS chapter_ids
+                        RETURN d.id AS id, d.title AS title, d.kb_id AS kb_id,
+                               d.attribution AS attribution, chapter_ids
+                        ORDER BY id
+                        LIMIT $limit
+                        """,
+                        chapter_ids=chapter_ids,
+                        limit=document_budget + 1,
+                    )
+                ]
+                document_truncated = len(document_rows) > document_budget
+                document_rows = document_rows[:document_budget]
+
+            scope_rows = [
+                dict(record)
+                for record in session.run(
+                    """
+                    MATCH (ch:ChapterTemplate {domain: $domain, report_type: $rt})
+                    WHERE NOT ch.id STARTS WITH $std_prefix
+                    RETURN ch.attribution AS attribution, ch.kb_id AS kb_id,
+                           count(*) AS chapters
+                    ORDER BY chapters DESC, kb_id
+                    LIMIT 20
+                    """,
+                    **params,
+                )
+            ]
+
+        nodes: dict[str, dict[str, Any]] = {}
+        edges: dict[str, dict[str, Any]] = {}
+
+        def add_node(
+            node_id: str | None,
+            name: str | None,
+            node_type: str,
+            properties: dict[str, Any],
+        ) -> None:
+            if not node_id or node_id in nodes:
+                return
+            nodes[node_id] = {
+                "id": node_id,
+                "name": name or node_id,
+                "type": node_type,
+                "properties": properties,
+            }
+
+        def add_edge(source_id: str | None, target_id: str | None, edge_type: str) -> None:
+            if not source_id or not target_id:
+                return
+            edge_id = f"{edge_type}:{source_id}:{target_id}"
+            edges.setdefault(
+                edge_id,
+                {
+                    "id": edge_id,
+                    "source_id": source_id,
+                    "target_id": target_id,
+                    "type": edge_type,
+                },
+            )
+
+        std_outline_ids = {
+            outline_id
+            for row in chapter_rows
+            if row["is_std"]
+            for outline_id in (row.get("outline_ids") or [])
+            if outline_id
+        }
+        for row in outline_rows:
+            add_node(
+                row["id"],
+                row["id"],
+                "DomainOutline",
+                {
+                    "domain": row["domain"],
+                    "report_type": row["report_type"],
+                    "source_count": row["source_count"],
+                    "attribution": row["attribution"],
+                    "kb_id": row["kb_id"],
+                    "is_std": row["id"] in std_outline_ids,
+                },
+            )
+        for row in chapter_rows:
+            add_node(
+                row["id"],
+                row["title"] or row["canonical_chapter_key"] or row["id"],
+                "ChapterTemplate",
+                {
+                    "canonical_chapter_key": row["canonical_chapter_key"],
+                    "level": row["level"],
+                    "order": row["order"],
+                    "chapter_no": row["chapter_no"],
+                    "rigidity": row["rigidity"],
+                    "frequency": row["frequency"],
+                    "kb_id": row["kb_id"],
+                    "attribution": row["attribution"],
+                    "purpose": row["purpose"],
+                    "key_points": _parse_json_field(row["key_points"]),
+                    "content_contract": _parse_json_value(row["content_contract"]),
+                    "is_std": bool(row["is_std"]),
+                },
+            )
+            for outline_id in row.get("outline_ids") or []:
+                add_edge(outline_id, row["id"], "HAS_CHAPTER")
+        for row in hierarchy_rows:
+            add_edge(row["parent_id"], row["child_id"], "HAS_CHILD")
+        for row in role_rows:
+            add_node(
+                row["id"],
+                row["role"] or row["id"],
+                "ParagraphRole",
+                {
+                    "role": row["role"],
+                    "order": row["order"],
+                    "required_slots": _parse_json_field(row["required_slots"]),
+                    "kb_id": row["kb_id"],
+                    "attribution": row["attribution"],
+                },
+            )
+            add_edge(row["chapter_id"], row["id"], "REQUIRES_PARAGRAPH_ROLE")
+        for row in template_rows:
+            text = row["text_pattern"] or ""
+            name = text[:80] + ("…" if len(text) > 80 else "")
+            add_node(
+                row["id"],
+                name or row["id"],
+                "ParagraphTemplate",
+                {
+                    "text_pattern": text,
+                    "classify_type": row["classify_type"],
+                    "source_only": row["source_only"],
+                    "kb_id": row["kb_id"],
+                    "attribution": row["attribution"],
+                },
+            )
+            add_edge(row["role_id"], row["id"], "REALIZED_BY")
+        for row in slot_rows:
+            if row.get("slot_id"):
+                add_node(
+                    row["slot_id"],
+                    row["slot_name"] or row["slot_id"],
+                    "Slot",
+                    {"name": row["slot_name"], "type": row["slot_type"]},
+                )
+                add_edge(row["template_id"], row["slot_id"], "HAS_SLOT")
+            if row.get("entity_id"):
+                add_node(
+                    row["entity_id"],
+                    row["entity_name"] or row["entity_id"],
+                    "EntitySchema",
+                    {"name": row["entity_name"]},
+                )
+                if row.get("slot_id"):
+                    add_edge(row["slot_id"], row["entity_id"], "CONSTRAINS")
+        for row in ref_rows:
+            add_node(
+                row["id"],
+                row["code"] or row["name"] or row["id"],
+                "LegalReference",
+                {
+                    "name": row["name"],
+                    "code": row["code"],
+                    "type": row["type"],
+                    "frequency": row["frequency"],
+                },
+            )
+            add_edge(row["template_id"], row["id"], "CITES")
+        for row in document_rows:
+            add_node(
+                row["id"],
+                row["title"] or row["id"],
+                "Document",
+                {
+                    "kb_id": row["kb_id"],
+                    "attribution": row["attribution"],
+                },
+            )
+            for chapter_id in row.get("chapter_ids") or []:
+                add_edge(row["id"], chapter_id, "CONTAINS_CHAPTER")
+
+        graph_edges = [edge for edge in edges.values() if edge["source_id"] in nodes and edge["target_id"] in nodes]
+        type_counts: dict[str, int] = {}
+        for node in nodes.values():
+            type_counts[node["type"]] = type_counts.get(node["type"], 0) + 1
+
+        return {
+            "nodes": list(nodes.values()),
+            "edges": graph_edges,
+            "truncated": any(
+                [
+                    chapter_truncated,
+                    role_truncated,
+                    template_truncated,
+                    slot_truncated,
+                    ref_truncated,
+                    document_truncated,
+                ]
+            ),
+            "scope": scope,
+            "stats": {
+                "chapters": type_counts.get("ChapterTemplate", 0),
+                "roles": type_counts.get("ParagraphRole", 0),
+                "templates": type_counts.get("ParagraphTemplate", 0),
+                "slots": type_counts.get("Slot", 0),
+                "entities": type_counts.get("EntitySchema", 0),
+                "legal_references": type_counts.get("LegalReference", 0),
+                "documents": type_counts.get("Document", 0),
+                "total_nodes": len(nodes),
+                "total_edges": len(graph_edges),
+            },
+            "available_scopes": [
+                {
+                    "attribution": row["attribution"],
+                    "kb_id": row["kb_id"],
+                    "chapters": row["chapters"],
+                }
+                for row in scope_rows
+            ],
+        }

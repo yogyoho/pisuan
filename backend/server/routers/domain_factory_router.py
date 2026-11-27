@@ -744,6 +744,38 @@ async def get_outline_template(
         raise HTTPException(status_code=500, detail=f"大纲模板详情查询失败: {str(e)}")
 
 
+@domain_factory.get("/template-graph")
+async def get_template_graph(
+    report_type: str = Query("eia_report"),
+    scope: str = Query("corpus"),
+    attribution: str = Query(""),
+    kb_id: str = Query(""),
+    max_nodes: int = Query(300, ge=1, le=2000),
+    current_user: User = Depends(get_admin_user),
+) -> dict[str, Any]:
+    """返回大纲模板图谱的只读投影（std 种子 / 语料归属分区）。"""
+    try:
+        from pisuan.services.graph_query_service import GraphQueryService
+
+        svc = GraphQueryService()
+        try:
+            return await svc.get_template_graph(
+                GENERAL_DOMAIN_CODE,
+                report_type,
+                scope=scope,
+                attribution=attribution,
+                kb_id=kb_id,
+                max_nodes=max_nodes,
+            )
+        finally:
+            svc.close()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to get template graph: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"模板图谱查询失败: {str(e)}")
+
+
 @domain_factory.put("/outline-templates/{chapter_key}")
 async def update_outline_template(
     chapter_key: str,
