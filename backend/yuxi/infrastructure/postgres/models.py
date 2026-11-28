@@ -15,6 +15,7 @@ MODEL_MODULES = (
     "yuxi.modules.agents.models.sandbox",
     "yuxi.modules.agents.models.messages",
     "yuxi.modules.agents.models.feedback",
+    "yuxi.modules.agents.models.scheduled_tasks",
     "yuxi.modules.workspace.models",
     "yuxi.modules.identity.models",
     "yuxi.modules.extensions.skills.models",
@@ -22,7 +23,6 @@ MODEL_MODULES = (
     "yuxi.modules.models.tables",
     "yuxi.modules.system.models",
     "yuxi.modules.background_jobs.models",
-    "yuxi.modules.schedules.models",
     "yuxi.modules.knowledge.models",
     # [pisuan-custom] 领域知识工厂 / 环评业务域（29 张表）
     "yuxi.modules.domain_factory.models.domain_factory",
