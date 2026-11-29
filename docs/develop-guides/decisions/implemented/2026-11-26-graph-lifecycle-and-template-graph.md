@@ -41,7 +41,14 @@ Owner：backend/package/pisuan/services/graph_builder.py
 - `GraphQueryService.get_template_graph` 按 `scope=std|corpus|all`、`attribution`、`kb_id`、`max_nodes` 返回 `nodes` / `edges` / `truncated` / `stats` / `available_scopes`。
 - `scope=std` 只返回标准种子章节层级，不展开语料角色和模板；`scope=corpus` 只返回非 std 章节及其角色、模板、Slot、EntitySchema、LegalReference 和来源文档；`scope=all` 两者同时返回。
 - 章节投影增加 `HAS_CHILD` 边保留层级，`DomainOutline` 增加 `is_std` 标记；节点携带 `type` 和只读 `properties`，边使用 `source_id` / `target_id`，复用 `GraphCanvas.vue`。
+- 查询/验证模式（与 scope、归属过滤叠加，参数非法显式 400）：
+  - `node_types`：逗号分隔类型白名单（chapter/role/template/slot/entity/legal_ref/document），在预算层裁剪；章节是投影根，关闭章节级联隐藏下游链路，角色支持按归属直取；
+  - `search`：跨投影标签关键字匹配（title/canonical/role/text_pattern/name/code/id，≤50 条），返回命中节点及 1 跳邻域，响应附 `matches`；槽位作为共享词表不做归属过滤；
+  - `focus_id` + `focus_depth`(1-3)：以焦点节点为中心取多跳邻域；焦点节点必须属于当前 scope/归属（否则 400），邻域不做归属过滤以展示真实关联（含共享节点），类型过滤只作用于邻域不作用于焦点本身，响应附 `focus` 回显；
+  - `quality_issues=true`：响应附加 `issues` 六项质量聚合（章节缺编写目的[std/语料分计]、段落要点无关联模板、模板无槽位、槽位未绑定实体[kb_id 归口]、孤立节点、std/语料身份冲突），每项真实计数 + 问题节点 id ≤50。
 - 前端在「大纲模板」页增加「结构编辑 / 图谱视图」两个 Tab；图谱页只读，节点点击打开抽屉，章节节点可深链回结构编辑。编辑入口仍只有现有大纲表单，不建立第二编辑面。
+- 图谱查询状态与 URL 深链同步（`tab` / `gscope` / `gkb` / `gtypes` / `gq` / `gfocus` / `gd` / `gqc`），刷新与分享保持当前视图；抽屉提供「查看关联」进入聚焦模式，聚焦面包屑可切跳数并返回全景。
+- 前端展示名：`ParagraphRole` 面向用户显示为「段落要点」（写什么要点+需要哪些数据），与「模板」（怎么写的范文句式）区分；后端节点类型与 check key（`ParagraphRole` / `roles_without_realization`）保持不变。
 - 图谱路由使用 `get_admin_user`，与 admin-only 页面一致；前端守卫只提供体验约束，后端依赖执行最终授权。
 
 ## 替代方案
@@ -80,6 +87,11 @@ Owner：backend/package/pisuan/services/graph_builder.py
 | 删除文档图时 std 章节角色不被语料角色清理误删 | 标准种子角色在删除语料文档后消失 | `backend/package/pisuan/services/graph_builder.py` | 真实 Neo4j 测试：std 章节角色无 `REALIZED_BY`，删除语料文档后角色仍存在 | std 节点必须由种子体系拥有，不参与语料清理 | 6 passed |
 | 模板图谱按 std/corpus 明确分区并返回上限截断标记 | 页面把 std 种子和语料产物混成同一口径 | `backend/package/pisuan/services/graph_query_service.py` | 真实 Neo4j 测试：`scope=std` 只含 std 章节；`scope=corpus` 排除 std 且 `max_nodes` 生效；attribution 与 kb_id 同时存在时按 AND 过滤 | 未知 scope 必须显式报错，不得静默回退 | 7 passed + 22 passed |
 | 模板图谱路由只允许 admin，并把非法 scope 映射为 400 | 非 admin 读取语料图谱，或 500 暴露内部错误 | `backend/server/routers/domain_factory_router.py` | 真实 HTTP integration：未认证和普通用户被拒、admin `scope=std` 返回投影、未知 scope 返回 400；unit 断言参数装配与 `current_user` 依赖为 `get_admin_user` | 非 admin 不得通过路由读取；非法 scope 不得静默回退 | 2 integration passed + 3 unit passed |
+| node_types 类型裁剪在预算层生效且与 std/corpus 叠加 | 类型过滤后隐藏类型仍占用预算，截断失真 | `backend/package/pisuan/services/graph_query_service.py` | 真实 Neo4j：`node_types=chapter` 无角色/模板节点；`role,template` 仅含两类；非法类型 ValueError | 关闭章节不得静默放行下游空查询 | 通过 |
+| search 返回命中列表与 1 跳邻域 | 用户找不到目标节点，或搜索结果脱离归属范围 | `backend/package/pisuan/services/graph_query_service.py` | 真实 Neo4j：命中含目标章节、邻域含直接角色；无命中返回空图+空 matches；`matches` ≤50 | 命中节点必须属于当前 scope/归属 | 通过 |
+| focus_id 多跳邻域（1-3 跳） | 无法验证角色→模板→槽位证据链；越权读到其他归属 | `backend/package/pisuan/services/graph_query_service.py` | 真实 Neo4j：depth=1 到角色、depth=3 到槽位（实体在 4 跳外不含）；非法深度/焦点不存在/scope 不匹配均 ValueError | 焦点必须属于当前范围；邻域可含共享节点 | 通过 |
+| quality_issues 六项质量聚合 | 空模板/失去实现角色/孤立节点等问题无法被发现 | `backend/package/pisuan/services/graph_query_service.py` | 真实 Neo4j：注入失去实现角色与 std 携带归属的冲突章节后计数与命中 id 正确；无缺陷项为 0；std/语料在 scope 内分计 | 各项计数必须与直查一致；shared 槽位按 kb_id 归口 | 通过 |
+| 图谱查询状态 URL 深链同步 | 刷新/分享丢失查询状态 | `web/src/components/domain-factory/TemplateGraphSection.vue` | 真实页面：归属选择生成 `gkb` 深链 → reload 后范围恢复；聚焦后 URL 带 `gq/gfocus/gd` | 深链参数必须可恢复同一视图 | 通过 |
 | 图谱视图只读且可深链回结构编辑 | 出现第二编辑面或前端伪造最终事实 | `web/src/components/domain-factory/TemplateGraphSection.vue` | 真实页面验证：默认 corpus、std、all、归属切换、节点抽屉、深链回结构编辑；`eslint` 与 `vite build` 通过 | 图谱页不得提供保存/删除写操作 | 页面验证通过 |
 
 补充验证：
@@ -90,5 +102,5 @@ Owner：backend/package/pisuan/services/graph_builder.py
 - 前端 `eslint` 对 `DataSourceDashboard.vue`、`TemplateGraphSection.vue`、`OutlineTemplate.vue`、`domain_factory_api.js` 通过；`vite build` 通过。`test:unit` 为 388 passed / 8 failed，失败位于既有 `agentRuntimeConfigVisibility`、`database_create_flow`、`dropdownStyleOwnership`、`exprLatex` 和 `tasker_polling` 测试；本改动没有新增前端 unit。
 - `python scripts/verify_engineering_contracts.py` 仍报告 32 个仓库既有问题（其他 decision 的 Owner/状态字段、既有文档措辞和既有 `get_user_data_dir` 约束）；本记录不在错误列表。`python -m unittest scripts.test_verify_engineering_contracts` 为 62 passed / 1 error；该 error 是 Windows 环境缺少 symlink 权限导致 guard 自身无法创建测试符号链接。
 - `docs` 构建因 4 个既有 dead link 失败（`changelog.md` 与 `2026-11-25-pdf-direct-table-correction.md`）；本记录未新增死链。
-- 真实页面数据：默认 corpus 为 150 章 / 37 角色 / 109 模板 / 297 节点 / 356 关系并标记 truncated；选择一个语料知识库后为 150 章 / 95 角色 / 54 模板 / 300 节点 / 379 关系；std 为 13 章 / 0 角色 / 0 模板 / 14 节点 / 13 关系；all 为 150 章 / 33 角色 / 113 模板 / 297 节点 / 436 关系。节点抽屉显示 `标准种子` / `语料产物` 标签、`kb_id` / 归属键与只读属性；std 章节抽屉可深链回结构编辑并选中对应章节。
+- 真实页面数据（查询/验证功能落地后）：归属 `kb_cgsguljhor` 视图下搜索「承载力」返回 47 个命中（章节/角色分类列表），点击命中进入聚焦模式，URL 深链携带 `gq/gfocus/gd`；depth=2 子图 29 节点、depth=3 扩至 157 节点；返回全景恢复正常查询。质量检查实测：`章节缺编写目的` 语料 14 个（std 0）并列出可点击节点 id；`模板无槽位` 5 个（列出 TPL_PARA id）；`段落要点无关联模板`、`std/语料身份冲突`、`孤立节点` 为 0（清理与修复后应为 0 的哨兵项）。
 - 未执行：真实 Milvus 向量与 RAG 图删除的跨存储 E2E；存量孤儿向量清理；旧知识库副本和 MinIO 对象清理。

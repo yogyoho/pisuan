@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import traceback
 from typing import Any
 
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, 
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
+from starlette.responses import StreamingResponse
 from pisuan.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
 from pisuan.services import eia_corpus_task_service as eia_corpus_tasks
 from pisuan.services.domain_factory_service import get_domain_factory_service
@@ -30,11 +32,57 @@ from pisuan.services.eia_stage_service import get_eia_stage_service
 from pisuan.services.eia_standard_service import get_eia_standard_service
 from pisuan.services.task_service import tasker
 from pisuan.storage.postgres.models_business import User
+from pisuan.storage.minio.client import MinIOClient, StorageError, get_minio_client
 from pisuan.utils import logger
 
 from server.utils.auth_middleware import get_admin_user, get_required_user
 
 domain_factory = APIRouter(prefix="/domain-factory", tags=["Domain Factory"])
+
+
+@domain_factory.get("/images/{object_path:path}")
+async def get_domain_factory_image(
+    object_path: str,
+    current_user: User = Depends(get_admin_user),
+):
+    """读取 ETL 解析阶段上传到 MinIO 的图片（领域工厂管理员鉴权）。"""
+    if (
+        not object_path.startswith("unknown/kb-images/")
+        or ".." in object_path
+        or "\\" in object_path
+    ):
+        raise HTTPException(status_code=400, detail="非法的领域工厂图片路径")
+
+    minio_client = get_minio_client()
+    try:
+        minio_response = await minio_client.adownload_response(
+            bucket_name=MinIOClient.KB_BUCKETS["images"],
+            object_name=object_path,
+        )
+    except StorageError as error:
+        if "不存在" in str(error):
+            raise HTTPException(status_code=404, detail="图片不存在")
+        logger.error(f"读取领域工厂图片失败 {object_path}: {error}")
+        raise HTTPException(status_code=500, detail="读取图片失败")
+
+    content_type = minio_response.getheader("Content-Type") or "application/octet-stream"
+
+    async def image_stream():
+        try:
+            while True:
+                chunk = await asyncio.to_thread(minio_response.read, 8192)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            minio_response.close()
+            minio_response.release_conn()
+
+    return StreamingResponse(
+        image_stream(),
+        media_type=content_type,
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
 
 
 # =============================================================================
@@ -751,9 +799,14 @@ async def get_template_graph(
     attribution: str = Query(""),
     kb_id: str = Query(""),
     max_nodes: int = Query(300, ge=1, le=2000),
+    node_types: str = Query(""),
+    search: str = Query(""),
+    focus_id: str = Query(""),
+    focus_depth: int = Query(1, ge=1, le=3),
+    quality_issues: bool = Query(False),
     current_user: User = Depends(get_admin_user),
 ) -> dict[str, Any]:
-    """返回大纲模板图谱的只读投影（std 种子 / 语料归属分区）。"""
+    """返回大纲模板图谱的只读投影（std 种子 / 语料归属分区，支持搜索/聚焦/类型过滤/质量检查）。"""
     try:
         from pisuan.services.graph_query_service import GraphQueryService
 
@@ -766,6 +819,11 @@ async def get_template_graph(
                 attribution=attribution,
                 kb_id=kb_id,
                 max_nodes=max_nodes,
+                node_types=node_types,
+                search=search,
+                focus_id=focus_id,
+                focus_depth=focus_depth,
+                quality_issues=quality_issues,
             )
         finally:
             svc.close()

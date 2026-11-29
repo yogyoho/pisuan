@@ -8,6 +8,31 @@ from typing import Any
 
 from neo4j import GraphDatabase
 
+# 图谱投影的类型键（node_types 参数白名单）
+_GRAPH_NODE_TYPE_KEYS = {"chapter", "role", "template", "slot", "entity", "legal_ref", "document"}
+# Neo4j 标签 → 类型键（DomainOutline 归入章节类，属章节层级容器）
+_GRAPH_LABEL_TYPE_KEY = {
+    "ChapterTemplate": "chapter",
+    "DomainOutline": "chapter",
+    "ParagraphRole": "role",
+    "ParagraphTemplate": "template",
+    "Slot": "slot",
+    "EntitySchema": "entity",
+    "LegalReference": "legal_ref",
+    "Document": "document",
+}
+# 主标签优先级（多标签节点取第一个命中的主标签决定类型）
+_GRAPH_PRIMARY_LABELS = (
+    "ChapterTemplate",
+    "ParagraphRole",
+    "ParagraphTemplate",
+    "Slot",
+    "EntitySchema",
+    "LegalReference",
+    "Document",
+    "DomainOutline",
+)
+
 
 def _parse_json_field(value: Any) -> list[str] | None:
     """Neo4j 存的 JSON 字符串解析为 list, None/空返回 None。"""
@@ -167,7 +192,8 @@ class GraphQueryService:
                 rt=report_type,
                 **scope_params,
             )
-            return [r["key"] for r in result if r["key"]]
+            # DISTINCT 作用在 (key, order) 对上，同名键不同 order 会重复；按键稳定去重
+            return list(dict.fromkeys(r["key"] for r in result if r["key"]))
 
     async def list_leaf_sections(
         self, domain: str, report_type: str, *, attribution: str = "", kb_id: str = ""
@@ -709,16 +735,44 @@ class GraphQueryService:
         attribution: str = "",
         kb_id: str = "",
         max_nodes: int = 300,
+        node_types: str = "",
+        search: str = "",
+        focus_id: str = "",
+        focus_depth: int = 1,
+        quality_issues: bool = False,
     ) -> dict[str, Any]:
         """返回大纲模板图谱的只读节点/边投影。
 
         scope=std 只返回标准种子章节层级；corpus 只返回语料章节及其角色/模板；
         all 同时返回。std 节点始终共享，corpus 节点按 attribution/kb_id 过滤。
         max_nodes 限制总节点数，超出时 truncated=True。
+
+        查询/验证模式（与 scope、归属过滤叠加）：
+        - node_types：逗号分隔的类型白名单（chapter/role/template/slot/entity/legal_ref/document），
+          在预算层裁剪，截断标记如实反映可见类型；
+        - search：关键字匹配（title/canonical/role/text_pattern/name/code/id），返回
+          命中节点（≤50）及其 1 跳邻域，响应附 matches 列表；
+        - focus_id + focus_depth(1-3)：以焦点节点为中心取多跳邻域子图；焦点节点必须
+          属于当前 scope/归属范围，邻域不做归属过滤（展示真实关联，含共享 std 节点），
+          响应附 focus 回显；
+        - quality_issues=True：响应附加 issues 质量检查聚合（计数 + 问题节点 id ≤50）。
         """
         if scope not in {"std", "corpus", "all"}:
             raise ValueError(f"不支持的 scope: {scope}")
         max_nodes = max(1, int(max_nodes))
+        try:
+            focus_depth = int(focus_depth)
+        except (TypeError, ValueError):
+            raise ValueError(f"不支持的邻域深度: {focus_depth}") from None
+        if not 1 <= focus_depth <= 3:
+            raise ValueError(f"邻域深度必须在 1-3 之间: {focus_depth}")
+        requested_types = {t.strip() for t in (node_types or "").split(",") if t.strip()}
+        invalid_types = requested_types - _GRAPH_NODE_TYPE_KEYS
+        if invalid_types:
+            raise ValueError(f"不支持的节点类型: {','.join(sorted(invalid_types))}")
+        enabled_types = requested_types or set(_GRAPH_NODE_TYPE_KEYS)
+        search_term = (search or "").strip()
+        focus_key = (focus_id or "").strip()
         std_prefix = f"CH_{domain}_{report_type}_std_"
         params: dict[str, Any] = {
             "domain": domain,
@@ -745,7 +799,34 @@ class GraphQueryService:
                 conditions.append(f"(ch.id STARTS WITH $std_prefix OR ({corpus_filter}))")
         where_clause = " AND ".join(conditions) if conditions else "true"
 
-        chapter_budget = max(1, max_nodes // 2)
+        # 查询/验证模式：聚焦与搜索走独立子图构造；全景模式叠加类型预算门
+        if focus_key or search_term:
+            return self._graph_query_view(
+                domain=domain,
+                report_type=report_type,
+                scope=scope,
+                attribution=attribution,
+                kb_id=kb_id,
+                std_prefix=std_prefix,
+                enabled_types=enabled_types,
+                focus_key=focus_key,
+                focus_depth=focus_depth,
+                search_term=search_term,
+                max_nodes=max_nodes,
+                quality_issues=quality_issues,
+            )
+
+        type_enabled = {
+            "chapter": "chapter" in enabled_types,
+            "role": "role" in enabled_types,
+            "template": "template" in enabled_types,
+            "slot": "slot" in enabled_types,
+            "legal_ref": "legal_ref" in enabled_types,
+            "document": "document" in enabled_types,
+        }
+
+        # 章节是投影的根：关闭章节会级联隐藏下游链路（角色→模板→槽位/法规/文档）
+        chapter_budget = max(1, max_nodes // 2) if type_enabled["chapter"] else 0
         with self._driver.session() as session:
             chapter_rows = [
                 dict(record)
@@ -809,41 +890,53 @@ class GraphQueryService:
             }
             outline_rows = [row for row in outline_rows if row["id"] in selected_outline_ids]
 
-            hierarchy_rows: list[dict[str, Any]] = []
-            if chapter_ids:
-                hierarchy_rows = [
-                    dict(record)
-                    for record in session.run(
-                        """
-                        MATCH (parent:ChapterTemplate)-[:HAS_CHILD]->(child:ChapterTemplate)
-                        WHERE parent.id IN $chapter_ids AND child.id IN $chapter_ids
-                        RETURN parent.id AS parent_id, child.id AS child_id
-                        ORDER BY parent.id, child.id
-                        """,
-                        chapter_ids=chapter_ids,
-                    )
-                ]
-
             role_rows: list[dict[str, Any]] = []
             role_truncated = False
-            role_budget = 0 if scope == "std" else max(0, max_nodes - len(outline_rows) - len(chapter_rows))
-            if chapter_ids and role_budget > 0:
-                role_rows = [
-                    dict(record)
-                    for record in session.run(
-                        """
-                        UNWIND $chapter_ids AS chapter_id
-                        MATCH (ch:ChapterTemplate {id: chapter_id})-[r:REQUIRES_PARAGRAPH_ROLE]->(pr:ParagraphRole)
-                        RETURN ch.id AS chapter_id, pr.id AS id, pr.role AS role,
-                               pr.`order` AS `order`, pr.required_slots AS required_slots,
-                               pr.kb_id AS kb_id, pr.attribution AS attribution
-                        ORDER BY chapter_id, pr.`order`, pr.id
-                        LIMIT $limit
-                        """,
-                        chapter_ids=chapter_ids,
-                        limit=role_budget + 1,
-                    )
-                ]
+            role_budget = (
+                0
+                if scope == "std" or not type_enabled["role"]
+                else max(0, max_nodes - len(outline_rows) - len(chapter_rows))
+            )
+            if role_budget > 0:
+                if type_enabled["chapter"] and chapter_ids:
+                    role_rows = [
+                        dict(record)
+                        for record in session.run(
+                            """
+                            UNWIND $chapter_ids AS chapter_id
+                            MATCH (ch:ChapterTemplate {id: chapter_id})-[r:REQUIRES_PARAGRAPH_ROLE]->(pr:ParagraphRole)
+                            RETURN ch.id AS chapter_id, pr.id AS id, pr.role AS role,
+                                   pr.`order` AS `order`, pr.required_slots AS required_slots,
+                                   pr.kb_id AS kb_id, pr.attribution AS attribution
+                            ORDER BY chapter_id, pr.`order`, pr.id
+                            LIMIT $limit
+                            """,
+                            chapter_ids=chapter_ids,
+                            limit=role_budget + 1,
+                        )
+                    ]
+                else:
+                    # 章节被过滤掉时的直取路径：按归属过滤角色，不挂章节边
+                    role_guards = ""
+                    if attribution:
+                        role_guards += " AND pr.attribution = $attribution"
+                    if kb_id:
+                        role_guards += " AND pr.kb_id = $kb_id"
+                    role_rows = [
+                        dict(record)
+                        for record in session.run(
+                            f"""
+                            MATCH (pr:ParagraphRole) WHERE true{role_guards}
+                            RETURN null AS chapter_id, pr.id AS id, pr.role AS role,
+                                   pr.`order` AS `order`, pr.required_slots AS required_slots,
+                                   pr.kb_id AS kb_id, pr.attribution AS attribution
+                            ORDER BY pr.`order`, pr.id
+                            LIMIT $limit
+                            """,
+                            limit=role_budget + 1,
+                            **params,
+                        )
+                    ]
                 role_truncated = len(role_rows) > role_budget
                 role_rows = role_rows[:role_budget]
             role_ids = [row["id"] for row in role_rows]
@@ -854,23 +947,45 @@ class GraphQueryService:
                 0,
                 max_nodes - len(outline_rows) - len(chapter_rows) - len(role_rows),
             )
-            if role_ids and template_budget > 0:
-                template_rows = [
-                    dict(record)
-                    for record in session.run(
-                        """
-                        UNWIND $role_ids AS role_id
-                        MATCH (pr:ParagraphRole {id: role_id})-[r:REALIZED_BY]->(pt:ParagraphTemplate)
-                        RETURN pr.id AS role_id, pt.id AS id, pt.text_pattern AS text_pattern,
-                               pt.classify_type AS classify_type, pt.source_only AS source_only,
-                               pt.kb_id AS kb_id, pt.attribution AS attribution
-                        ORDER BY role_id, pt.id
-                        LIMIT $limit
-                        """,
-                        role_ids=role_ids,
-                        limit=template_budget + 1,
-                    )
-                ]
+            if template_budget > 0 and type_enabled["template"] and scope != "std":
+                if role_ids:
+                    template_rows = [
+                        dict(record)
+                        for record in session.run(
+                            """
+                            UNWIND $role_ids AS role_id
+                            MATCH (pr:ParagraphRole {id: role_id})-[r:REALIZED_BY]->(pt:ParagraphTemplate)
+                            RETURN pr.id AS role_id, pt.id AS id, pt.text_pattern AS text_pattern,
+                                   pt.classify_type AS classify_type, pt.source_only AS source_only,
+                                   pt.kb_id AS kb_id, pt.attribution AS attribution
+                            ORDER BY role_id, pt.id
+                            LIMIT $limit
+                            """,
+                            role_ids=role_ids,
+                            limit=template_budget + 1,
+                        )
+                    ]
+                else:
+                    # 角色/章节被过滤时的直取路径：按 domain/rt + 归属过滤模板
+                    template_scope, template_params = _template_scope_filter("pt", attribution, kb_id)
+                    template_rows = [
+                        dict(record)
+                        for record in session.run(
+                            f"""
+                            MATCH (pt:ParagraphTemplate {{domain: $domain, report_type: $rt}})
+                            WHERE true{template_scope}
+                            RETURN pt.id AS id, pt.text_pattern AS text_pattern,
+                                   pt.classify_type AS classify_type, pt.source_only AS source_only,
+                                   pt.kb_id AS kb_id, pt.attribution AS attribution
+                            ORDER BY pt.id
+                            LIMIT $limit
+                            """,
+                            limit=template_budget + 1,
+                            domain=domain,
+                            rt=report_type,
+                            **template_params,
+                        )
+                    ]
                 template_truncated = len(template_rows) > template_budget
                 template_rows = template_rows[:template_budget]
             template_ids = [row["id"] for row in template_rows]
@@ -881,25 +996,44 @@ class GraphQueryService:
                 0,
                 max_nodes - len(outline_rows) - len(chapter_rows) - len(role_rows) - len(template_rows),
             )
-            if template_ids and slot_budget > 0:
-                slot_rows = [
-                    dict(record)
-                    for record in session.run(
-                        """
-                        UNWIND $template_ids AS template_id
-                        MATCH (pt:ParagraphTemplate {id: template_id})
-                        OPTIONAL MATCH (pt)-[:HAS_SLOT]->(slot:Slot)
-                        OPTIONAL MATCH (slot)-[:CONSTRAINS]->(es:EntitySchema)
-                        RETURN pt.id AS template_id, slot.id AS slot_id,
-                               slot.name AS slot_name, slot.type AS slot_type,
-                               es.id AS entity_id, es.name AS entity_name
-                        ORDER BY template_id, slot_id, entity_id
-                        LIMIT $limit
-                        """,
-                        template_ids=template_ids,
-                        limit=slot_budget + 1,
-                    )
-                ]
+            if slot_budget > 0 and type_enabled["slot"] and scope != "std":
+                if template_ids:
+                    slot_rows = [
+                        dict(record)
+                        for record in session.run(
+                            """
+                            UNWIND $template_ids AS template_id
+                            MATCH (pt:ParagraphTemplate {id: template_id})
+                            OPTIONAL MATCH (pt)-[:HAS_SLOT]->(slot:Slot)
+                            OPTIONAL MATCH (slot)-[:CONSTRAINS]->(es:EntitySchema)
+                            RETURN pt.id AS template_id, slot.id AS slot_id,
+                                   slot.name AS slot_name, slot.type AS slot_type,
+                                   es.id AS entity_id, es.name AS entity_name
+                            ORDER BY template_id, slot_id, entity_id
+                            LIMIT $limit
+                            """,
+                            template_ids=template_ids,
+                            limit=slot_budget + 1,
+                        )
+                    ]
+                else:
+                    # 上游被过滤时的直取路径：槽位是共享词表，按 kb_id 归口
+                    slot_guards = " AND sl.kb_id = $kb_id" if kb_id else ""
+                    slot_rows = [
+                        dict(record)
+                        for record in session.run(
+                            f"""
+                            MATCH (sl:Slot) WHERE true{slot_guards}
+                            RETURN null AS template_id, sl.id AS slot_id,
+                                   sl.name AS slot_name, sl.type AS slot_type,
+                                   null AS entity_id, null AS entity_name
+                            ORDER BY sl.id
+                            LIMIT $limit
+                            """,
+                            limit=slot_budget + 1,
+                            kb_id=kb_id,
+                        )
+                    ]
                 slot_truncated = len(slot_rows) > slot_budget
                 slot_rows = slot_rows[:slot_budget]
 
@@ -914,22 +1048,40 @@ class GraphQueryService:
                 - len(template_rows)
                 - len(slot_rows),
             )
-            if template_ids and ref_budget > 0:
-                ref_rows = [
-                    dict(record)
-                    for record in session.run(
-                        """
-                        UNWIND $template_ids AS template_id
-                        MATCH (pt:ParagraphTemplate {id: template_id})-[:CITES]->(lr:LegalReference)
-                        RETURN pt.id AS template_id, lr.id AS id, lr.name AS name,
-                               lr.code AS code, lr.type AS type, lr.frequency AS frequency
-                        ORDER BY template_id, lr.id
-                        LIMIT $limit
-                        """,
-                        template_ids=template_ids,
-                        limit=ref_budget + 1,
-                    )
-                ]
+            if ref_budget > 0 and type_enabled["legal_ref"] and scope != "std":
+                if template_ids:
+                    ref_rows = [
+                        dict(record)
+                        for record in session.run(
+                            """
+                            UNWIND $template_ids AS template_id
+                            MATCH (pt:ParagraphTemplate {id: template_id})-[:CITES]->(lr:LegalReference)
+                            RETURN pt.id AS template_id, lr.id AS id, lr.name AS name,
+                                   lr.code AS code, lr.type AS type, lr.frequency AS frequency
+                            ORDER BY template_id, lr.id
+                            LIMIT $limit
+                            """,
+                            template_ids=template_ids,
+                            limit=ref_budget + 1,
+                        )
+                    ]
+                else:
+                    # 上游被过滤时的直取路径：按归属过滤法规
+                    ref_scope, ref_params = _template_scope_filter("lr", attribution, kb_id)
+                    ref_rows = [
+                        dict(record)
+                        for record in session.run(
+                            f"""
+                            MATCH (lr:LegalReference) WHERE true{ref_scope}
+                            RETURN null AS template_id, lr.id AS id, lr.name AS name,
+                                   lr.code AS code, lr.type AS type, lr.frequency AS frequency
+                            ORDER BY lr.id
+                            LIMIT $limit
+                            """,
+                            limit=ref_budget + 1,
+                            **ref_params,
+                        )
+                    ]
                 ref_truncated = len(ref_rows) > ref_budget
                 ref_rows = ref_rows[:ref_budget]
 
@@ -945,23 +1097,41 @@ class GraphQueryService:
                 - len(slot_rows)
                 - len(ref_rows),
             )
-            if chapter_ids and scope != "std" and document_budget > 0:
-                document_rows = [
-                    dict(record)
-                    for record in session.run(
-                        """
-                        UNWIND $chapter_ids AS chapter_id
-                        MATCH (d:Document)-[:CONTAINS_CHAPTER]->(ch:ChapterTemplate {id: chapter_id})
-                        WITH d, collect(DISTINCT ch.id) AS chapter_ids
-                        RETURN d.id AS id, d.title AS title, d.kb_id AS kb_id,
-                               d.attribution AS attribution, chapter_ids
-                        ORDER BY id
-                        LIMIT $limit
-                        """,
-                        chapter_ids=chapter_ids,
-                        limit=document_budget + 1,
-                    )
-                ]
+            if document_budget > 0 and type_enabled["document"] and scope != "std":
+                if chapter_ids:
+                    document_rows = [
+                        dict(record)
+                        for record in session.run(
+                            """
+                            UNWIND $chapter_ids AS chapter_id
+                            MATCH (d:Document)-[:CONTAINS_CHAPTER]->(ch:ChapterTemplate {id: chapter_id})
+                            WITH d, collect(DISTINCT ch.id) AS chapter_ids
+                            RETURN d.id AS id, d.title AS title, d.kb_id AS kb_id,
+                                   d.attribution AS attribution, chapter_ids
+                            ORDER BY id
+                            LIMIT $limit
+                            """,
+                            chapter_ids=chapter_ids,
+                            limit=document_budget + 1,
+                        )
+                    ]
+                else:
+                    # 章节/上游被过滤时的直取路径：按归属过滤文档
+                    doc_scope, doc_params = _template_scope_filter("d", attribution, kb_id)
+                    document_rows = [
+                        dict(record)
+                        for record in session.run(
+                            f"""
+                            MATCH (d:Document) WHERE true{doc_scope}
+                            RETURN d.id AS id, d.title AS title, d.kb_id AS kb_id,
+                                   d.attribution AS attribution, [] AS chapter_ids
+                            ORDER BY id
+                            LIMIT $limit
+                            """,
+                            limit=document_budget + 1,
+                            **doc_params,
+                        )
+                    ]
                 document_truncated = len(document_rows) > document_budget
                 document_rows = document_rows[:document_budget]
 
@@ -980,8 +1150,13 @@ class GraphQueryService:
                 )
             ]
 
+            issues: list[dict[str, Any]] = []
+            if quality_issues:
+                issues = self._collect_quality_issues(
+                    session, domain, report_type, scope, attribution, kb_id, std_prefix
+                )
+
         nodes: dict[str, dict[str, Any]] = {}
-        edges: dict[str, dict[str, Any]] = {}
 
         def add_node(
             node_id: str | None,
@@ -997,20 +1172,6 @@ class GraphQueryService:
                 "type": node_type,
                 "properties": properties,
             }
-
-        def add_edge(source_id: str | None, target_id: str | None, edge_type: str) -> None:
-            if not source_id or not target_id:
-                return
-            edge_id = f"{edge_type}:{source_id}:{target_id}"
-            edges.setdefault(
-                edge_id,
-                {
-                    "id": edge_id,
-                    "source_id": source_id,
-                    "target_id": target_id,
-                    "type": edge_type,
-                },
-            )
 
         std_outline_ids = {
             outline_id
@@ -1053,10 +1214,6 @@ class GraphQueryService:
                     "is_std": bool(row["is_std"]),
                 },
             )
-            for outline_id in row.get("outline_ids") or []:
-                add_edge(outline_id, row["id"], "HAS_CHAPTER")
-        for row in hierarchy_rows:
-            add_edge(row["parent_id"], row["child_id"], "HAS_CHILD")
         for row in role_rows:
             add_node(
                 row["id"],
@@ -1070,7 +1227,6 @@ class GraphQueryService:
                     "attribution": row["attribution"],
                 },
             )
-            add_edge(row["chapter_id"], row["id"], "REQUIRES_PARAGRAPH_ROLE")
         for row in template_rows:
             text = row["text_pattern"] or ""
             name = text[:80] + ("…" if len(text) > 80 else "")
@@ -1086,7 +1242,6 @@ class GraphQueryService:
                     "attribution": row["attribution"],
                 },
             )
-            add_edge(row["role_id"], row["id"], "REALIZED_BY")
         for row in slot_rows:
             if row.get("slot_id"):
                 add_node(
@@ -1095,7 +1250,6 @@ class GraphQueryService:
                     "Slot",
                     {"name": row["slot_name"], "type": row["slot_type"]},
                 )
-                add_edge(row["template_id"], row["slot_id"], "HAS_SLOT")
             if row.get("entity_id"):
                 add_node(
                     row["entity_id"],
@@ -1103,8 +1257,6 @@ class GraphQueryService:
                     "EntitySchema",
                     {"name": row["entity_name"]},
                 )
-                if row.get("slot_id"):
-                    add_edge(row["slot_id"], row["entity_id"], "CONSTRAINS")
         for row in ref_rows:
             add_node(
                 row["id"],
@@ -1117,7 +1269,6 @@ class GraphQueryService:
                     "frequency": row["frequency"],
                 },
             )
-            add_edge(row["template_id"], row["id"], "CITES")
         for row in document_rows:
             add_node(
                 row["id"],
@@ -1128,10 +1279,27 @@ class GraphQueryService:
                     "attribution": row["attribution"],
                 },
             )
-            for chapter_id in row.get("chapter_ids") or []:
-                add_edge(row["id"], chapter_id, "CONTAINS_CHAPTER")
 
-        graph_edges = [edge for edge in edges.values() if edge["source_id"] in nodes and edge["target_id"] in nodes]
+        # 类型独立直取后，跨类型关系统一由「可见节点间连边」查询补齐
+        all_ids = list(nodes)
+        with self._driver.session() as session:
+            edge_rows = [
+                dict(record)
+                for record in session.run(
+                    "MATCH (a)-[r]->(b) WHERE a.id IN $ids AND b.id IN $ids "
+                    "RETURN DISTINCT a.id AS source_id, b.id AS target_id, type(r) AS rel_type",
+                    ids=all_ids,
+                )
+            ]
+        graph_edges = [
+            {
+                "id": f"{row['rel_type']}:{row['source_id']}:{row['target_id']}",
+                "source_id": row["source_id"],
+                "target_id": row["target_id"],
+                "type": row["rel_type"],
+            }
+            for row in edge_rows
+        ]
         type_counts: dict[str, int] = {}
         for node in nodes.values():
             type_counts[node["type"]] = type_counts.get(node["type"], 0) + 1
@@ -1169,4 +1337,490 @@ class GraphQueryService:
                 }
                 for row in scope_rows
             ],
+            "issues": issues,
         }
+
+    # ------------------------------------------------------------------
+    # 查询/验证模式：聚焦邻域与关键字搜索（只读子图构造）
+    # ------------------------------------------------------------------
+
+    def _graph_query_view(
+        self,
+        *,
+        domain: str,
+        report_type: str,
+        scope: str,
+        attribution: str,
+        kb_id: str,
+        std_prefix: str,
+        enabled_types: set[str],
+        focus_key: str,
+        focus_depth: int,
+        search_term: str,
+        max_nodes: int,
+        quality_issues: bool = False,
+    ) -> dict[str, Any]:
+        """聚焦/搜索模式的通用子图视图。
+
+        聚焦模式以焦点节点为种子取 1-3 跳邻域；搜索模式返回全部命中节点（≤50）
+        及其 1 跳邻域。焦点/命中节点必须属于当前 scope/归属；邻域不做归属过滤
+        （展示真实关联，含共享 std/槽位节点）。类型过滤只作用于邻域，种子节点
+        是用户显式定位的对象，始终保留。
+        """
+        keep_depth = focus_depth if focus_key else 1
+        with self._driver.session() as session:
+            if focus_key:
+                seed_rows = [
+                    dict(record)
+                    for record in session.run(
+                        "MATCH (n) WHERE n.id = $id RETURN labels(n) AS labels, properties(n) AS props",
+                        id=focus_key,
+                    )
+                ]
+                if not seed_rows:
+                    raise ValueError(f"焦点节点不存在: {focus_key}")
+                if not self._seed_in_scope(
+                    seed_rows[0]["props"] or {}, seed_rows[0]["labels"] or [], scope, attribution, kb_id, std_prefix
+                ):
+                    raise ValueError(f"焦点节点不属于当前 scope/归属范围: {focus_key}")
+                matches: list[dict[str, Any]] = []
+                seed_ids = [focus_key]
+            else:
+                matches = self._search_graph_matches(
+                    session,
+                    domain,
+                    report_type,
+                    scope,
+                    attribution,
+                    kb_id,
+                    std_prefix,
+                    enabled_types,
+                    search_term,
+                )
+                seed_ids = [item["id"] for item in matches]
+
+            scope_rows = self._graph_scope_rows(session, domain, report_type, std_prefix)
+            issues: list[dict[str, Any]] = []
+            if quality_issues:
+                issues = self._collect_quality_issues(
+                    session, domain, report_type, scope, attribution, kb_id, std_prefix
+                )
+
+            nodes: dict[str, dict[str, Any]] = {}
+            truncated = False
+            if seed_ids:
+                raw_nodes = self._fetch_neighborhood(session, seed_ids)
+                ordered: list[tuple[int, str]] = []
+                for node_id, info in raw_nodes.items():
+                    is_seed = node_id in seed_ids
+                    if not is_seed and (info["dist"] > keep_depth or info["type"] not in enabled_types):
+                        continue
+                    ordered.append((0 if is_seed else info["dist"], node_id))
+                    nodes[node_id] = self._graph_generic_node(node_id, info["labels"], info["props"], std_prefix)
+                ordered.sort()
+                if len(ordered) > max_nodes:
+                    truncated = True
+                    dropped = {node_id for _, node_id in ordered[max_nodes:]}
+                    for node_id in dropped:
+                        nodes.pop(node_id, None)
+                kept_ids = list(nodes)
+                edge_rows = self._graph_edges_between(session, kept_ids)
+                graph_edges = [
+                    {
+                        "id": f"{row['rel_type']}:{row['source_id']}:{row['target_id']}",
+                        "source_id": row["source_id"],
+                        "target_id": row["target_id"],
+                        "type": row["rel_type"],
+                    }
+                    for row in edge_rows
+                ]
+            else:
+                graph_edges = []
+
+        type_counts: dict[str, int] = {}
+        for node in nodes.values():
+            type_counts[node["type"]] = type_counts.get(node["type"], 0) + 1
+
+        payload: dict[str, Any] = {
+            "nodes": list(nodes.values()),
+            "edges": graph_edges,
+            "truncated": truncated,
+            "scope": scope,
+            "stats": {
+                "chapters": type_counts.get("ChapterTemplate", 0),
+                "roles": type_counts.get("ParagraphRole", 0),
+                "templates": type_counts.get("ParagraphTemplate", 0),
+                "slots": type_counts.get("Slot", 0),
+                "entities": type_counts.get("EntitySchema", 0),
+                "legal_references": type_counts.get("LegalReference", 0),
+                "documents": type_counts.get("Document", 0),
+                "total_nodes": len(nodes),
+                "total_edges": len(graph_edges),
+            },
+            "available_scopes": scope_rows,
+            "issues": issues,
+        }
+        if focus_key:
+            payload["focus"] = {"id": focus_key, "depth": focus_depth}
+        if search_term:
+            payload["matches"] = matches
+        return payload
+
+    def _seed_in_scope(
+        self,
+        props: dict[str, Any],
+        labels: list[str],
+        scope: str,
+        attribution: str,
+        kb_id: str,
+        std_prefix: str,
+    ) -> bool:
+        """判断候选种子节点是否属于当前 scope/归属范围。"""
+        node_id = str(props.get("id") or "")
+        if "ChapterTemplate" in labels:
+            is_std = node_id.startswith(std_prefix)
+            attr_ok = (not attribution) or props.get("attribution") == attribution
+            kb_ok = (not kb_id) or props.get("kb_id") == kb_id
+            if scope == "std":
+                return is_std
+            if scope == "corpus":
+                return (not is_std) and attr_ok and kb_ok
+            return is_std or (attr_ok and kb_ok)
+        if attribution and props.get("attribution") != attribution:
+            return False
+        if kb_id and props.get("kb_id") != kb_id:
+            return False
+        return True
+
+    def _fetch_neighborhood(self, session, seed_ids: list[str]) -> dict[str, dict[str, Any]]:
+        """取种子节点 3 跳内的节点（带最短距离），供上层按深度裁剪。"""
+        rows = session.run(
+            """
+            MATCH (start) WHERE start.id IN $seeds
+            OPTIONAL MATCH p = (start)-[*1..3]-(nd)
+            WITH start, nd, CASE WHEN p IS NULL THEN 0 ELSE length(p) END AS dist
+            RETURN coalesce(nd.id, start.id) AS node_id,
+                   labels(coalesce(nd, start)) AS labels,
+                   properties(coalesce(nd, start)) AS props,
+                   min(dist) AS dist
+            """,
+            seeds=seed_ids,
+        )
+        raw: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            node_id = row["node_id"]
+            if not node_id or node_id in raw:
+                continue
+            props = self._safe_props(row["props"] or {})
+            raw[node_id] = {
+                "labels": row["labels"] or [],
+                "props": props,
+                "dist": row["dist"] or 0,
+                "type": self._label_to_type(row["labels"] or []),
+            }
+        return raw
+
+    @staticmethod
+    def _safe_props(props: dict[str, Any]) -> dict[str, Any]:
+        """Neo4j 时间/空间类型无法被 pydantic JSON 序列化，统一降级为字符串。"""
+        safe: dict[str, Any] = {}
+        for key, value in props.items():
+            if value is None or isinstance(value, (str, int, float, bool)):
+                safe[key] = value
+            else:
+                safe[key] = str(value)
+        return safe
+
+    def _label_to_type(self, labels: list[str]) -> str:
+        primary = next((lb for lb in _GRAPH_PRIMARY_LABELS if lb in labels), None)
+        return _GRAPH_LABEL_TYPE_KEY.get(primary, "Unknown") if primary else "Unknown"
+
+    def _graph_generic_node(
+        self, node_id: str, labels: list[str], props: dict[str, Any], std_prefix: str
+    ) -> dict[str, Any]:
+        """把通用属性节点转换为前端投影节点（name/type/properties）。"""
+        node_type = self._label_to_type(labels)
+        name = props.get("title") or props.get("name") or props.get("role") or props.get("code") or node_id
+        if props.get("text_pattern"):
+            text = props["text_pattern"]
+            name = text[:80] + ("…" if len(text) > 80 else "")
+        if "ChapterTemplate" in labels:
+            props = {**props, "is_std": node_id.startswith(std_prefix)}
+        return {"id": node_id, "name": name, "type": node_type, "properties": props}
+
+    def _graph_edges_between(self, session, kept_ids: list[str]) -> list[dict[str, Any]]:
+        return [
+            dict(record)
+            for record in session.run(
+                """
+                MATCH (a)-[r]->(b) WHERE a.id IN $ids AND b.id IN $ids
+                RETURN DISTINCT a.id AS source_id, b.id AS target_id, type(r) AS rel_type
+                """,
+                ids=kept_ids,
+            )
+        ]
+
+    def _graph_scope_rows(self, session, domain: str, report_type: str, std_prefix: str) -> list[dict[str, Any]]:
+        return [
+            dict(record)
+            for record in session.run(
+                """
+                MATCH (ch:ChapterTemplate {domain: $domain, report_type: $rt})
+                WHERE NOT ch.id STARTS WITH $std_prefix
+                RETURN ch.attribution AS attribution, ch.kb_id AS kb_id,
+                       count(*) AS chapters
+                ORDER BY chapters DESC, kb_id
+                LIMIT 20
+                """,
+                domain=domain,
+                rt=report_type,
+                std_prefix=std_prefix,
+            )
+        ]
+
+    def _search_graph_matches(
+        self,
+        session,
+        domain: str,
+        report_type: str,
+        scope: str,
+        attribution: str,
+        kb_id: str,
+        std_prefix: str,
+        enabled_types: set[str],
+        search_term: str,
+    ) -> list[dict[str, Any]]:
+        """跨投影标签搜索节点；命中上限 50，按 id 稳定排序。槽位/实体作为共享词表不做归属过滤。"""
+        params: dict[str, Any] = {
+            "domain": domain,
+            "rt": report_type,
+            "std_prefix": std_prefix,
+            "q": search_term.lower(),
+        }
+        branches: list[str] = []
+        if "chapter" in enabled_types:
+            conds = ["n.domain = $domain", "n.report_type = $rt"]
+            if scope == "std":
+                conds.append("n.id STARTS WITH $std_prefix")
+            elif scope == "corpus":
+                conds.append("NOT n.id STARTS WITH $std_prefix")
+            if attribution:
+                conds.append("n.attribution = $attribution")
+                params["attribution"] = attribution
+            if kb_id:
+                conds.append("n.kb_id = $kb_id")
+                params["kb_id"] = kb_id
+            branches.append("(n:ChapterTemplate AND " + " AND ".join(conds) + ")")
+        for label, type_key in (
+            ("ParagraphRole", "role"),
+            ("ParagraphTemplate", "template"),
+            ("LegalReference", "legal_ref"),
+            ("Document", "document"),
+            ("Slot", "slot"),
+        ):
+            if type_key not in enabled_types:
+                continue
+            guards: list[str] = []
+            if type_key != "slot":
+                if attribution:
+                    guards.append("n.attribution = $attribution")
+                    params.setdefault("attribution", attribution)
+                if kb_id:
+                    guards.append("n.kb_id = $kb_id")
+                    params.setdefault("kb_id", kb_id)
+            branch = f"(n:{label}" + (" AND " + " AND ".join(guards) if guards else "") + ")"
+            branches.append(branch)
+        if not branches:
+            return []
+        text_expr = (
+            "toLower(coalesce(n.title,'') || ' ' || coalesce(n.canonical_chapter_key,'') "
+            "|| ' ' || coalesce(n.role,'') || ' ' || coalesce(n.text_pattern,'') "
+            "|| ' ' || coalesce(n.name,'') || ' ' || coalesce(n.code,'') || ' ' || coalesce(n.id,''))"
+        )
+        rows = session.run(
+            f"MATCH (n) WHERE ({' OR '.join(branches)}) AND {text_expr} CONTAINS $q "
+            "RETURN n.id AS id, labels(n) AS labels, properties(n) AS props "
+            "ORDER BY id LIMIT 50",
+            **params,
+        )
+        matches = [
+            {
+                "id": row["id"],
+                "type": self._label_to_type(row["labels"] or []),
+                "name": self._graph_generic_node(row["id"], row["labels"] or [], row["props"] or {}, std_prefix)[
+                    "name"
+                ],
+            }
+            for row in rows
+            if row["id"]
+        ]
+        return matches
+
+    def _collect_quality_issues(
+        self,
+        session,
+        domain: str,
+        report_type: str,
+        scope: str,
+        attribution: str,
+        kb_id: str,
+        std_prefix: str,
+    ) -> list[dict[str, Any]]:
+        """聚合六项图谱质量检查；每项返回真实计数与问题节点 id（≤50）。"""
+        params: dict[str, Any] = {
+            "domain": domain,
+            "rt": report_type,
+            "std_prefix": std_prefix,
+        }
+        if attribution:
+            params["attribution"] = attribution
+        if kb_id:
+            params["kb_id"] = kb_id
+
+        chapter_conds: list[str] = []
+        if scope == "std":
+            chapter_conds.append("{alias}.id STARTS WITH $std_prefix")
+        elif scope == "corpus":
+            chapter_conds.append("NOT {alias}.id STARTS WITH $std_prefix")
+        if attribution:
+            chapter_conds.append("{alias}.attribution = $attribution")
+        if kb_id:
+            chapter_conds.append("{alias}.kb_id = $kb_id")
+        chapter_where = " AND ".join(c.format(alias="ch") for c in chapter_conds) if chapter_conds else "true"
+
+        def type_conds(alias: str) -> list[str]:
+            conds: list[str] = []
+            if attribution:
+                conds.append(f"{alias}.attribution = $attribution")
+            if kb_id:
+                conds.append(f"{alias}.kb_id = $kb_id")
+            return conds
+
+        def where(alias: str, extra: str = "") -> str:
+            conds = type_conds(alias) + ([extra] if extra else [])
+            return " AND ".join(conds) if conds else "true"
+
+        def issue(check: str, label: str, alias: str, count_cypher: str, match_cypher: str, **extra) -> dict[str, Any]:
+            total = session.run(count_cypher, **params).single()["c"]
+            ids = [
+                r["id"]
+                for r in session.run(
+                    match_cypher + f" RETURN {alias}.id AS id ORDER BY {alias}.id LIMIT 50", **params
+                )
+            ]
+            item: dict[str, Any] = {"check": check, "label": label, "count": total, "node_ids": ids}
+            item.update(extra)
+            return item
+
+        issues: list[dict[str, Any]] = []
+
+        # 1. 章节缺编写目的（std 与语料在当前 scope 内分别计数）
+        std_where = (
+            f"{chapter_where} AND ch.id STARTS WITH $std_prefix AND (ch.purpose IS NULL OR trim(ch.purpose) = '')"
+        )
+        corpus_where = (
+            f"{chapter_where} AND NOT ch.id STARTS WITH $std_prefix AND (ch.purpose IS NULL OR trim(ch.purpose) = '')"
+        )
+        purpose_std = session.run(
+            f"MATCH (ch:ChapterTemplate {{domain: $domain, report_type: $rt}}) WHERE {std_where} RETURN count(ch) AS c",
+            **params,
+        ).single()["c"]
+        purpose_corpus = session.run(
+            f"MATCH (ch:ChapterTemplate {{domain: $domain, report_type: $rt}}) "
+            f"WHERE {corpus_where} RETURN count(ch) AS c",
+            **params,
+        ).single()["c"]
+        issues.append(
+            {
+                "check": "chapters_missing_purpose",
+                "label": "章节缺编写目的",
+                "count": purpose_std + purpose_corpus,
+                "std_count": purpose_std,
+                "corpus_count": purpose_corpus,
+                "node_ids": [
+                    r["id"]
+                    for r in session.run(
+                        f"MATCH (ch:ChapterTemplate {{domain: $domain, report_type: $rt}}) "
+                        f"WHERE ({std_where}) OR ({corpus_where}) "
+                        f"RETURN ch.id AS id ORDER BY ch.id LIMIT 50",
+                        **params,
+                    )
+                ],
+            }
+        )
+
+        # 2. 角色失去实现
+        issues.append(
+            issue(
+                "roles_without_realization",
+                "段落要点无关联模板",
+                "pr",
+                f"MATCH (pr:ParagraphRole) WHERE {where('pr', 'NOT (pr)-[:REALIZED_BY]->()')} RETURN count(pr) AS c",
+                f"MATCH (pr:ParagraphRole) WHERE {where('pr', 'NOT (pr)-[:REALIZED_BY]->()')}",
+            )
+        )
+
+        # 3. 模板无槽位
+        issues.append(
+            issue(
+                "templates_without_slots",
+                "模板无槽位",
+                "pt",
+                f"MATCH (pt:ParagraphTemplate) WHERE {where('pt', 'NOT (pt)-[:HAS_SLOT]->()')} RETURN count(pt) AS c",
+                f"MATCH (pt:ParagraphTemplate) WHERE {where('pt', 'NOT (pt)-[:HAS_SLOT]->()')}",
+            )
+        )
+
+        # 4. 槽位未绑定实体（Slot 是共享词表，仅按 kb_id 归口，无归属属性）
+        slot_conds: list[str] = ["NOT (sl)-[:CONSTRAINS]->()"]
+        if kb_id:
+            slot_conds.append("sl.kb_id = $kb_id")
+        slot_where = " AND ".join(slot_conds)
+        issues.append(
+            issue(
+                "slots_without_entity",
+                "槽位未绑定实体",
+                "sl",
+                f"MATCH (sl:Slot) WHERE {slot_where} RETURN count(sl) AS c",
+                f"MATCH (sl:Slot) WHERE {slot_where}",
+            )
+        )
+
+        # 5. 孤立节点（任何增删边都不存在的投影节点，删除清理回归的哨兵）
+        chapter_branch_conds = [c.format(alias="n") for c in chapter_conds]
+        chapter_branch = (
+            "(n:ChapterTemplate AND n.domain = $domain AND n.report_type = $rt"
+            + (" AND " + " AND ".join(chapter_branch_conds) if chapter_branch_conds else "")
+            + ")"
+        )
+        scope_branches = [chapter_branch]
+        for label in ("ParagraphRole", "ParagraphTemplate", "LegalReference", "Document"):
+            conds = type_conds("n")
+            scope_branches.append("(n:" + label + (" AND " + " AND ".join(conds) if conds else "") + ")")
+        orphan_where = "(" + " OR ".join(scope_branches) + ") AND NOT (n)--()"
+        issues.append(
+            issue(
+                "orphan_nodes",
+                "孤立节点",
+                "n",
+                f"MATCH (n) WHERE {orphan_where} RETURN count(n) AS c",
+                f"MATCH (n) WHERE {orphan_where}",
+            )
+        )
+
+        # 6. std/语料身份冲突（std 节点携带归属属性）
+        std_conflict_where = (
+            "ch.id STARTS WITH $std_prefix "
+            "AND ((ch.attribution IS NOT NULL AND ch.attribution <> '') OR (ch.kb_id IS NOT NULL AND ch.kb_id <> ''))"
+        )
+        issues.append(
+            issue(
+                "std_corpus_conflict",
+                "std/语料身份冲突",
+                "ch",
+                f"MATCH (ch:ChapterTemplate {{domain: $domain, report_type: $rt}}) "
+                f"WHERE {std_conflict_where} RETURN count(ch) AS c",
+                f"MATCH (ch:ChapterTemplate {{domain: $domain, report_type: $rt}}) WHERE {std_conflict_where}",
+            )
+        )
+        return issues

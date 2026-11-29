@@ -40,6 +40,11 @@ async def test_template_graph_route_passes_filters_and_closes(monkeypatch):
         attribution="attr-1",
         kb_id="kb-1",
         max_nodes=120,
+        node_types="chapter,role",
+        search="承载力",
+        focus_id="",
+        focus_depth=2,
+        quality_issues=True,
         current_user=None,
     )
 
@@ -52,6 +57,11 @@ async def test_template_graph_route_passes_filters_and_closes(monkeypatch):
                 "attribution": "attr-1",
                 "kb_id": "kb-1",
                 "max_nodes": 120,
+                "node_types": "chapter,role",
+                "search": "承载力",
+                "focus_id": "",
+                "focus_depth": 2,
+                "quality_issues": True,
             },
         }
     ]

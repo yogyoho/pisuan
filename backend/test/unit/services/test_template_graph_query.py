@@ -85,7 +85,8 @@ def _seed_graph(driver, *, domain: str, kb_id: str, attribution: str) -> dict[st
 
             MERGE (template:ParagraphTemplate {id: $template_id})
             SET template.text_pattern = 'Template text', template.classify_type = 'prose',
-                template.source_only = false, template.kb_id = $kb_id,
+                template.source_only = false, template.domain = $domain,
+                template.report_type = $rt, template.kb_id = $kb_id,
                 template.attribution = $attribution
             MERGE (role)-[:REALIZED_BY]->(template)
 
@@ -191,6 +192,7 @@ async def test_template_graph_corpus_scope_excludes_std_and_expands_details(seed
             "CITES",
             "CONTAINS_CHAPTER",
         } <= edge_types
+        assert "CONTRIBUTES_TO" in edge_types  # 统一连边后补齐旧装配漏画的文档→大纲边
         assert graph["stats"] == {
             "chapters": 2,
             "roles": 1,
@@ -200,7 +202,7 @@ async def test_template_graph_corpus_scope_excludes_std_and_expands_details(seed
             "legal_references": 1,
             "documents": 1,
             "total_nodes": 9,
-            "total_edges": 9,
+            "total_edges": 10,
         }
         assert graph["truncated"] is False
         outlines = [node for node in graph["nodes"] if node["type"] == "DomainOutline"]
@@ -304,4 +306,161 @@ async def test_template_graph_available_scopes_reports_corpus_attribution(seeded
             for row in graph["available_scopes"]
         )
     finally:
+        service.close()
+
+
+@pytest.mark.asyncio
+async def test_template_graph_node_types_filters_projection(seeded_graph):
+    """node_types 在预算层裁剪：只看章节时不返回角色/模板/槽位节点。"""
+    service = GraphQueryService()
+    try:
+        graph = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus", node_types="chapter"
+        )
+        assert {node["type"] for node in graph["nodes"]} <= {"ChapterTemplate", "DomainOutline"}
+        assert graph["stats"]["roles"] == 0 and graph["stats"]["templates"] == 0
+
+        graph = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus", node_types="role,template"
+        )
+        assert {node["type"] for node in graph["nodes"]} == {"ParagraphRole", "ParagraphTemplate"}
+
+        # 单选模板：模板独立直取，不再依赖角色链（此前为空图缺陷）
+        graph = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus", node_types="template"
+        )
+        template_nodes = [node for node in graph["nodes"] if node["type"] == "ParagraphTemplate"]
+        assert len(template_nodes) == 1
+        assert template_nodes[0]["id"] == seeded_graph["ids"]["template_id"]
+
+        with pytest.raises(ValueError, match="不支持的节点类型"):
+            await service.get_template_graph(
+                seeded_graph["domain"], REPORT_TYPE, scope="corpus", node_types="chapter,bogus"
+            )
+    finally:
+        service.close()
+
+
+@pytest.mark.asyncio
+async def test_template_graph_search_returns_matches_and_neighborhood(seeded_graph):
+    """搜索返回命中列表与 1 跳邻域；命中与邻域按归属叠加。"""
+    service = GraphQueryService()
+    try:
+        graph = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus", search="Corpus Chapter"
+        )
+        assert any(m["id"] == seeded_graph["ids"]["corpus_id"] for m in graph["matches"])
+        node_ids = {node["id"] for node in graph["nodes"]}
+        assert seeded_graph["ids"]["corpus_id"] in node_ids
+        # 1 跳邻域：角色（corpus → role），模板/槽位在 2 跳外不出现
+        assert seeded_graph["ids"]["role_id"] in node_ids
+        assert seeded_graph["ids"]["template_id"] not in node_ids
+        assert all("matches" in graph for _ in [0])
+
+        # 无命中：空图 + 空 matches
+        empty = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus", search="不存在的关键字xyz"
+        )
+        assert empty["nodes"] == [] and empty["matches"] == []
+    finally:
+        service.close()
+
+
+@pytest.mark.asyncio
+async def test_template_graph_focus_mode_multi_hop(seeded_graph):
+    """聚焦模式按深度取邻域：depth=1 含角色，depth=3 到槽位/实体；非法深度 400 语义。"""
+    service = GraphQueryService()
+    corpus_id = seeded_graph["ids"]["corpus_id"]
+    try:
+        graph = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus", focus_id=corpus_id, focus_depth=1
+        )
+        node_ids = {node["id"] for node in graph["nodes"]}
+        assert corpus_id in node_ids and seeded_graph["ids"]["role_id"] in node_ids
+        assert seeded_graph["ids"]["template_id"] not in node_ids
+        assert graph["focus"] == {"id": corpus_id, "depth": 1}
+
+        graph = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus", focus_id=corpus_id, focus_depth=3
+        )
+        node_ids = {node["id"] for node in graph["nodes"]}
+        assert seeded_graph["ids"]["template_id"] in node_ids
+        assert seeded_graph["ids"]["slot_id"] in node_ids
+        # 实体在槽位再往外 1 跳（4 跳），超出 3 跳窗口
+        assert seeded_graph["ids"]["entity_id"] not in node_ids
+
+        for bad_depth in (0, 4):
+            with pytest.raises(ValueError, match="邻域深度"):
+                await service.get_template_graph(
+                    seeded_graph["domain"], REPORT_TYPE, scope="corpus",
+                    focus_id=corpus_id, focus_depth=bad_depth,
+                )
+        with pytest.raises(ValueError, match="焦点节点不存在"):
+            await service.get_template_graph(
+                seeded_graph["domain"], REPORT_TYPE, scope="corpus",
+                focus_id="CH_missing_focus_id", focus_depth=1,
+            )
+        # scope 不匹配：corpus 范围下聚焦 std 种子节点必须显式拒绝
+        with pytest.raises(ValueError, match="不属于当前 scope"):
+            await service.get_template_graph(
+                seeded_graph["domain"], REPORT_TYPE, scope="corpus",
+                focus_id=seeded_graph["ids"]["std_id"], focus_depth=1,
+            )
+    finally:
+        service.close()
+
+
+@pytest.mark.asyncio
+async def test_template_graph_quality_issues_aggregation(seeded_graph):
+    """质量检查按归属聚合：无缺陷项为 0，注入缺陷后计数与命中 id 正确。"""
+    service = GraphQueryService()
+    kb_id = seeded_graph["kb_id"]
+    attribution = seeded_graph["attribution"]
+    ids = seeded_graph["ids"]
+
+    driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
+    # 注入两个缺陷：失去实现的角色 + std/语料身份冲突章节
+    broken_role_id = f"ROLE_broken_{kb_id[-6:]}"
+    conflict_id = f"CH_{seeded_graph['domain']}_{REPORT_TYPE}_std_99"
+    with driver.session() as session:
+        session.run(
+            """
+            MERGE (pr:ParagraphRole {id: $role_id})
+            SET pr.role = 'Broken Role', pr.kb_id = $kb_id, pr.attribution = $attribution
+            """,
+            role_id=broken_role_id, kb_id=kb_id, attribution=attribution,
+        )
+        session.run(
+            """
+            MERGE (ch:ChapterTemplate {id: $conflict_id})
+            SET ch.domain = $domain, ch.report_type = $rt, ch.kb_id = $kb_id,
+                ch.attribution = $attribution
+            """,
+            conflict_id=conflict_id, domain=seeded_graph["domain"], rt=REPORT_TYPE,
+            kb_id=kb_id, attribution=attribution,
+        )
+    driver.close()
+
+    try:
+        graph = await service.get_template_graph(
+            seeded_graph["domain"], REPORT_TYPE, scope="corpus",
+            attribution=attribution, kb_id=kb_id, quality_issues=True,
+        )
+        issues = {item["check"]: item for item in graph["issues"]}
+        assert issues["roles_without_realization"]["count"] >= 1
+        assert broken_role_id in issues["roles_without_realization"]["node_ids"]
+        assert issues["std_corpus_conflict"]["count"] >= 1
+        assert conflict_id in issues["std_corpus_conflict"]["node_ids"]
+        assert issues["templates_without_slots"]["count"] == 0
+        assert issues["slots_without_entity"]["count"] == 0
+
+        # 章节缺编写目的：归属过滤下 std 计数为 0（std 章节无归属属性）；
+        # 语料侧命中 fixture 的子章节（未填 purpose）
+        assert issues["chapters_missing_purpose"]["std_count"] == 0
+        assert issues["chapters_missing_purpose"]["corpus_count"] == 1
+        assert seeded_graph["ids"]["corpus_child_id"] in issues["chapters_missing_purpose"]["node_ids"]
+    finally:
+        driver = GraphDatabase.driver(NEO4J_URI, auth=NEO4J_AUTH)
+        _cleanup(driver, kb_id)
+        driver.close()
         service.close()
