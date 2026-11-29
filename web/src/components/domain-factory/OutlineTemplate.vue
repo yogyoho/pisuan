@@ -305,13 +305,21 @@
 </template>
 
 <script setup>
-import { ref, computed, nextTick, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { ChevronDown, ChevronRight, RotateCw, Save, Search, Wrench, Zap } from '@lucide/vue'
 import { domainFactoryApi } from '@/apis/domain_factory_api'
 import TemplateGraphSection from '@/components/domain-factory/TemplateGraphSection.vue'
 
-const activeTab = ref('editor')
+const route = useRoute()
+const router = useRouter()
+
+// tab 状态与 URL 深链同步（?tab=graph），刷新/分享保持当前视图
+const activeTab = ref(route.query.tab === 'graph' ? 'graph' : 'editor')
+watch(activeTab, (tab) => {
+  router.replace({ query: { ...route.query, tab: tab === 'editor' ? undefined : tab } })
+})
 const loadingList = ref(false)
 const loadingDetail = ref(false)
 const saving = ref(false)

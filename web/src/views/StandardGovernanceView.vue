@@ -7,7 +7,7 @@
 
       <div class="page-head">
         <div class="ph-icon">
-          <ShieldCheck :size="18" />
+          <ListChecks :size="18" />
         </div>
         <div>
           <h2>标准限值治理</h2>
@@ -346,6 +346,7 @@
 <script setup>
 import { computed, reactive, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { ListChecks, RefreshCw } from '@lucide/vue'
 import { standardGovernanceApi } from '@/apis/standard-governance'
 import StandardGovernanceWorkbench from '@/components/standard-governance/StandardGovernanceWorkbench.vue'
 import DOMPurify from 'dompurify'
@@ -648,6 +649,7 @@ onBeforeUnmount(() => { requestId += 1 })
 .gov-select { width: 150px; text-align: left; }
 .search { flex: 1; min-width: 220px; }
 .metric-strip { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--gray-200); }
+.metric-strip.inline { border-radius: 0; }
 .metric-cell { padding: 12px 16px; border-right: 1px solid var(--gray-200); &:last-child { border-right: 0; } }
 .metric-label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--gray-500); }
 .metric-value { font-size: 21px; font-weight: 700; small { font-size: 12px; color: var(--gray-500); font-weight: 400; } }

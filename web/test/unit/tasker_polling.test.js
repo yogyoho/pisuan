@@ -22,6 +22,9 @@ test('任务请求时序与轮询生命周期', async (t) => {
   const { useUserStore } = await server.ssrLoadModule('/src/stores/user.js')
   const { useTaskerStore } = await server.ssrLoadModule('/src/stores/tasker.js')
   const { taskerApi } = await server.ssrLoadModule('/src/apis/tasker.js')
+  // loadTasks 会并行请求知识工厂任务中心,未 stub 的真实请求会阻塞 Promise.all 落定
+  const { domainFactoryApi } = await server.ssrLoadModule('/src/apis/domain_factory_api.js')
+  domainFactoryApi.getTasksForTaskCenter = () => Promise.resolve({ tasks: [] })
   const stores = []
   const makeStore = () => {
     setActivePinia(createPinia())
@@ -259,6 +262,8 @@ test('任务请求时序与轮询生命周期', async (t) => {
       t.mock.timers.tick(15000)
       assert.equal(calls, 1)
       response.resolve({ tasks: [] })
+      // Promise.all 并行两路请求比单请求多一层微任务,需刷满三次才能走到 loadTasks 的 finally
+      await Promise.resolve()
       await Promise.resolve()
       await Promise.resolve()
       t.mock.timers.tick(4999)

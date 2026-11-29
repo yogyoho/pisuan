@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import DOMPurify from 'dompurify'
 import { copyTextToClipboard } from '@/utils/clipboard'
-import { CircleHelp, Info, RefreshCw, ShieldCheck } from '@lucide/vue'
+import { ArrowRight, CircleHelp, Download, Info, RefreshCw, ShieldCheck } from '@lucide/vue'
 import { regulationApi } from '@/apis/regulation-library'
 import { createTableEditor, toTableHtml } from '../utils/tableEditor'
 import {
@@ -1380,7 +1380,7 @@ onMounted(async () => {
     >
       <a-spin :spinning="detailLoading">
         <template v-if="detail">
-          <div class="detail-body">
+          <div class="detail-body ewp">
             <div class="pdf-pane">
               <div v-if="pdfLoading" class="pdf-placeholder">加载原文中…</div>
               <div v-else-if="pdfError" class="pdf-placeholder pdf-error">{{ pdfError }}</div>
@@ -1402,20 +1402,22 @@ onMounted(async () => {
             >
               {{ regulationStatusLabel(latestRecordJob?.status || 'not_extracted', '未提取') }}
             </span>
-            <span class="dim mono">
-              最近提取：{{ formatTime(latestRecordJob?.started_at) }}
-            </span>
             <span class="meta-ident-acts">
-              <button class="btn btn-sec btn-sm" :disabled="!directDetailForRecord" @click="exportStructuredResult">
+              <button class="btn btn-sec" :disabled="!directDetailForRecord" @click="exportStructuredResult">
+                <Download :size="14" />
                 导出结构化结果
               </button>
               <button
-                class="btn btn-sec btn-sm"
+                class="btn btn-pri"
                 :disabled="!detail.doc_codes.length"
                 @click="goStandardLimits(detail.doc_codes[0])"
               >
                 进入标准限值库
+                <ArrowRight :size="14" />
               </button>
+            </span>
+            <span class="dim mono">
+              最近提取：{{ formatTime(latestRecordJob?.started_at) }}
             </span>
           </div>
 
@@ -1977,6 +1979,7 @@ onMounted(async () => {
   .meta-ident-acts {
     margin-left: auto;
     display: inline-flex;
+    flex: none;
     gap: 8px;
   }
 
@@ -2134,6 +2137,8 @@ onMounted(async () => {
   min-height: 0;
 }
 .detail-body { display: flex; gap: 14px; align-items: stretch; height: 100%; }
+/* 弹窗被 Teleport 到 body，需显式承载 .ewp 配方；页面级 padding/margin 不进入弹窗 */
+.detail-body.ewp { margin: 0; padding: 0; }
 .pdf-pane { flex: 0 0 46%; min-width: 430px; display: flex; flex-direction: column; }
 .pdf-pane-head {
   font-size: 12.5px; color: #6d7286; font-weight: 600;
