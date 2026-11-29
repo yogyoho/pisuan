@@ -333,6 +333,9 @@ const displayAnswer = computed(() => {
     font-size: 11px;
     line-height: 1.4;
     word-break: break-word;
+    white-space: pre-line;
+    max-height: 160px;
+    overflow-y: auto;
   }
 
   .answer-row {

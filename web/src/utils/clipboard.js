@@ -5,9 +5,9 @@
  * @returns {Promise<void>} 失败时抛错
  */
 export async function copyTextToClipboard(text) {
-  if (window.isSecureContext && navigator.clipboard?.writeText) {
+  if (window.isSecureContext && window.navigator?.clipboard?.writeText) {
     try {
-      await navigator.clipboard.writeText(text)
+      await window.navigator.clipboard.writeText(text)
       return
     } catch {
       // Clipboard API 可能因浏览器权限被拒绝，继续尝试传统复制路径。

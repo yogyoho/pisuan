@@ -81,27 +81,32 @@
             <span>问题</span>
           </div>
           <div class="question-dialog-navigation">
-            <button
-              type="button"
-              class="question-icon-button"
-              aria-label="上一题"
-              :disabled="isProcessing || activeQuestionIndex === 0"
-              @click="setActiveQuestion(activeQuestionIndex - 1)"
-            >
-              <ChevronLeft :size="19" />
-            </button>
-            <span class="question-progress" aria-live="polite">
-              {{ activeQuestionIndex + 1 }} / {{ normalizedQuestions.length }}
+            <template v-if="!isFormMode">
+              <button
+                type="button"
+                class="question-icon-button"
+                aria-label="上一题"
+                :disabled="isProcessing || activeQuestionIndex === 0"
+                @click="setActiveQuestion(activeQuestionIndex - 1)"
+              >
+                <ChevronLeft :size="19" />
+              </button>
+              <span class="question-progress" aria-live="polite">
+                {{ activeQuestionIndex + 1 }} / {{ normalizedQuestions.length }}
+              </span>
+              <button
+                type="button"
+                class="question-icon-button"
+                aria-label="下一题"
+                :disabled="isProcessing || activeQuestionIndex >= normalizedQuestions.length - 1"
+                @click="setActiveQuestion(activeQuestionIndex + 1)"
+              >
+                <ChevronRight :size="19" />
+              </button>
+            </template>
+            <span v-else class="question-progress" aria-live="polite">
+              {{ normalizedQuestions.length }} 项
             </span>
-            <button
-              type="button"
-              class="question-icon-button"
-              aria-label="下一题"
-              :disabled="isProcessing || activeQuestionIndex >= normalizedQuestions.length - 1"
-              @click="setActiveQuestion(activeQuestionIndex + 1)"
-            >
-              <ChevronRight :size="19" />
-            </button>
             <button
               type="button"
               class="question-icon-button question-close-button"
@@ -114,118 +119,176 @@
           </div>
         </div>
 
-        <div v-if="!isToolApproval && activeQuestion" class="question-block">
-          <h4
-            id="question-dialog-title"
-            ref="questionTitleRef"
-            class="question-title"
-            tabindex="-1"
+        <div
+          v-if="!isToolApproval && normalizedQuestions.length"
+          class="question-block"
+          :class="{ 'question-form': isFormMode }"
+        >
+          <div
+            v-for="(questionItem, questionIndex) in displayedQuestions"
+            :key="questionItem.questionId || questionIndex"
+            class="question-form-item"
           >
-            <span>{{ questionTypeLabel }}：</span>{{ activeQuestion.question }}
-          </h4>
+            <h4
+              :id="questionIndex === 0 ? 'question-dialog-title' : undefined"
+              :ref="(element) => setQuestionTitleRef(element, questionIndex)"
+              class="question-title"
+              tabindex="-1"
+            >
+              <span>{{ getQuestionTypeLabel(questionItem) }}：</span>{{ questionItem.question }}
+            </h4>
 
-          <div v-if="activeQuestion.operation" class="approval-operation">
-            <span class="label">操作：</span>
-            <span class="operation-text">{{ activeQuestion.operation }}</span>
-          </div>
+            <div v-if="questionItem.operation" class="approval-operation">
+              <span class="label">操作：</span>
+              <span class="operation-text">{{ questionItem.operation }}</span>
+            </div>
 
-          <div v-if="activeQuestion.answerMode !== 'text'" class="question-options">
-            <label
-              v-for="(optionItem, optionIndex) in activeQuestion.options"
-              :key="`${activeQuestion.questionId}-${optionItem.value}-${optionIndex}`"
-              class="option-item"
+            <div v-if="questionItem.answerMode !== 'text'" class="question-options">
+              <label
+                v-for="(optionItem, optionIndex) in questionItem.options"
+                :key="`${questionItem.questionId}-${optionItem.value}-${optionIndex}`"
+                class="option-item"
+                :class="{
+                  selected: getSelected(questionItem.questionId).includes(optionItem.value)
+                }"
+              >
+                <input
+                  v-if="questionItem.multiSelect"
+                  type="checkbox"
+                  :value="optionItem.value"
+                  :checked="getSelected(questionItem.questionId).includes(optionItem.value)"
+                  :disabled="isProcessing"
+                  @change="toggleSelect(questionItem.questionId, optionItem.value)"
+                />
+                <input
+                  v-else
+                  type="radio"
+                  :name="`approval-option-${questionItem.questionId}`"
+                  :value="optionItem.value"
+                  :checked="getSelected(questionItem.questionId)[0] === optionItem.value"
+                  :disabled="isProcessing"
+                  @change="setSingle(questionItem.questionId, optionItem.value)"
+                />
+                <span class="option-index" aria-hidden="true">{{ optionIndex + 1 }}</span>
+                <div class="option-content">
+                  <span
+                    class="option-label"
+                    :class="{
+                      recommended:
+                        optionIndex === 0 &&
+                        ['(Recommended)', '（推荐）', '(推荐)'].some((mark) =>
+                          String(optionItem.label).includes(mark)
+                        )
+                    }"
+                  >
+                    {{ optionItem.label }}
+                  </span>
+                  <span
+                    v-if="optionItem.description"
+                    :id="optionDescriptionId(questionIndex, optionIndex)"
+                    class="option-description"
+                    :class="{
+                      expanded: isOptionExpanded(questionItem.questionId, optionIndex)
+                    }"
+                  >
+                    {{ optionItem.description }}
+                  </span>
+                  <button
+                    v-if="optionHasDetails(optionItem)"
+                    type="button"
+                    class="option-details-toggle"
+                    :aria-expanded="isOptionExpanded(questionItem.questionId, optionIndex)"
+                    :aria-controls="optionDescriptionId(questionIndex, optionIndex)"
+                    @click.stop.prevent="
+                      toggleOptionDetails(questionItem.questionId, optionIndex)
+                    "
+                  >
+                    {{
+                      isOptionExpanded(questionItem.questionId, optionIndex)
+                        ? '收起详情'
+                        : '展开详情'
+                    }}
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            <div
+              class="question-response-bar"
               :class="{
-                selected: getSelected(activeQuestion.questionId).includes(optionItem.value)
+                'free-text-answer': questionItem.answerMode === 'text',
+                'other-input': questionItem.answerMode !== 'text',
+                selected:
+                  questionItem.answerMode !== 'text' && isCustomAnswerSelected(questionItem)
               }"
             >
-              <input
-                v-if="activeQuestion.multiSelect"
-                type="checkbox"
-                :value="optionItem.value"
-                :checked="getSelected(activeQuestion.questionId).includes(optionItem.value)"
-                :disabled="isProcessing"
-                @change="toggleSelect(activeQuestion.questionId, optionItem.value)"
-              />
-              <input
-                v-else
-                type="radio"
-                :name="`approval-option-${activeQuestion.questionId}`"
-                :value="optionItem.value"
-                :checked="getSelected(activeQuestion.questionId)[0] === optionItem.value"
-                :disabled="isProcessing"
-                @change="setSingle(activeQuestion.questionId, optionItem.value)"
-              />
-              <span class="option-index" aria-hidden="true">{{ optionIndex + 1 }}</span>
-              <div class="option-content">
-                <span
-                  class="option-label"
-                  :class="{
-                    recommended:
-                      optionIndex === 0 &&
-                      ['(Recommended)', '（推荐）', '(推荐)'].some((mark) => String(optionItem.label).includes(mark))
-                  }"
-                >
-                  {{ optionItem.label }}
-                </span>
-                <span v-if="optionItem.description" class="option-description">
-                  {{ optionItem.description }}
-                </span>
+              <template v-if="questionItem.answerMode === 'text'">
+                <label class="visually-hidden" :for="`question-answer-${questionItem.questionId}`">
+                  回答 {{ questionItem.question }}
+                </label>
+                <textarea
+                  :id="`question-answer-${questionItem.questionId}`"
+                  :ref="(element) => setAnswerTextareaRef(element, questionIndex)"
+                  :value="answerTexts[questionItem.questionId] || ''"
+                  :disabled="isProcessing"
+                  rows="2"
+                  placeholder="请输入你的回答…"
+                  @input="handleTextInput(questionItem.questionId, $event)"
+                ></textarea>
+              </template>
+              <template v-else-if="questionItem.allowOther">
+                <PencilLine :size="17" aria-hidden="true" />
+                <label class="visually-hidden" :for="`other-answer-${questionItem.questionId}`">
+                  自行填写回答
+                </label>
+                <textarea
+                  :id="`other-answer-${questionItem.questionId}`"
+                  :ref="(element) => setOtherTextareaRef(element, questionIndex)"
+                  :value="answerTexts[questionItem.questionId] || ''"
+                  :disabled="isProcessing"
+                  rows="1"
+                  placeholder="或自行填写回答"
+                  @focus="selectOtherAnswer(questionItem.questionId)"
+                  @input="handleTextInput(questionItem.questionId, $event)"
+                ></textarea>
+              </template>
+              <span v-else class="response-bar-spacer" aria-hidden="true"></span>
+              <div class="question-inline-actions">
+                <template v-if="isFormMode">
+                  <span v-if="isQuestionSkipped(questionItem)" class="question-skip-state">
+                    已跳过
+                  </span>
+                  <button
+                    class="btn btn-skip"
+                    :disabled="isProcessing"
+                    @click="toggleSkipQuestion(questionItem.questionId)"
+                  >
+                    {{ isQuestionSkipped(questionItem) ? '取消跳过' : '跳过此项' }}
+                  </button>
+                </template>
+                <template v-else>
+                  <button class="btn btn-skip" @click="handleSkip" :disabled="isProcessing">
+                    跳过
+                  </button>
+                  <button
+                    class="btn btn-approve"
+                    @click="handlePrimaryAction"
+                    :disabled="isPrimaryButtonDisabled"
+                  >
+                    {{ primaryButtonText }}
+                  </button>
+                </template>
               </div>
-            </label>
-          </div>
-
-          <div
-            class="question-response-bar"
-            :class="{
-              'free-text-answer': activeQuestion.answerMode === 'text',
-              'other-input': activeQuestion.answerMode !== 'text',
-              selected:
-                activeQuestion.answerMode !== 'text' && isCustomAnswerSelected(activeQuestion)
-            }"
-          >
-            <template v-if="activeQuestion.answerMode === 'text'">
-              <label class="visually-hidden" :for="`question-answer-${activeQuestion.questionId}`">
-                回答 {{ activeQuestion.question }}
-              </label>
-              <textarea
-                :id="`question-answer-${activeQuestion.questionId}`"
-                ref="answerTextareaRef"
-                :value="answerTexts[activeQuestion.questionId] || ''"
-                :disabled="isProcessing"
-                rows="2"
-                placeholder="请输入你的回答…"
-                @input="handleTextInput(activeQuestion.questionId, $event)"
-              ></textarea>
-            </template>
-            <template v-else-if="activeQuestion.allowOther">
-              <PencilLine :size="17" aria-hidden="true" />
-              <label class="visually-hidden" :for="`other-answer-${activeQuestion.questionId}`">
-                自行填写回答
-              </label>
-              <textarea
-                :id="`other-answer-${activeQuestion.questionId}`"
-                ref="otherTextareaRef"
-                :value="answerTexts[activeQuestion.questionId] || ''"
-                :disabled="isProcessing"
-                rows="1"
-                placeholder="或自行填写回答"
-                @focus="selectOtherAnswer(activeQuestion.questionId)"
-                @input="handleTextInput(activeQuestion.questionId, $event)"
-              ></textarea>
-            </template>
-            <span v-else class="response-bar-spacer" aria-hidden="true"></span>
-            <div class="question-inline-actions">
-              <button class="btn btn-skip" @click="handleSkip" :disabled="isProcessing">
-                跳过
-              </button>
-              <button
-                class="btn btn-approve"
-                @click="handlePrimaryAction"
-                :disabled="isPrimaryButtonDisabled"
-              >
-                {{ primaryButtonText }}
-              </button>
             </div>
+          </div>
+          <div v-if="isFormMode" class="question-form-actions">
+            <button
+              class="btn btn-approve"
+              :disabled="isSubmitDisabled"
+              @click="handleSubmit"
+            >
+              提交
+            </button>
           </div>
         </div>
       </div>
@@ -302,6 +365,7 @@ const selectedValues = ref({})
 const answerTexts = ref({})
 const skippedQuestionIds = ref([])
 const customAnswerQuestionIds = ref([])
+const expandedOptionKeys = ref([])
 const otherTextareaRef = ref(null)
 const answerTextareaRef = ref(null)
 const questionTitleRef = ref(null)
@@ -314,6 +378,7 @@ const OTHER_TEXTAREA_MAX_ROWS = 4
 const normalizedQuestions = computed(() => {
   return normalizeQuestions(props.questions)
 })
+const isFormMode = computed(() => normalizedQuestions.value.length > 1)
 const isToolApproval = computed(() => props.kind === 'tool_approval')
 const activeToolRequest = computed(() => props.actionRequests[activeToolIndex.value] || null)
 const activeToolIcon = computed(() => getToolIcon(activeToolRequest.value?.name) || Wrench)
@@ -330,10 +395,15 @@ const activeQuestion = computed(() => {
   const index = Math.min(activeQuestionIndex.value, normalizedQuestions.value.length - 1)
   return normalizedQuestions.value[index]
 })
-const questionTypeLabel = computed(() => {
-  if (activeQuestion.value?.answerMode === 'text') return '问答题'
-  return activeQuestion.value?.multiSelect ? '多选题' : '单选题'
+const displayedQuestions = computed(() => {
+  if (isFormMode.value) return normalizedQuestions.value
+  return activeQuestion.value ? [activeQuestion.value] : []
 })
+
+const getQuestionTypeLabel = (questionItem) => {
+  if (questionItem?.answerMode === 'text') return '问答题'
+  return questionItem?.multiSelect ? '多选题' : '单选题'
+}
 
 const resetForm = () => {
   isProcessing.value = false
@@ -342,12 +412,26 @@ const resetForm = () => {
   answerTexts.value = {}
   skippedQuestionIds.value = []
   customAnswerQuestionIds.value = []
+  expandedOptionKeys.value = []
   toolArgsExpanded.value = false
   toolDecisions.value = {}
   activeToolIndex.value = 0
 }
 
+const setQuestionTitleRef = (element, index) => {
+  if (index === 0) questionTitleRef.value = element
+}
+
+const setAnswerTextareaRef = (element, index) => {
+  if (index === 0) answerTextareaRef.value = element
+}
+
+const setOtherTextareaRef = (element, index) => {
+  if (index === 0) otherTextareaRef.value = element
+}
+
 const adjustOtherTextareaHeight = () => {
+  if (isFormMode.value) return
   const textarea =
     activeQuestion.value?.answerMode === 'text' ? answerTextareaRef.value : otherTextareaRef.value
   if (!textarea) return
@@ -368,6 +452,10 @@ const adjustOtherTextareaHeight = () => {
 }
 
 const focusActiveQuestion = () => {
+  if (isFormMode.value) {
+    questionTitleRef.value?.focus()
+    return
+  }
   if (activeQuestion.value?.answerMode === 'text') {
     answerTextareaRef.value?.focus()
     return
@@ -452,6 +540,7 @@ const syncAnswersWithQuestions = () => {
   customAnswerQuestionIds.value = customAnswerQuestionIds.value.filter((id) =>
     eligibleCustomAnswerIds.has(id)
   )
+  expandedOptionKeys.value = []
 }
 
 const getSelected = (questionId) => {
@@ -461,6 +550,26 @@ const getSelected = (questionId) => {
 
 const isCustomAnswerSelected = (questionItem) =>
   customAnswerQuestionIds.value.includes(questionItem.questionId)
+
+const optionDetailsKey = (questionId, optionIndex) => `${questionId}::${optionIndex}`
+
+const isOptionExpanded = (questionId, optionIndex) =>
+  expandedOptionKeys.value.includes(optionDetailsKey(questionId, optionIndex))
+
+const toggleOptionDetails = (questionId, optionIndex) => {
+  const key = optionDetailsKey(questionId, optionIndex)
+  expandedOptionKeys.value = expandedOptionKeys.value.includes(key)
+    ? expandedOptionKeys.value.filter((item) => item !== key)
+    : [...expandedOptionKeys.value, key]
+}
+
+const optionHasDetails = (optionItem) => {
+  const description = String(optionItem?.description || '')
+  return description.split('\n').filter((line) => line.trim()).length > 3 || description.length > 180
+}
+
+const optionDescriptionId = (questionIndex, optionIndex) =>
+  `option-description-${questionIndex}-${optionIndex}`
 
 watch(
   () => props.visible,
@@ -559,10 +668,13 @@ const isCurrentQuestionAnswered = computed(() => {
   return isQuestionAnswered(activeQuestion.value)
 })
 
-const primaryButtonText = computed(() => (isLastQuestion.value ? '提交' : '下一步'))
+const primaryButtonText = computed(() =>
+  isFormMode.value || isLastQuestion.value ? '提交' : '下一步'
+)
 
 const isPrimaryButtonDisabled = computed(() => {
   if (isProcessing.value) return true
+  if (isFormMode.value) return isSubmitDisabled.value
   if (!activeQuestion.value) return true
 
   if (isLastQuestion.value) {
@@ -600,7 +712,7 @@ const handleSubmit = () => {
 const handlePrimaryAction = () => {
   if (isPrimaryButtonDisabled.value) return
 
-  if (isLastQuestion.value) {
+  if (isFormMode.value || isLastQuestion.value) {
     handleSubmit()
     return
   }
@@ -627,6 +739,16 @@ const handleSkip = () => {
   }
 
   setActiveQuestion(activeQuestionIndex.value + 1)
+}
+
+const toggleSkipQuestion = (questionId) => {
+  if (isProcessing.value) return
+
+  if (skippedQuestionIds.value.includes(questionId)) {
+    skippedQuestionIds.value = skippedQuestionIds.value.filter((id) => id !== questionId)
+    return
+  }
+  skippedQuestionIds.value = [...skippedQuestionIds.value, questionId]
 }
 
 const handleToolDecision = (decision) => {
@@ -781,6 +903,38 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   min-height: 0;
 }
 
+.question-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(60vh, 560px);
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.question-form-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.question-form-item + .question-form-item {
+  padding-top: 14px;
+  border-top: 1px solid var(--gray-100);
+}
+
+.question-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.question-skip-state {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .question-title {
   margin: 0 0 10px;
   color: var(--color-text);
@@ -788,6 +942,10 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   font-weight: 500;
   line-height: 1.8;
   overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
 
   span {
     font-weight: 600;
@@ -1029,6 +1187,11 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
     outline: 2px solid var(--main-50);
   }
 
+  &:has(.option-details-toggle:focus) {
+    border-color: transparent;
+    outline: none;
+  }
+
   &.selected {
     background: var(--main-10);
 
@@ -1077,6 +1240,39 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   color: var(--color-text-secondary);
   line-height: 1.45;
   word-break: break-word;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+
+  &.expanded {
+    display: block;
+    max-height: 260px;
+    overflow-y: auto;
+    -webkit-line-clamp: unset;
+  }
+}
+
+.option-details-toggle {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--main-color);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--main-color);
+    outline-offset: 2px;
+  }
 }
 
 .question-response-bar {

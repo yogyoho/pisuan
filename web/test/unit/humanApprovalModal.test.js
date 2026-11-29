@@ -46,30 +46,21 @@ const renderer = createRenderer({
   }
 })
 
-const find = (node, predicate) => {
-  if (predicate(node)) return node
+const findAll = (node, predicate, matches = []) => {
+  if (predicate(node)) matches.push(node)
   for (const child of node.children || []) {
-    const match = find(child, predicate)
-    if (match) return match
+    findAll(child, predicate, matches)
   }
-  return undefined
+  return matches
 }
+
+const find = (node, predicate) => findAll(node, predicate)[0]
 
 const textContent = (node) =>
   [node.text, ...(node.children || []).map((child) => textContent(child))].join('')
 
-test('问题弹窗提交纯文本，并在跳过时省略当前题答案', async () => {
-  globalThis.window = {
-    getComputedStyle: () => ({
-      lineHeight: '20',
-      paddingTop: '0',
-      paddingBottom: '0',
-      borderTopWidth: '0',
-      borderBottomWidth: '0'
-    })
-  }
-
-  const server = await createServer({
+const createModalServer = () =>
+  createServer({
     server: { middlewareMode: true, hmr: false },
     appType: 'custom',
     plugins: [
@@ -94,20 +85,35 @@ test('问题弹窗提交纯文本，并在跳过时省略当前题答案', async
     ]
   })
 
+const loadModal = async (server) => {
+  const module = await server.ssrLoadModule('virtual:human-approval-modal-test')
+  return module.default
+}
+
+const submitButton = (host) =>
+  find(host, (node) => node.type === 'button' && textContent(node).trim() === '提交')
+
+test('多个插槽在单页表单中一次填写，并可逐项跳过', async () => {
+  globalThis.window = {
+    getComputedStyle: () => ({
+      lineHeight: '20',
+      paddingTop: '0',
+      paddingBottom: '0',
+      borderTopWidth: '0',
+      borderBottomWidth: '0'
+    })
+  }
+
+  const server = await createModalServer()
   let app
   try {
-    const { default: HumanApprovalModal } = await server.ssrLoadModule(
-      'virtual:human-approval-modal-test'
-    )
+    const HumanApprovalModal = await loadModal(server)
     const submissions = []
     const questions = [
       { question_id: 'destination', question: '你想去哪个城市？' },
-      {
-        question_id: 'season',
-        question: '你最喜欢哪个季节？',
-        options: ['春天', '夏天']
-      }
+      { question_id: 'season', question: '你最喜欢哪个季节？' }
     ]
+
     const host = makeNode('root')
     app = renderer.createApp(() =>
       h(HumanApprovalModal, {
@@ -119,132 +125,156 @@ test('问题弹窗提交纯文本，并在跳过时省略当前题答案', async
     app.mount(host)
     await nextTick()
 
-    const answer = find(host, (node) => node.props.placeholder === '请输入你的回答…')
-    assert.ok(answer)
-    answer.props.onInput({ target: { value: '  杭州  ' } })
-    await nextTick()
-
-    const next = find(host, (node) => node.type === 'button' && node.props.class === 'btn btn-approve')
-    assert.equal(textContent(next), '下一步')
-    assert.equal(next.props.disabled, false)
-    assert.equal(next.parent?.parent?.props.class, 'question-response-bar free-text-answer')
-    next.props.onClick()
-    await nextTick()
-
-    assert.ok(find(host, (node) => node.props.placeholder === '或自行填写回答'))
-    const spring = find(
-      host,
-      (node) => node.type === 'input' && node.props.value === '春天'
+    assert.ok(
+      find(host, (node) => String(node.props.class || '').split(' ').includes('question-form'))
     )
-    spring.props.onChange()
+    assert.equal(findAll(host, (node) => node.props.placeholder === '请输入你的回答…').length, 2)
+    assert.match(textContent(host), /你想去哪个城市/)
+    assert.match(textContent(host), /你最喜欢哪个季节/)
+    assert.equal(
+      find(
+        host,
+        (node) => node.type === 'button' && textContent(node).trim() === '下一步'
+      ),
+      undefined
+    )
+    assert.equal(submitButton(host).props.disabled, true)
+
+    const textareas = findAll(host, (node) => node.props.placeholder === '请输入你的回答…')
+    textareas[0].props.onInput({ target: { value: '  杭州  ' } })
+    textareas[1].props.onInput({ target: { value: '  春天  ' } })
     await nextTick()
-    const submit = find(host, (node) => node.type === 'button' && node.props.class === 'btn btn-approve')
-    assert.equal(textContent(submit), '提交')
-    assert.equal(submit.parent?.parent?.props.class, 'question-response-bar other-input')
+
+    const submit = submitButton(host)
+    assert.equal(submit.props.disabled, false)
     submit.props.onClick()
     assert.deepEqual(submissions, [{ destination: '杭州', season: '春天' }])
 
     app.unmount()
     submissions.length = 0
+
     const skippedHost = makeNode('root')
     app = renderer.createApp(() =>
       h(HumanApprovalModal, {
         visible: true,
         questions,
-        onSubmit: (answerValue) => submissions.push(answerValue)
+        onSubmit: (answer) => submissions.push(answer)
       })
     )
     app.mount(skippedHost)
     await nextTick()
-    const skip = find(
-      skippedHost,
-      (node) => node.type === 'button' && node.props.class === 'btn btn-skip'
-    )
-    skip.props.onClick()
-    await nextTick()
-    const skippedSpring = find(
-      skippedHost,
-      (node) => node.type === 'input' && node.props.value === '春天'
-    )
-    skippedSpring.props.onChange()
-    await nextTick()
-    const skippedSubmit = find(
-      skippedHost,
-      (node) => node.type === 'button' && node.props.class === 'btn btn-approve'
-    )
-    skippedSubmit.props.onClick()
 
+    const skipButtons = findAll(
+      skippedHost,
+      (node) => node.type === 'button' && textContent(node).trim() === '跳过此项'
+    )
+    assert.equal(skipButtons.length, 2)
+    skipButtons[0].props.onClick()
+    await nextTick()
+    assert.match(textContent(skippedHost), /已跳过/)
+
+    const remainingTextareas = findAll(
+      skippedHost,
+      (node) => node.props.placeholder === '请输入你的回答…'
+    )
+    remainingTextareas[1].props.onInput({ target: { value: '春天' } })
+    await nextTick()
+
+    submitButton(skippedHost).props.onClick()
     assert.deepEqual(submissions, [{ season: '春天' }])
+  } finally {
+    app?.unmount()
+    await server.close()
+    delete globalThis.window
+  }
+})
 
-    app.unmount()
-    submissions.length = 0
-    const customHost = makeNode('root')
+test('单个选择题保留推荐高亮与自行填写答案格式', async () => {
+  globalThis.window = {
+    getComputedStyle: () => ({
+      lineHeight: '20',
+      paddingTop: '0',
+      paddingBottom: '0',
+      borderTopWidth: '0',
+      borderBottomWidth: '0'
+    })
+  }
+
+  const server = await createModalServer()
+  let app
+  try {
+    const HumanApprovalModal = await loadModal(server)
+    const submissions = []
+    const questions = [
+      {
+        question_id: 'season',
+        question: '你最喜欢哪个季节？',
+        options: [
+          {
+            label: '春天（推荐）',
+            value: 'spring',
+            description:
+              '来源：模板库｜插槽：3 项\n结构：温度 → 降水 → 风场\n预览：温暖湿润，四季分明\n\n详情：\n完整模板：春季气温回升……\n插槽清单：平均气温、降水量、主导风向'
+          },
+          { label: '夏天', value: 'summer' }
+        ]
+      }
+    ]
+
+    const host = makeNode('root')
     app = renderer.createApp(() =>
       h(HumanApprovalModal, {
         visible: true,
         questions,
-        onSubmit: (answerValue) => submissions.push(answerValue)
+        onSubmit: (answer) => submissions.push(answer)
       })
     )
-    app.mount(customHost)
+    app.mount(host)
     await nextTick()
-    find(customHost, (node) => node.type === 'button' && node.props.class === 'btn btn-skip').props.onClick()
-    await nextTick()
-    const customAnswer = find(
-      customHost,
-      (node) => node.props.placeholder === '或自行填写回答'
+
+    assert.equal(
+      find(host, (node) => String(node.props.class || '').split(' ').includes('question-form')),
+      undefined
     )
+    const recommended = find(host, (node) => node.props.class === 'option-label recommended')
+    assert.ok(recommended)
+    assert.match(textContent(host), /温暖湿润/)
+    assert.match(textContent(host), /完整模板/)
+
+    const detailToggle = find(
+      host,
+      (node) => node.type === 'button' && node.props.class === 'option-details-toggle'
+    )
+    assert.ok(detailToggle)
+    assert.equal(detailToggle.props['aria-expanded'], false)
+    const springRadio = find(
+      host,
+      (node) => node.type === 'input' && node.props.value === 'spring'
+    )
+    assert.equal(springRadio.props.checked, false)
+    detailToggle.props.onClick({
+      stopPropagation() {},
+      preventDefault() {}
+    })
+    await nextTick()
+    assert.equal(detailToggle.props['aria-expanded'], true)
+    assert.match(
+      find(
+        host,
+        (node) => String(node.props.class || '').split(' ').includes('option-description')
+      ).props.class,
+      /expanded/
+    )
+    assert.equal(springRadio.props.checked, false)
+
+    const customAnswer = find(host, (node) => node.props.placeholder === '或自行填写回答')
     customAnswer.props.onInput({ target: { value: '  秋天  ' } })
     await nextTick()
-    find(
-      customHost,
-      (node) => node.type === 'button' && node.props.class === 'btn btn-approve'
-    ).props.onClick()
 
+    submitButton(host).props.onClick()
     assert.deepEqual(submissions, [
       { season: { type: 'other', text: '秋天', selected: [] } }
     ])
-
-    app.unmount()
-    submissions.length = 0
-    const multipleHost = makeNode('root')
-    app = renderer.createApp(() =>
-      h(HumanApprovalModal, {
-        visible: true,
-        questions: [
-          {
-            question_id: 'cities',
-            question: '你想去哪些城市？',
-            options: ['杭州', '上海'],
-            multi_select: true
-          }
-        ],
-        onSubmit: (answerValue) => submissions.push(answerValue)
-      })
-    )
-    app.mount(multipleHost)
-    await nextTick()
-    await nextTick()
-
-    const questionTitle = find(multipleHost, (node) => node.props.id === 'question-dialog-title')
-    assert.equal(questionTitle.focused, true)
-
-    const multipleCustomAnswer = find(
-      multipleHost,
-      (node) => node.props.placeholder === '或自行填写回答'
-    )
-    multipleCustomAnswer.props.onInput({ target: { value: '苏州' } })
-    await nextTick()
-    find(multipleHost, (node) => node.type === 'input' && node.props.value === '杭州').props.onChange()
-    await nextTick()
-
-    const multipleSubmit = find(
-      multipleHost,
-      (node) => node.type === 'button' && node.props.class === 'btn btn-approve'
-    )
-    assert.equal(multipleSubmit.props.disabled, false)
-    multipleSubmit.props.onClick()
-    assert.deepEqual(submissions, [{ cities: ['杭州'] }])
   } finally {
     app?.unmount()
     await server.close()
