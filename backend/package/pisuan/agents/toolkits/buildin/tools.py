@@ -9,7 +9,7 @@ from typing import Annotated
 import httpx
 from langchain.tools import InjectedToolCallId
 from langchain_core.messages import ToolMessage
-from langchain_core.tools import tool as langchain_tool
+from langchain_core.tools import InjectedToolArg, tool as langchain_tool
 from langgraph.prebuilt.tool_node import ToolRuntime
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
@@ -32,6 +32,40 @@ from pisuan.utils.question_utils import normalize_questions
 # [pisuan-custom] W0 取用率埋点：工厂产物读取类工具的取用留痕（fire-and-forget，
 # 埋点失败绝不阻断工具主流程）。台账表 domain_factory_tool_usage，只增不改。
 _tracking_tasks: set = set()
+
+
+class ChapterOutlineInput(BaseModel):
+    domain: str
+    report_type: str
+    canonical_chapter_key: str
+    kb_id: str | None = None
+
+
+class ChapterKeysInput(BaseModel):
+    domain: str
+    report_type: str
+    kb_id: str | None = None
+
+
+class LeafSectionsInput(BaseModel):
+    domain: str
+    report_type: str
+    kb_id: str | None = None
+
+
+class TemplatesInput(BaseModel):
+    domain: str
+    report_type: str
+    canonical_chapter_key: str | None = None
+    section_key: str | None = None
+    kb_id: str | None = None
+
+
+class RegionalFactInput(BaseModel):
+    fact_type: str
+    region_key: str | None = None
+    q: str | None = None
+    kb_id: str | None = None
 
 
 def _track_usage(
@@ -536,10 +570,12 @@ ASK_USER_QUESTION_DESCRIPTION = """
 4. 在有明显权衡时让用户做取舍
 
 使用规范：
-1. questions 提供 1-5 个问题，每项包含 question，并可包含 options、multi_select、allow_other
+1. questions 提供 1-5 个问题，每项包含 question，并可包含 options、multi_select、allow_other；
+   多个问题会作为一张单页表单同时展示并一次提交，适合收集同一组字段
 2. 纯问答不提供 options（或传空列表），用户将直接填写文本
 3. 选择题的 options 提供 2-5 个有区分度的选项，每项包含 label 和 value，可包含 description
-   （前端渲染为选项标题下方的说明行，适合放来源、结构特点等补充信息；标题本身保持简短）
+   （前端渲染为选项标题下方的说明行；支持换行，默认折叠为 3 行并可展开。前 3 行放摘要，
+   空行后放详情；标题本身保持简短）
 4. 若有推荐选项：把推荐项放在第一位，并在 label 末尾加推荐标记——中文界面用「（推荐）」，也可用
    "(Recommended)"；前端识别这些标记对推荐项做高亮渲染
 5. 若需要多选：将该问题的 multi_select 设为 true
@@ -652,13 +688,14 @@ domain/report_type 必须使用数据字典中的 code（用 list_report_types �
     tags=["知识工厂", "大纲"],
     display_name="取章节大纲",
     description=GET_CHAPTER_OUTLINE_DESCRIPTION,
+    args_schema=ChapterOutlineInput,
 )
 async def get_chapter_outline(
     domain: str,
     report_type: str,
     canonical_chapter_key: str,
     kb_id: str | None = None,
-    runtime: ToolRuntime = None,
+    runtime: Annotated[ToolRuntime, InjectedToolArg] = None,
 ) -> dict:
     """获取指定章节的结构化大纲。优先查图谱,回退 DB。
 
@@ -775,9 +812,13 @@ LIST_CHAPTER_KEYS_DESCRIPTION = """
     tags=["知识工厂", "大纲"],
     display_name="列出章节",
     description=LIST_CHAPTER_KEYS_DESCRIPTION,
+    args_schema=ChapterKeysInput,
 )
 async def list_chapter_keys(
-    domain: str, report_type: str, kb_id: str | None = None, runtime: ToolRuntime = None
+    domain: str,
+    report_type: str,
+    kb_id: str | None = None,
+    runtime: Annotated[ToolRuntime, InjectedToolArg] = None,
 ) -> list[str]:
     """列出指定领域+报告类型下所有已入库的 canonical_chapter_key。优先查图谱,回退 DB。"""
     from pisuan.services.graph_query_service import GraphQueryService
@@ -829,9 +870,13 @@ section_key 是章节节点的稳定身份；同名章节可能位于不同父�
     tags=["知识工厂", "大纲"],
     display_name="列出叶子节",
     description=LIST_LEAF_SECTIONS_DESCRIPTION,
+    args_schema=LeafSectionsInput,
 )
 async def list_leaf_sections(
-    domain: str, report_type: str, kb_id: str | None = None, runtime: ToolRuntime = None
+    domain: str,
+    report_type: str,
+    kb_id: str | None = None,
+    runtime: Annotated[ToolRuntime, InjectedToolArg] = None,
 ) -> list[dict]:
     """列出叶子章节及其稳定身份，供逐节模板查询精确定位。"""
     from pisuan.services.graph_query_service import GraphQueryService
@@ -872,6 +917,7 @@ domain/report_type 必须使用数据字典中的 code（用 list_report_types �
     tags=["知识工厂", "模板"],
     display_name="取段落模板",
     description=GET_TEMPLATES_DESCRIPTION,
+    args_schema=TemplatesInput,
 )
 async def get_templates(
     domain: str,
@@ -879,7 +925,7 @@ async def get_templates(
     canonical_chapter_key: str | None = None,
     section_key: str | None = None,
     kb_id: str | None = None,
-    runtime: ToolRuntime = None,
+    runtime: Annotated[ToolRuntime, InjectedToolArg] = None,
 ) -> list[dict]:
     """获取结构化段落模板。优先查图谱,回退 DB。回退条目带 _source 标注（对齐 get_chapter_outline）。"""
     from pisuan.services.graph_query_service import GraphQueryService
@@ -1433,13 +1479,14 @@ region_key 必填；kb_id 省略时取会话唯一启用库，多库/零库必�
     tags=["知识工厂", "区域事实"],
     display_name="查区域事实",
     description=LOOKUP_REGIONAL_FACT_DESCRIPTION,
+    args_schema=RegionalFactInput,
 )
 async def lookup_regional_fact(
     fact_type: str,
     region_key: str | None = None,
     q: str | None = None,
     kb_id: str | None = None,
-    runtime: ToolRuntime = None,
+    runtime: Annotated[ToolRuntime, InjectedToolArg] = None,
 ) -> dict:
     """从区域事实仓库查已核实（confirmed）事实（P1-2：工厂有产物、写手可消费）。"""
     fact_type = (fact_type or "").strip()

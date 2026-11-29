@@ -68,6 +68,8 @@ def test_ask_user_question_accepts_json_string_questions(monkeypatch):
 
 def test_ask_user_question_accepts_free_text_question_without_options(monkeypatch):
     assert "纯问答不提供 options" in tools.ASK_USER_QUESTION_DESCRIPTION
+    assert "一张单页表单同时展示并一次提交" in tools.ASK_USER_QUESTION_DESCRIPTION
+    assert "默认折叠为 3 行并可展开" in tools.ASK_USER_QUESTION_DESCRIPTION
 
     captured_payloads = []
     expected_answer = {"destination": "杭州"}
