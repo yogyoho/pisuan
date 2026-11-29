@@ -37,6 +37,17 @@ class TestClassifyConvergence:
         assert out[1]["classify_type"] == "formula"
         assert out[2]["classify_type"] == "legal_reference"
 
+    def test_hydro_prose_with_middle_dot_is_not_formula(self):
+        """水化学类型 Cl·SO4-Na 与行内 K=/PH= 不能把长段散文误判为公式。"""
+        svc = make_svc()
+        content = (
+            "马莲台煤矿据钻孔抽水试验，静止水位+9.62～19.05m，水位最大降深25.53～72.36m，"
+            "涌水量0.74～6.16L/s，标准单位涌水量0.0095～0.3033L/S·m，属中等富水性含水层。"
+            "平均渗透系数Kcp=0.6262m/d。据水质化验成果，水化学类型为Cl·SO4-Na型水，PH=7.8。"
+        )
+        out = svc.classify_paragraphs([{"id": "p1", "content": content}])
+        assert out[0]["classify_type"] == "prose"
+
     def test_prose_fallback_param_tags(self):
         svc = make_svc()
         # 注：_UNIT_RE 单位分支为 m3/[dha]（ASCII），不含上标 m³/h，故 fixture 用 m3/h 真实触发 measurable
@@ -90,6 +101,13 @@ class TestDualProductAndVocab:
         assert "parameter|enum|descriptive|reference" in prompt
         assert '"summary"' in prompt
         assert '"key_points"' in prompt
+
+    def test_yaml_template_matches_code_default(self):
+        """文件默认模板必须与 _PROMPT_DEFAULTS 同源，避免运行期读 YAML 时退回旧协议。"""
+        svc = make_svc()
+        assert svc._load_prompts_from_file()["template"] == svc._PROMPT_DEFAULTS["template"].strip()
+        assert '"generalized"' in svc._load_prompts_from_file()["template"]
+        assert '"template": "泛化后的模板文本"' not in svc._load_prompts_from_file()["template"]
 
     def test_normalize_coerces_invalid_type_and_counts(self):
         svc = make_svc()
@@ -266,6 +284,29 @@ class TestStructuredChannel:
         )
         assert gen["stats"]["structured"] == 0 and gen["stats"]["success"] == 1
 
+    def test_prompt_legacy_shape_falls_back_with_schema_invalid(self, monkeypatch):
+        """prompt 通道返回旧协议（template + 字符串 slots）时不得记为 success，必须落 fallback。"""
+        import asyncio
+
+        lc = FakeLCModel(err=RuntimeError("unsupported"))
+        svc = self._make_svc(monkeypatch, lc)
+        svc._structured_support["fake-model"] = False
+
+        async def legacy_call(model, prompt):
+            return '{"template": "x {{A}}", "slots": ["A"]}', {"error_type": None, "attempts": 1}
+
+        monkeypatch.setattr(svc, "_call_llm_with_retry", legacy_call)
+        resp, outcome = asyncio.run(
+            svc._generalize_text_tracked("测试内容超过二十个字符了吧啊补充更多文字", "1.1")
+        )
+        assert outcome["status"] == "fallback"
+        assert outcome["error_type"] == "schema_invalid"
+        assert outcome["attempts"] == 2
+        assert resp["metadata"]["fallback"] is True
+        assert resp["slots"] == [
+            {"name": "数值", "type": "NumericValue", "description": "自动抽取数值", "suggested_source": "文本推断"}
+        ]
+
     def test_record_outcome_counts_channel(self, monkeypatch):
         """集成验证 _record_outcome 的通道计数：fake tracked 返回带 channel 的 outcome"""
         import asyncio
@@ -354,3 +395,28 @@ class TestValidatorProseGate:
             {"id": "n1", "classify_type": "narrative", "template": {"summary": "x"}},
         ])
         assert result.passed
+
+
+class TestSelectGeneralizeTodo:
+    """?????????????? generalized ??????????"""
+
+    def test_empty_generalized_template_is_included(self):
+        """????? generalized ?? = ??????????????????"""
+        paras = [
+            {"id": "filled", "classify_type": "prose", "template": {"generalized": "x {{A}}", "slots": []}},
+            {"id": "empty", "classify_type": "prose", "template": {"generalized": "", "slots": []}},
+            {"id": "no_tmpl", "classify_type": "prose"},
+            {"id": "fallback", "classify_type": "prose", "template": {"generalized": "y", "metadata": {"fallback": True}}},
+            {"id": "heading", "classify_type": "heading", "template": {}},
+        ]
+        picked = DomainFactoryService._select_generalize_todo(paras)
+        picked_ids = [p["id"] for p in picked]
+        assert picked_ids == ["empty", "no_tmpl", "fallback"]
+
+    def test_heading_and_filled_excluded(self):
+        paras = [
+            {"id": "h", "classify_type": "heading"},
+            {"id": "filled", "classify_type": "parameter", "template": {"generalized": "z"}},
+        ]
+        picked = DomainFactoryService._select_generalize_todo(paras)
+        assert [p["id"] for p in picked] == []

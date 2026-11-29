@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any, ClassVar, Literal
 
 import aiofiles
-from pydantic import BaseModel, Field
 from pisuan.config import get_user_data_dir
 from pisuan.config.options import domain_factory_llm_opts, system_options
 from pisuan.models.chat import select_model
@@ -37,6 +36,7 @@ from pisuan.services.task_service import TaskContext, tasker
 from pisuan.utils import hashstr, normalize_chapter_key
 from pisuan.utils.datetime_utils import utc_isoformat, utc_now_naive
 from pisuan.utils.logging_config import logger
+from pydantic import BaseModel, Field
 
 
 # [pisuan-custom] spec-W1 P1-1a：泛化结构化输出 schema（type 词表与 VALID_SLOT_TYPES 同步维护）
@@ -651,13 +651,18 @@ class DomainFactoryService:
         from pisuan.knowledge.parser.unified import _markdown_to_html
         from pisuan.services.ocr_service import parse_document
 
+        parse_params = {"image_proxy_route": "domain_factory"}
         try:
-            raw_markdown = await parse_document(file_path)
+            raw_markdown = await parse_document(file_path, params=parse_params)
         except Exception as parse_error:  # noqa: BLE001
             # [pisuan-custom] bug-355 守卫：docx 病态文件诊断 + 悬空关系项修复重试（恰一次）
             from pisuan.services.docx_guard import guarded_reparse
 
-            raw_markdown = await guarded_reparse(file_path, parse_error, parse_document)
+            raw_markdown = await guarded_reparse(
+                file_path,
+                parse_error,
+                lambda path: parse_document(path, params=parse_params),
+            )
         raw_html = None  # HTML 格式，表格以 HTML 保存
         try:
             raw_html = _markdown_to_html(raw_markdown)
@@ -873,7 +878,7 @@ class DomainFactoryService:
             # 空壳 payload 不落库（C-5），template_payload 列留 NULL，读取侧 `or {}` 兜底
 
             # ========== 段落级泛化（参考源系统 pipeline.py）==========
-            # 只对散文三值段落（prose/parameter/narrative）调用 LLM 泛化；断点续跑时仅补「无模板或上一轮兜底」的段落
+            # 只对散文三值段落（prose/parameter/narrative）调用 LLM 泛化；断点续跑时仅补「无模板、模板无 generalized、或上一轮兜底」的段落
             step_ledger: dict[str, Any] = {
                 "success": 0,
                 "fallback": 0,
@@ -884,12 +889,7 @@ class DomainFactoryService:
                 "breaker_position": None,
             }
             try:
-                todo_paragraphs = [
-                    p
-                    for p in paragraphs
-                    if p.get("classify_type") in DomainFactoryService._PROSE_TYPES
-                    and (not isinstance(p.get("template"), dict) or p["template"].get("metadata", {}).get("fallback"))
-                ]
+                todo_paragraphs = self._select_generalize_todo(paragraphs)
                 skipped_count = len(paragraphs) - len(todo_paragraphs)
                 logger.info(f"泛化过滤: {len(todo_paragraphs)} 个散文段落待泛化, {skipped_count} 个段落跳过")
 
@@ -1697,6 +1697,24 @@ class DomainFactoryService:
     # [pisuan-custom] spec-W1 P1-1a 闭式槽位类型词表（prompt 枚举与 GeneralizedSlot 结构化 schema 已对齐）
     VALID_SLOT_TYPES: ClassVar[tuple[str, ...]] = ("parameter", "enum", "descriptive", "reference")
 
+    @staticmethod
+    def _select_generalize_todo(paragraphs: list[dict]) -> list[dict]:
+        """选出待泛化的散文段落：无模板、模板无 generalized、或上一轮兜底的段落。
+
+        「模板存在但 generalized 为空」是上一轮泛化失败的落库形态，必须纳入重试，
+        否则断点续跑会漏掉协议漂移时代留下的空模板段落。
+        """
+        return [
+            p
+            for p in paragraphs
+            if p.get("classify_type") in DomainFactoryService._PROSE_TYPES
+            and (
+                not isinstance(p.get("template"), dict)
+                or not (p["template"].get("generalized") or "").strip()
+                or p["template"].get("metadata", {}).get("fallback")
+            )
+        ]
+
     # [pisuan-custom] spec-W1 P1-1a：结构化输出支持探测缓存（model_name -> bool；False=已降级 prompt 通道）
     _structured_support: ClassVar[dict[str, bool]] = {}
 
@@ -1834,7 +1852,9 @@ class DomainFactoryService:
             return True
         if _re.search(r"\$\$.+?\$\$", content, _re.DOTALL):
             return True
-        if "=" in content and _re.search(r"[×÷·∑∫√π]", content):
+        # 长段散文里的水化学类型（如 Cl·SO4-Na）和行内 K=、PH= 不是公式块；
+        # 中间点号不能单独作为公式信号，且长段落一律不按公式处理。
+        if "=" in content and _re.search(r"[×÷∑∫√π]", content) and len(content) <= 200:
             return True
         # 简单公式表达式: "P=Ci/Co", "v=q/A", "Q=C×V"
         if "=" in content and _re.search(r"[/×÷^*]", content):
@@ -3452,6 +3472,18 @@ class DomainFactoryService:
 
             # 普通段落：文本长度至少 20 字符才处理（不消耗 LLM 调用，不计台账）
             if not text or len(text) < 20:
+                # 表格题注/表号等短散文段：与上方 HTML 短表格同款占位模板。
+                # 不落占位会与预提交校验互锁（generalized 为空 → COMMIT_FAILED），任务永远无法入库。
+                results[str(para.get("id") or f"p{idx + 1}")] = {
+                    "generalized": text or "[短段落，内容见 structured_blocks]",
+                    "slots": [],
+                    "metadata": {
+                        "chapter": "",
+                        "tags": [domain_label],
+                        "fallback": True,
+                        "short_paragraph": True,
+                    },
+                }
                 return
 
             raw_path = para.get("section_path") or para.get("path") or []
@@ -5337,7 +5369,9 @@ class DomainFactoryService:
         fallback_key = normalize_chapter_key(chapter_title) or chapter_title
         try:
             model = select_model(model_spec=(await system_options.get())["default_model"])
-            response = await model.call(prompt)
+            # commit 阶段必须可结束：provider 挂起时无超时会卡死整个入库流水线，
+            # 超时后走下方 except 的确定性 fallback（canonical 用归一化标题），不阻断入库
+            response = await asyncio.wait_for(model.call(prompt), timeout=180)
             text = response.content if hasattr(response, "content") else str(response)
             m = _re.search(r"\{[\s\S]*\}", text)
             if not m:

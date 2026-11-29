@@ -31,7 +31,6 @@ from pisuan.knowledge.parser.table_merge import (
 )
 from pisuan.extensions.regulation_library.table_splitter import split_table_units
 from pisuan.knowledge.parser.factory import DocumentProcessorFactory
-from pisuan.knowledge.parser.rapid_ocr import RapidOCRParser
 from pisuan.knowledge.parser.unified import _markdown_to_html
 from pisuan.storage.minio.client import get_minio_client
 from pisuan.storage.postgres.manager import pg_manager
@@ -368,6 +367,9 @@ def _inspect_pdf(path: Path) -> tuple[int, bool, list[str]]:
 
 
 async def _scan_pages_with_rapid_ocr(path: Path) -> list[str]:
+    # 重依赖 OCR 提供方惰性导入:避免知识路由导入链急切加载(导入守卫测试在册)
+    from pisuan.knowledge.parser.rapid_ocr import RapidOCRParser
+
     parser = RapidOCRParser()
     pdf = pdfium.PdfDocument(str(path))
     pages: list[str] = []
