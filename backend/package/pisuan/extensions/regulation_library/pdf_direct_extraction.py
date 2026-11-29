@@ -383,13 +383,27 @@ async def _scan_pages_with_rapid_ocr(path: Path) -> list[str]:
     return pages
 
 
+async def _resolve_engine_id(engine_id: str | None) -> str:
+    """解析本次抽取实际使用的 OCR 引擎。
+
+    未显式指定时读取「系统设置 - OCR 配置」中的默认 OCR 解析引擎，
+    与知识库上传等其它入口保持同一配置源，避免各业务线各自硬编码。
+    """
+    from pisuan.config.options import system_options
+    from pisuan.services.ocr_service import resolve_ocr_engine_id
+
+    default_engine = (await system_options.get())["default_ocr_engine"]
+    return resolve_ocr_engine_id(engine_id, default_engine)
+
+
 async def _ocr_pages_with_engine(
     path: Path,
     page_numbers: list[int],
-    engine_id: str,
+    engine_id: str | None = None,
 ) -> dict[int, str]:
     from pisuan.services.ocr_service import resolve_ocr_task_params
 
+    engine_id = await _resolve_engine_id(engine_id)
     params = await resolve_ocr_task_params({"ocr_engine": engine_id})
     processor = DocumentProcessorFactory.get_processor(
         engine_id,
@@ -405,8 +419,9 @@ async def _ocr_pages_with_engine(
             with tempfile.NamedTemporaryFile(suffix=".png") as image_file:
                 bitmap.save(image_file, format="PNG")
                 image_file.flush()
+                # 统一走基类公共入口：各引擎单图方法命名不一致(process_image/_process_image)
                 result[page_number] = await asyncio.to_thread(
-                    processor._process_image,
+                    processor.process_image,
                     image_file.name,
                     params,
                 )
@@ -421,14 +436,18 @@ async def extract_pdf_file(
     output_dir: Path,
     max_pages: int = _MAX_CANDIDATE_PAGES,
     extract_limit_rows: bool = False,
-    engine_id: str = "deepseek_ocr",
+    engine_id: str | None = None,
     candidate_pages: list[int] | None = None,
     doc_code: str | None = None,
     page_markdown_sink: dict[int, str] | None = None,
 ) -> DirectExtractReport:
-    """对任意 PDF 执行原文直连抽取，只输出候选结果和验证证据。"""
+    """对任意 PDF 执行原文直连抽取，只输出候选结果和验证证据。
+
+    ``engine_id`` 为 None 时使用系统设置中的默认 OCR 解析引擎。
+    """
     started_at = time.time()
     errors: list[str] = []
+    engine_id = await _resolve_engine_id(engine_id)
     path, kb_id, filename, doc_code = await _download_pdf(
         file_id,
         target_dir=output_dir / "pdf",
@@ -532,7 +551,7 @@ async def extract_representative_file(
     output_dir: Path,
     max_pages: int = _MAX_CANDIDATE_PAGES,
     extract_limit_rows: bool = False,
-    engine_id: str = "deepseek_ocr",
+    engine_id: str | None = None,
     candidate_pages: list[int] | None = None,
 ) -> DirectExtractReport:
     """兼容原型入口：只允许四类代表文件。"""
@@ -554,7 +573,7 @@ async def extract_representative_files(
     file_ids: list[str] | None = None,
     max_pages: int = _MAX_CANDIDATE_PAGES,
     extract_limit_rows: bool = False,
-    engine_id: str = "deepseek_ocr",
+    engine_id: str | None = None,
     candidate_pages_by_file: dict[str, list[int]] | None = None,
 ) -> list[DirectExtractReport]:
     """按四类代表文件执行直连抽取原型。"""

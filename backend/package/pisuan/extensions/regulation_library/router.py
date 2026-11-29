@@ -334,7 +334,8 @@ async def create_pdf_extract_jobs(
         str(file_id): str(doc_code)
         for file_id, doc_code in (doc_codes_payload or {}).items()
     }
-    engine_id = str(payload.get("engine_id") or "deepseek_ocr")
+    # 不指定引擎时交由 job service 读取「系统设置 - OCR 配置」的默认 OCR 解析引擎
+    engine_id = str(payload.get("engine_id") or "").strip() or None
     max_pages = int(payload.get("max_pages") or 4)
     if max_pages < 1 or max_pages > 20:
         raise HTTPException(status_code=400, detail="max_pages 必须在 1-20 之间")

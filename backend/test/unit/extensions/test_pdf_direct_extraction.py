@@ -126,3 +126,75 @@ def test_pdf_direct_extract_task_is_registered():
     assert definition.function == "run_pdf_direct_extract"
     assert definition.failure_function == "fail_pdf_direct_extract"
     assert definition.cancel_function == "cancel_pdf_direct_extract"
+
+
+async def test_resolve_engine_id_uses_system_default_ocr_engine(monkeypatch):
+    """直连抽取不得硬编码引擎：未指定时须读「系统设置 - OCR 配置」的默认值。"""
+    import pisuan.extensions.regulation_library.pdf_direct_extraction as ext
+
+    class _FakeOptions:
+        async def get(self, db=None):
+            return {"default_ocr_engine": "rapid_ocr"}
+
+    # _resolve_engine_id 在函数内 from ... import，故替换模块属性即可生效
+    monkeypatch.setattr("pisuan.config.options.system_options", _FakeOptions())
+    assert await ext._resolve_engine_id(None) == "rapid_ocr"
+    # 显式指定时以调用方为准，便于排障与重跑指定引擎
+    assert await ext._resolve_engine_id("pp_structure_v3_ocr") == "pp_structure_v3_ocr"
+
+
+async def test_resolve_engine_id_rejects_unknown_engine(monkeypatch):
+    import pytest
+
+    import pisuan.extensions.regulation_library.pdf_direct_extraction as ext
+
+    class _FakeOptions:
+        async def get(self, db=None):
+            return {"default_ocr_engine": "rapid_ocr"}
+
+    monkeypatch.setattr("pisuan.config.options.system_options", _FakeOptions())
+    with pytest.raises(ValueError, match="不支持的 OCR 引擎"):
+        await ext._resolve_engine_id("no_such_engine")
+
+
+def test_base_processor_process_image_dispatches_legacy_private_method():
+    """各引擎单图方法命名不一(process_image/_process_image)，业务侧统一走基类入口。"""
+    from pisuan.knowledge.parser.base import BaseDocumentProcessor, DocumentProcessorException
+
+    class _Legacy(BaseDocumentProcessor):
+        service_name = "legacy"
+        display_name = "Legacy"
+
+        def process_file(self, file_path, params=None):
+            return ""
+
+        def check_health(self):
+            return {"status": "healthy"}
+
+        def _process_image(self, image, params):
+            return f"legacy:{image}"
+
+    class _Missing(BaseDocumentProcessor):
+        service_name = "missing"
+        display_name = "Missing"
+
+        def process_file(self, file_path, params=None):
+            return ""
+
+        def check_health(self):
+            return {"status": "healthy"}
+
+    assert _Legacy().process_image("p.png", {}) == "legacy:p.png"
+    import pytest
+
+    with pytest.raises(DocumentProcessorException, match="未实现单图识别入口"):
+        _Missing().process_image("p.png", {})
+
+
+def test_rapid_ocr_exposes_public_process_image_entry():
+    """RapidOCR 提供的是公共 process_image，抽取侧不得再调私有 _process_image。"""
+    from pisuan.knowledge.parser.rapid_ocr import RapidOCRParser
+
+    parser = RapidOCRParser()
+    assert callable(getattr(parser, "process_image", None))
+    assert not hasattr(parser, "_process_image")

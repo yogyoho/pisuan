@@ -74,6 +74,22 @@ class BaseDocumentProcessor(ABC):
         """
         pass
 
+    def process_image(self, image: Any, params: dict[str, Any] | None = None) -> str:
+        """识别单张图片并返回文本。
+
+        各 parser 的历史方法命名并不统一（``process_image`` / ``_process_image``），
+        且并非所有引擎都实现了单图入口。业务代码（如原文直连抽取逐页 OCR）不应
+        直接触达私有方法名，统一经由本入口分发，缺失实现时抛出明确错误而非
+        ``AttributeError``。
+        """
+        for method_name in ("_process_image", "_recognize_image"):
+            method = getattr(self, method_name, None)
+            if callable(method):
+                return method(image, params or {})
+        raise DocumentProcessorException(
+            f"OCR 引擎 {self.get_service_name() or type(self).__name__} 未实现单图识别入口"
+        )
+
     def get_service_name(self) -> str:
         """返回 parser 声明的稳定服务标识。"""
         return self.service_name

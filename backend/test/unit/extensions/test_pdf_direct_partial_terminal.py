@@ -94,8 +94,12 @@ async def test_extract_pdf_file_isolates_per_page_failure(monkeypatch, tmp_path)
     def fake_inspect(path):
         return 3, True, ["表1 水质指标 COD 20 mg/L", "表2 报废页 COD 20 mg/L", "表3 水质指标 COD 15 mg/L"]
 
-    async def fake_ocr(path, pages, engine_id):
+    async def fake_ocr(path, pages, engine_id=None):
         return {p: f"OCR {p}" for p in pages}
+
+    async def fake_resolve_engine(engine_id):
+        # 本用例只验证页级失败隔离，不依赖系统设置里的默认引擎
+        return engine_id or "rapid_ocr"
 
     call_log: list[int] = []
 
@@ -132,6 +136,7 @@ async def test_extract_pdf_file_isolates_per_page_failure(monkeypatch, tmp_path)
 
     monkeypatch.setattr(ext, "_download_pdf", fake_download)
     monkeypatch.setattr(ext, "_inspect_pdf", fake_inspect)
+    monkeypatch.setattr(ext, "_resolve_engine_id", fake_resolve_engine)
     monkeypatch.setattr(ext, "_ocr_pages_with_engine", fake_ocr)
     monkeypatch.setattr(ext, "extract_table_candidates", fake_table_candidates)
     monkeypatch.setattr(ext, "extract_clause_candidates", fake_clause_candidates)

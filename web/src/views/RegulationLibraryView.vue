@@ -364,10 +364,10 @@ const createDirectJobs = async (fileIds) => {
 
   directCreating.value = true
   try {
+    // 不传 engine_id：由后端读取「系统设置 - OCR 配置」的默认 OCR 解析引擎
     await regulationApi.createPdfExtractJobs({
       file_ids: [...fileIds],
       doc_codes: docCodes,
-      engine_id: 'deepseek_ocr',
       max_pages: 4
     })
     message.success('原文直连抽取任务已提交，可在「任务记录」中查看进度')
@@ -457,10 +457,11 @@ const retryDirectJob = async (job) => {
   if (directCreating.value) return
   directCreating.value = true
   try {
+    // 重跑沿用原任务引擎；原任务缺失引擎时交给后端默认，不再回退硬编码值
     await regulationApi.createPdfExtractJobs({
       file_ids: [job.file_id],
       doc_codes: { [job.file_id]: job.doc_code },
-      engine_id: job.engine_id || 'deepseek_ocr',
+      engine_id: job.engine_id || undefined,
       max_pages: 4
     })
     message.success('重试任务已提交，可在本列表查看进度')

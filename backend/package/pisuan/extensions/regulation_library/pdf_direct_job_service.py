@@ -33,11 +33,14 @@ async def create_pdf_extract_jobs(
     file_ids: list[str],
     operator: str,
     tasker: Tasker,
-    engine_id: str = "deepseek_ocr",
+    engine_id: str | None = None,
     max_pages: int = 4,
     doc_codes: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
-    """为规范 PDF 创建直连抽取任务；每个文件一个 job 和一个 durable task。"""
+    """为规范 PDF 创建直连抽取任务；每个文件一个 job 和一个 durable task。
+
+    ``engine_id`` 为 None 时读取「系统设置 - OCR 配置」的默认 OCR 解析引擎。
+    """
     await ensure_schema()
     normalized_file_ids = [file_id.strip() for file_id in file_ids]
     if not normalized_file_ids or any(not file_id for file_id in normalized_file_ids):
@@ -47,6 +50,10 @@ async def create_pdf_extract_jobs(
 
     created: list[dict[str, Any]] = []
     async with pg_manager.get_async_session_context() as session:
+        from pisuan.config.options import system_options
+        from pisuan.services.ocr_service import resolve_ocr_engine_id
+
+        engine_id = resolve_ocr_engine_id(engine_id, (await system_options.get(session))["default_ocr_engine"])
         for file_id in normalized_file_ids:
             active = await session.scalar(
                 text(
