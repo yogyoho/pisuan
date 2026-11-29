@@ -1,0 +1,198 @@
+# localized 未提交语义改动盘点（Task 0 回流前审计）
+# 树: C:\workspace\pisuan-localized  分支: pisuan-localized
+# 日期: 2026-11-08  性质: 只读盘点（本文件为唯一写入物）
+# 背景: HEAD 为机械改名提交（5db8f4223），任何未提交 diff 均为越过改名层的直接改动。
+# 批次主题（据 changelog 未提交段）: 2026-11-07 无网离线交付批次——品牌词/断链清扫、
+# 种子脚本去个人化、运行时外链图标本地化、落地页指标横条删除、测试前缀中性化。
+
+分类: A=必须回流(语义) B=簿记(.wolf) C=本地环境(不入库) D=删除类待裁定 E=未跟踪资产(随 A 回流)
+
+════════ 1. git status --short 全量清单 + 分类 ════════
+
+ M  .env.template                                              [A] 种子凭据 PISUAN_SEED_* 键位说明（7 行注释块）
+ M  .wolf/anatomy.md                                           [B]
+ M  .wolf/buglog.json                                          [B]
+ M  .wolf/cerebrum.md                                          [B]
+ M  .wolf/memory.md                                            [B]
+ D  LICENSE                                                    [D] 见 §3
+ D  README.en.md                                               [D] 见 §3
+ M  README.md                                                  [A] 品牌替换+断链清扫：去徽章/赞助商/Star横幅/截图/贡献者图/StarHistory/许可证段，文档导航改仓内相对路径，链接重指 yogyoho/pisuan，去"魔搭 skill"与"多租户"措辞
+ M  backend/package/pisuan/config/static/info.template.yaml    [A] branding.name HyIntelliAgent→CoalAgent、title 改矿山工程设计报告；actions 删文档中心/提交Issue/开发路线图三项（仅留演示视频）
+ M  backend/package/pisuan/models/providers/service.py         [A] USER_UID_SIGNATURE_SECRET 报错文案去掉上游文档 URL
+ M  backend/scripts/seed_initial_users.py                      [A] 硬编码个人账号(zwj/张文杰/手机号/zwj12138/yuxi123456)改为 PISUAN_SEED_* env 读取，默认值中性化(admin/系统管理员/pisuan123456)
+ M  backend/test/integration/services/test_live_api_cleanup_run_rows.py [A] 测试夹具前缀 YUXI-TEST-ordinary→PISUAN-TEST-ordinary
+ M  docs/.vitepress/config.mts                                 [A] socialLinks/editLink 重指 github.com/yogyoho/pisuan
+ M  docs/.vitepress/theme/components/PisuanHome.vue            [A] GITHUB 常量与 clone 指引重指 yogyoho/pisuan
+ M  docs/advanced/configuration.md                             [A] options.py 链接重指 yogyoho/pisuan
+ M  docs/advanced/deployment.md                                [A] docker-compose.yml 链接重指 yogyoho/pisuan
+ M  docs/advanced/knowledge-base-api.md                        [A] 5 条"相关入口"上游链接重指 yogyoho/pisuan
+ M  docs/advanced/knowledge-base-graph.md                      [A] 5 条链接重指 yogyoho/pisuan
+ M  docs/advanced/langfuse-integration.md                      [A] 3 条链接重指 yogyoho/pisuan
+ M  docs/advanced/sandbox-operations.md                        [A] 删除"相关入口"整节（上游链接）
+ M  docs/agents/agent-backend-development.md                   [A] 删除"源码和测试"整节（上游链接清单）
+ M  docs/agents/agent-evaluation.md                            [A] 删除"实现入口"段（上游链接）
+ M  docs/agents/agents-config.md                               [—] 内容 diff 为空：仅行尾符幻影状态（autocrlf），无语义改动，无需回流
+ M  docs/agents/mcp-integration.md                             [A] builtin.py 链接重指
+ M  docs/agents/middleware.md                                  [A] 2 处链接重指
+ M  docs/agents/skills-management.md                           [A] 8 处链接重指
+ M  docs/agents/subagents-management.md                        [A] 3 处链接重指
+ M  docs/agents/tools-system.md                                [A] 1 处链接重指
+ M  docs/develop-guides/changelog.md                           [A] 追加"pisuan 定制增量（2026-11-07）"整段批次记录（13 行）
+ M  docs/develop-guides/contributing.md                        [A] 全文上游链接(clone/Issues/Discussions/模板/Actions)重指 yogyoho/pisuan
+ M  docs/develop-guides/roadmap.md                             [A] Issues 链接重指（2 处）
+ M  docs/develop-guides/upstream-sync-guide.md                 [A] 残余口径表 9-26→7 项收敛注记、批次口径新增"残余报告口径（2026-11-07 交付批次）"节、库名迁移注记（3 处哨兵行随行更新）
+ M  docs/index.md                                              [A] 删除 Zread/DeepWiki 镜像链接段
+ M  docs/intro/model-config.md                                 [A] builtin.py 链接重指
+ M  docs/intro/project-overview.md                             [A] ARCHITECTURE/compose 链接重指
+ M  docs/intro/quick-start.md                                  [A] 删除"获取代码"clone 节（上游仓库指引），标题重编号
+ M  docs/mechanisms/agent-request-queue.md                     [A] 3 处链接重指
+ M  docs/mechanisms/agent-runtime.md                           [A] 7 处链接重指
+ M  docs/mechanisms/context-compression.md                     [A] 删除"源码定位与验证"整节（上游链接+验证清单）
+ M  docs/mechanisms/knowledge-base.md                          [A] 12 处链接重指
+ M  docs/mechanisms/sandbox.md                                 [A] 删除"源码定位与验证"整节
+ M  packages/pisuan-cli/pyproject.toml                         [A] authors Wenjie Zhang→pisuan；删除 [project.urls] 三条上游仓库链接
+ D  scripts/apply_pisuan_rename.py                             [D] 见 §3
+ D  scripts/sync-upstream.ps1                                  [D] 见 §3
+ D  scripts/sync-upstream.sh                                   [D] 见 §3
+ D  scripts/test_apply_pisuan_rename.py                        [D] 见 §3
+ M  web/src/components/modals/BenchmarkGenerateModal.vue       [A] 移除上游评估文档"使用说明"链接+孤儿样式
+ M  web/src/components/modals/BenchmarkUploadModal.vue         [A] 同上
+ M  web/src/components/model-management/ModelProviderManagePanel.vue [A] 移除 fluxionai 注册推广链接
+ M  web/src/stores/info.js                                     [A] 兜底 actions 删"文档中心/提交反馈"（上游链接）
+ M  web/src/utils/kb_utils.js                                  [A] 知识库品牌图标 ICON_BASE 从 npmmirror CDN 改本地 /kb-icons（无网交付）
+ M  web/src/utils/pixelAvatar.js                               [A] generateAgentAvatar 从 api.dicebear.com 外网 API 改本地 12 张 /agent-avatars/ seed 哈希取图；抽出 seedHash 复用
+ M  web/src/views/GeneralOverviewView.vue                      [A] 删除"进入通用域"按钮（仅留环评域入口）
+ M  web/src/views/HomeView.vue                                 [A] 注释去上游指称（"参考上游 Yuxi HomeView 实现"→"[pisuan-custom]"）
+ M  web/src/views/HomeViewV2.vue                               [A] 删除"5 步加工"指标横条整段（lp-metrics 模板+metrics 数组+4 个 icon import+全部关联 CSS）；badge 文案微调（"智能写作平台"→"智能写智能体"）；"多个写手"→"多个写手智能体"
+?? web/public/agent-avatars/                                  [E] 见 §4 —— 12 张 SVG
+?? web/public/kb-icons/                                       [E] 见 §4 —— 2 张 SVG
+
+════════ 2. diff --stat（54 文件，+192/-1856）════════
+
+ .env.template                                      |   7 +
+ .wolf/anatomy.md                                   |  12 +
+ .wolf/buglog.json                                  |   2 +-
+ .wolf/cerebrum.md                                  |  21 ++
+ .wolf/memory.md                                    |   7 +
+ LICENSE                                            |  21 --
+ README.en.md                                       | 335 -------------------
+ README.md                                          | 230 +------------
+ .../pisuan/config/static/info.template.yaml        |  14 +-
+ backend/package/pisuan/models/providers/service.py |   3 +-
+ backend/scripts/seed_initial_users.py              |  17 +-
+ .../services/test_live_api_cleanup_run_rows.py     |   2 +-
+ docs/.vitepress/config.mts                         |   6 +-
+ docs/.vitepress/theme/components/PisuanHome.vue    |   4 +-
+ docs/advanced/configuration.md                     |   2 +-
+ docs/advanced/deployment.md                        |   2 +-
+ docs/advanced/knowledge-base-api.md                |  10 +-
+ docs/advanced/knowledge-base-graph.md              |  10 +-
+ docs/advanced/langfuse-integration.md              |   6 +-
+ docs/advanced/sandbox-operations.md                |   7 -
+ docs/agents/agent-backend-development.md           |  13 +-
+ docs/agents/agent-evaluation.md                    |   2 -
+ docs/agents/mcp-integration.md                     |   2 +-
+ docs/agents/middleware.md                          |   4 +-
+ docs/agents/skills-management.md                   |   2 +-
+ docs/agents/subagents-management.md                |   2 +-
+ docs/agents/tools-system.md                        |   2 +-
+ docs/develop-guides/changelog.md                   |  13 +
+ docs/develop-guides/contributing.md                |  26 +-
+ docs/develop-guides/roadmap.md                     |   4 +-
+ docs/develop-guides/upstream-sync-guide.md         |  22 +-
+ docs/index.md                                      |   6 -
+ docs/intro/model-config.md                         |   2 +-
+ docs/intro/project-overview.md                     |   2 +-
+ docs/intro/quick-start.md                          |  10 +-
+ docs/mechanisms/agent-request-queue.md             |   2 +-
+ docs/mechanisms/agent-runtime.md                   |  14 +-
+ docs/mechanisms/context-compression.md             |  13 -
+ docs/mechanisms/knowledge-base.md                  |  24 +-
+ docs/mechanisms/sandbox.md                         |  12 -
+ packages/pisuan-cli/pyproject.toml                 |   7 +-
+ scripts/apply_pisuan_rename.py                     | 353 --------------------
+ scripts/sync-upstream.ps1                          | 105 ------
+ scripts/sync-upstream.sh                           |  99 ------
+ scripts/test_apply_pisuan_rename.py                | 363 ---------------------
+ .../components/modals/BenchmarkGenerateModal.vue   |  22 +-
+ web/src/components/modals/BenchmarkUploadModal.vue |  22 +-
+ .../model-management/ModelProviderManagePanel.vue  |   9 +-
+ web/src/stores/info.js                             |  11 +-
+ web/src/utils/kb_utils.js                          |   4 +-
+ web/src/utils/pixelAvatar.js                       |  24 +-
+ web/src/views/GeneralOverviewView.vue              |   7 -
+ web/src/views/HomeView.vue                         |   2 +-
+ web/src/views/HomeViewV2.vue                       | 125 +------
+
+（.wolf/** 与 LICENSE/README.en.md/scripts/** 的删除不计入 A 类回流。）
+
+════════ 3. D 类删除核对（6 文件）════════
+
+localized 删除来源（git log -1）:
+  LICENSE                        → 5db8f4223 机械改名层提交（交付时本地删除）
+  README.en.md                   → 5db8f4223 机械改名层提交（交付时本地删除）
+  scripts/apply_pisuan_rename.py → c8459a2be 改名脚本哨兵修复（历史有效提交）
+  scripts/sync-upstream.ps1      → 5db8f4223 机械改名层提交
+  scripts/sync-upstream.sh       → 5db8f4223 机械改名层提交
+  scripts/test_apply_pisuan_rename.py → e52bda2f4 残余口径同步（历史有效提交）
+
+custom 树 (C:\workspace\pisuan) 存在性核对:
+  EXISTS  C:/workspace/pisuan/LICENSE
+  EXISTS  C:/workspace/pisuan/README.en.md
+  EXISTS  C:/workspace/pisuan/scripts/apply_pisuan_rename.py
+  EXISTS  C:/workspace/pisuan/scripts/sync-upstream.ps1
+  EXISTS  C:/workspace/pisuan/scripts/sync-upstream.sh
+  EXISTS  C:/workspace/pisuan/scripts/test_apply_pisuan_rename.py
+
+结论: 6/6 全部存在于 custom 树，无标红项。localized 删除属本地交付清理
+（无网交付快照不含英文 README/许可证/改名与同步工具），官方同步链重建时会回来。
+changelog 批次注记"本目录即交付源，sync-dev 再生流程暂停"与此一致。
+裁定建议（非本任务决定）: D 类不回流；若用户裁定交付态永久去除 LICENSE/README.en.md，
+应在 custom 树以显式提交处理，而非留在 localized 未提交区。
+
+════════ 4. E 类未跟踪资产引用性核对 ════════
+
+文件清单（14 张 SVG）:
+  web/public/agent-avatars/: agent-avatar-1.svg … agent-avatar-12.svg（12 张）
+  web/public/kb-icons/: dify-color.svg, notion.svg（2 张）
+
+引用证据:
+  [未提交 diff 引用]（两条代码引用即资产存在的前提）:
+    web/src/utils/pixelAvatar.js  +  return `/agent-avatars/agent-avatar-${index}.svg`
+    web/src/utils/kb_utils.js     +  const ICON_BASE = '/kb-icons'
+  [HEAD 引用]: git grep "agent-avatars|kb-icons" HEAD 全树 → 零命中
+    （HEAD 上 pixelAvatar 仍指向 api.dicebear.com、kb_utils 仍指向 npmmirror CDN，
+     即 HEAD 现状未引用也未包含这些资产）
+
+结论: E 类与 A 类 pixelAvatar.js / kb_utils.js 是同一语义改动的代码+资产两半，
+必须随该两文件一起回流 custom 树（custom 树 web/public 下两目录也不存在——已核实）。
+仅回流代码不回流资产 → 页面头像/知识库品牌图标 404；仅回流资产不回流代码 → 资产
+无人引用且 HEAD 重建 localized 后双双丢失。
+
+════════ 5. C 类备注 ════════
+
+.env 存在且被 .gitignore:17 忽略，不出现在 status。changelog 批次记录含
+"POSTGRES_DB=yuxi_know → pisuan（ALTER DATABASE 停机窗口迁移）"，该改动落在
+.env + 数据库本体，属运行时本地环境（C 类），不回流；新环境凭 .env.template（A 类，
+已随本批次补种子键位说明）初始化。
+
+════════ 6. 分类汇总 ════════
+
+  A 必须回流: 46 项（backend 4、web 9、packages 1、.env.template 1、docs 30、README 1）
+              ── 外加 E 类 14 张 SVG 资产随 web 2 文件同行
+  B 簿记:      4 项（.wolf/**）
+  C 本地环境:  1 项（.env，gitignored，仅备注）
+  D 删除待裁定: 6 项（全部在 custom 树存在，无标红；建议不回流）
+  幻影状态:    1 项（docs/agents/agents-config.md，内容 diff 为空，行尾符幻影，无需处理）
+
+════════ 7. 待人工判断 ════════
+
+  1. docs/develop-guides/upstream-sync-guide.md 兼具 A（批次口径新节，语义）与哨兵行
+     行内更新（<!-- rename-keep --> 自描述行，其内容描述改名层自身）。回流时应整体
+     回流——custom 树形态为 yuxi 文件名/词形，哨兵行内文需按 custom 语境还原（例如
+     "9-26 清单"在 custom 树是否仍指同一口径表），不宜机械照搬。
+  2. docs/develop-guides/changelog.md 的批次段含一行明确描述 localized 树交付机制
+     （"本目录即交付源，sync-dev 再生流程暂停"），回流到 custom 后该表述与 custom
+     树身份（工程主树）不完全一致，回流措辞需微调或保留原样由用户裁定。
+  3. LICENSE 删除：无网交付快照去除 MIT 许可证文本。若交付态须长期保持，正确做法
+     是在 custom 树显式决策后提交删除，而非依赖 localized 未提交区。

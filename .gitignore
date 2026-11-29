@@ -114,3 +114,6 @@ deploy/pisuan-offline-*/
 deploy/pisuan-offline-work/
 pisuan-localized.zip
 .tmp/
+.pnpm-store/
+.backport-tmp/
+*.bak2
