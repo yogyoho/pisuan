@@ -437,8 +437,9 @@ def test_slim_docx_preserves_embedded_image_bytes_and_markdown_position(
 ) -> None:
     uploaded_images: list[bytes] = []
 
-    def _capture_upload(image_data, filename, bucket_name, object_prefix):
+    def _capture_upload(image_data, filename, bucket_name, object_prefix, proxy_route="kb"):
         del filename, bucket_name, object_prefix
+        assert proxy_route == "kb"
         uploaded_images.append(image_data)
         return "https://example.test/docx-image.png"
 
@@ -522,7 +523,8 @@ def test_convert_with_docling_reinserts_image_links_in_document_order(
     )
     uploaded_images: list[bytes] = []
 
-    def _fake_upload_image_to_minio(image_data, filename, bucket_name, object_prefix):
+    def _fake_upload_image_to_minio(image_data, filename, bucket_name, object_prefix, proxy_route="kb"):
+        assert proxy_route == "kb"
         uploaded_images.append(image_data)
         return f"https://example.test/{len(uploaded_images)}.png"
 
@@ -582,6 +584,78 @@ def test_python_docx_fallback_preserves_heading_levels(tmp_path: Path) -> None:
     assert "# 一级标题" in markdown
     assert "## 二级标题" in markdown
     assert "正文内容" in markdown
+
+
+def test_python_docx_fallback_keeps_table_rows_contiguous(tmp_path: Path) -> None:
+    """兜底 Markdown 的表格行之间不能插空行，否则下游会按单行表格或普通段落解析。"""
+    file_path = tmp_path / "table.docx"
+    document = Document()
+    table = document.add_table(rows=3, cols=2)
+    table.cell(0, 0).text = "名称"
+    table.cell(0, 1).text = "数值"
+    table.cell(1, 0).text = "规模"
+    table.cell(1, 1).text = "9.2"
+    table.cell(2, 0).text = "单位"
+    table.cell(2, 1).text = "Mt/a"
+    document.save(str(file_path))
+
+    markdown = parser_unified._convert_docx_with_python_docx(file_path)
+    lines = markdown.splitlines()
+    start = next(index for index, line in enumerate(lines) if line.startswith("|"))
+
+    assert lines[start].startswith("| 名称")
+    assert lines[start + 1].startswith("| ---")
+    assert lines[start + 2].startswith("| 规模")
+
+
+def test_python_docx_fallback_preserves_body_order(tmp_path: Path) -> None:
+    """兜底必须按正文顺序交替输出段落和表格，不能先把所有表格堆到文末。"""
+    file_path = tmp_path / "body_order.docx"
+    document = Document()
+    document.add_paragraph("表格之前")
+    table = document.add_table(rows=2, cols=2)
+    table.cell(0, 0).text = "名称"
+    table.cell(0, 1).text = "数值"
+    table.cell(1, 0).text = "规模"
+    table.cell(1, 1).text = "9.2"
+    document.add_paragraph("表格之后")
+    document.save(str(file_path))
+
+    markdown = parser_unified._convert_docx_with_python_docx(file_path)
+
+    assert markdown.index("表格之前") < markdown.index("| 名称")
+    assert markdown.index("| 名称") < markdown.index("表格之后")
+
+
+def test_domain_factory_image_proxy_route() -> None:
+    assert (
+        parser_unified._build_image_proxy_url("unknown/kb-images/a.png", "domain_factory")
+        == "/api/domain-factory/images/unknown/kb-images/a.png"
+    )
+
+
+def test_convert_with_docling_passes_domain_factory_proxy_route(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file_path = tmp_path / "etl.docx"
+    file_path.write_bytes(b"fake docx")
+    image = base64.b64encode(b"image data").decode()
+    fake_doc = SimpleNamespace(
+        pictures=[SimpleNamespace(image=SimpleNamespace(uri=f"data:image/png;base64,{image}"))],
+        export_to_markdown=lambda: "before\n<!-- image -->\nafter",
+    )
+    captured: list[str] = []
+
+    def _capture_route(_data, _filename, _bucket, _prefix, proxy_route="kb"):
+        captured.append(proxy_route)
+        return "/api/domain-factory/images/unknown/kb-images/x.png"
+
+    monkeypatch.setattr(parser_unified, "_convert_office_document", lambda _path: fake_doc)
+    monkeypatch.setattr(parser_unified, "_upload_image_to_minio", _capture_route)
+
+    parser_unified._convert_with_docling(file_path, params={"image_proxy_route": "domain_factory"})
+
+    assert captured == ["domain_factory"]
 
 
 @pytest.mark.parametrize(

@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import aiofiles
 from markdownify import markdownify as md_convert
@@ -314,10 +315,23 @@ def _resolve_ocr_engine_params(params: dict | None) -> tuple[str, dict[str, Any]
     return engine, processor_params
 
 
-def _upload_image_to_minio(image_data: bytes, filename: str, bucket_name: str, object_prefix: str) -> str:
-    """上传图片到 MinIO，返回经后端鉴权代理访问的 URL。"""
+def _build_image_proxy_url(object_name: str, proxy_route: str = "kb") -> str:
+    """按解析入口选择图片代理路由：知识库图片走 KB 鉴权，ETL 图片走领域工厂鉴权。"""
+    if proxy_route == "domain_factory":
+        return f"/api/domain-factory/images/{quote(object_name, safe='/')}"
     from pisuan.knowledge.utils.kb_utils import build_kb_image_proxy_url
 
+    return build_kb_image_proxy_url(object_name)
+
+
+def _upload_image_to_minio(
+    image_data: bytes,
+    filename: str,
+    bucket_name: str,
+    object_prefix: str,
+    proxy_route: str = "kb",
+) -> str:
+    """上传图片到 MinIO，返回经后端鉴权代理访问的 URL。"""
     minio_client = get_minio_client()
     minio_client.ensure_bucket_exists(bucket_name)
 
@@ -330,7 +344,7 @@ def _upload_image_to_minio(image_data: bytes, filename: str, bucket_name: str, o
         object_name=object_name,
         data=image_data,
     )
-    return build_kb_image_proxy_url(object_name)
+    return _build_image_proxy_url(object_name, proxy_route)
 
 
 def _parse_data_uri(data_uri: str) -> tuple[bytes, str]:
@@ -345,6 +359,7 @@ def _convert_with_docling(file_path: Path, params: dict | None = None) -> str:
     """使用 Docling Slim 将 Office 文件转换为 Markdown。"""
     params = params or {}
     image_bucket, image_prefix = _resolve_image_storage_params(params)
+    proxy_route = str(params.get("image_proxy_route") or "kb")
 
     with _docling_office_lock:
         doc = _convert_office_document(file_path)
@@ -358,7 +373,9 @@ def _convert_with_docling(file_path: Path, params: dict | None = None) -> str:
                 try:
                     image_data, mime_type = _parse_data_uri(uri)
                     filename = f"image_{int(time.time() * 1000000)}.{mime_type.split('/')[-1]}"
-                    url = _upload_image_to_minio(image_data, filename, image_bucket, image_prefix)
+                    url = _upload_image_to_minio(
+                        image_data, filename, image_bucket, image_prefix, proxy_route
+                    )
                     replacements.append(f"![{filename}]({url})")
                 except Exception as e:  # noqa: BLE001
                     logger.error(f"上传图片失败 {filename}: {e}")
@@ -477,35 +494,41 @@ def _markdown_heading_prefix(style_name: str | None) -> str:
 def _convert_docx_with_python_docx(file_path: Path) -> str:
     """使用 python-docx 解析 DOCX（Docling 失败时兜底）。"""
     from docx import Document
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
 
     document = Document(str(file_path))
     blocks: list[str] = []
 
-    for para in document.paragraphs:
-        text = para.text.strip()
-        if text:
-            prefix = _markdown_heading_prefix(para.style.name if para.style else None)
-            blocks.append(f"{prefix}{text}")
-
-    for table in document.tables:
-        rows: list[list[str]] = []
-        for row in table.rows:
-            cells = [cell.text.strip().replace("\n", " ") for cell in row.cells]
-            if any(cells):
-                rows.append(cells)
-
-        if not rows:
+    for item in document.iter_inner_content():
+        if isinstance(item, Paragraph):
+            text = item.text.strip()
+            if text:
+                prefix = _markdown_heading_prefix(item.style.name if item.style else None)
+                blocks.append(f"{prefix}{text}")
             continue
 
-        header = rows[0]
-        blocks.append(f"| {' | '.join(header)} |")
-        blocks.append(f"| {' | '.join(['---'] * len(header))} |")
+        if isinstance(item, Table):
+            rows: list[list[str]] = []
+            for row in item.rows:
+                cells = [cell.text.strip().replace("\n", " ") for cell in row.cells]
+                if any(cells):
+                    rows.append(cells)
 
-        for row in rows[1:]:
-            normalized_row = row + [""] * (len(header) - len(row))
-            blocks.append(f"| {' | '.join(normalized_row[: len(header)])} |")
+            if not rows:
+                continue
 
-        blocks.append("")
+            header = rows[0]
+            table_lines = [
+                f"| {' | '.join(header)} |",
+                f"| {' | '.join(['---'] * len(header))} |",
+            ]
+
+            for row in rows[1:]:
+                normalized_row = row + [""] * (len(header) - len(row))
+                table_lines.append(f"| {' | '.join(normalized_row[: len(header)])} |")
+
+            blocks.append("\n".join(table_lines))
 
     return "\n\n".join(blocks).strip()
 
