@@ -6,6 +6,9 @@ from typing import Any
 
 _WRAPPER_OPTION_KEYS = ("item", "items", "options", "list", "choices", "data")
 _WRAPPER_QUESTION_KEYS = ("questions", "items", "item", "list", "data")
+_SLOT_TEXT_FIELDS = ("unit", "example", "help", "origin", "confidence")
+_SLOT_TEXT_LIMITS = {"unit": 120, "example": 120, "help": 500, "origin": 120, "confidence": 120}
+_SLOT_VALUE_LIMIT = 500
 
 
 def _normalize_collection(
@@ -129,6 +132,19 @@ def normalize_questions(raw_questions: Any, default_question_id_prefix: str = "q
         operation = item.get("operation")
         if isinstance(operation, str) and operation.strip():
             normalized_question["operation"] = operation.strip()
+
+        kind = str(item.get("kind") or "").strip().lower()
+        if kind == "slot":
+            normalized_question["kind"] = kind
+            normalized_question["required"] = _parse_bool(item.get("required"), True)
+            normalized_question["wide"] = _parse_bool(item.get("wide"), False)
+            for key in _SLOT_TEXT_FIELDS:
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    normalized_question[key] = value.strip()[: _SLOT_TEXT_LIMITS[key]]
+            prefilled = item.get("value")
+            if prefilled is not None and str(prefilled).strip():
+                normalized_question["value"] = str(prefilled).strip()[:_SLOT_VALUE_LIMIT]
 
         questions.append(normalized_question)
 

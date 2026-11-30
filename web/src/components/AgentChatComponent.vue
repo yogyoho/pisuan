@@ -239,10 +239,19 @@
                 :class="{ 'has-tool-approval': currentToolApprovalVisible }"
               >
                 <HumanApprovalModal
-                  :visible="currentApprovalModalVisible"
+                  :visible="currentApprovalModalVisible && approvalState.kind !== 'slot_form'"
                   :questions="currentApprovalQuestions"
                   :kind="approvalState.kind"
                   :action-requests="approvalState.actionRequests"
+                  @submit="handleQuestionSubmit"
+                  @cancel="handleQuestionCancel"
+                />
+
+                <SlotFormDialog
+                  :visible="currentApprovalModalVisible && approvalState.kind === 'slot_form'"
+                  :questions="currentApprovalQuestions"
+                  :form="approvalState.form"
+                  :form-key="currentApprovalFormKey"
                   @submit="handleQuestionSubmit"
                   @cancel="handleQuestionCancel"
                 />
@@ -908,6 +917,7 @@ import { MessageProcessor } from '@/utils/messageProcessor'
 import dayjs, { parseToShanghai } from '@/utils/time'
 import { agentApi, threadApi } from '@/apis'
 import HumanApprovalModal from '@/components/HumanApprovalModal.vue'
+import SlotFormDialog from '@/components/SlotFormDialog.vue'
 import { extractPendingInterrupt, useApproval } from '@/composables/useApproval'
 import { useAgentThreadState, IDLE_QUEUE_SNAPSHOT } from '@/composables/useAgentThreadState'
 import { useAgentRunStream } from '@/composables/useAgentRunStream'
@@ -1976,6 +1986,15 @@ const currentApprovalModalVisible = computed(
 const currentApprovalQuestions = computed(() =>
   currentApprovalModalVisible.value ? approvalState.questions : []
 )
+const currentApprovalFormKey = computed(() => {
+  if (!currentApprovalModalVisible.value) return ''
+  if (approvalState.interruptedRunId) return approvalState.interruptedRunId
+  return [
+    approvalState.threadId,
+    approvalState.status,
+    ...approvalState.questions.map((question) => question.questionId)
+  ].join('|')
+})
 const currentToolApprovalVisible = computed(
   () => currentApprovalModalVisible.value && approvalState.kind === 'tool_approval'
 )

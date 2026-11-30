@@ -897,12 +897,15 @@ def _build_ask_user_question_payload(payload: dict, thread_id: str) -> dict[str,
         ]
 
     source = str(payload.get("source") or payload.get("tool_name") or "interrupt")
-
-    return {
+    result = {
         "questions": questions,
         "source": source,
         "thread_id": thread_id,
     }
+    form = payload.get("form")
+    if isinstance(form, dict) and form:
+        result["form"] = _json_safe(form)
+    return result
 
 
 def _build_tool_approval_payload(payload: dict, thread_id: str) -> dict[str, Any] | None:
