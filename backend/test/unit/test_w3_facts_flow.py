@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "package"))
 
+from pisuan.services.domain_factory_region import attribution_scope_key  # noqa: E402
 from pisuan.services.domain_factory_service import DomainFactoryService  # noqa: E402
 
 
@@ -36,6 +37,9 @@ class FakeRepo:
         for k, v in data.items():
             setattr(self.task, k, v)
         return self.task
+
+    async def resolve_attribution_key(self, kb_id, region_key, scope, project_name):
+        return attribution_scope_key(kb_id, region_key, scope, project_name)
 
     async def insert_regional_fact(self, **kw):
         for f in self.facts:
@@ -153,17 +157,147 @@ class TestConfirmRegionCascade:
         assert result["region_key"] == "hengcheng"
         assert all("scope" not in p for p in repo.task_updates)  # scope=None 路径不写任务 scope
 
+    def test_region_key_only_compatibility_allowed(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", "hengcheng", None))
+        assert "error" not in result
+        assert result["region_key"] == "hengcheng"
+        assert all("scope" not in p for p in repo.task_updates)
+
+    def test_unregistered_region_key_requires_label(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", "new-mine", "universal"))
+        assert "error" in result
+        assert repo.task_updates == []
+
+    def test_omitted_scope_inherits_existing_project(self):
+        repo = FakeRepo()
+        repo.task.scope = "project"
+        repo.task.project_name = "伊泰煤矿"
+        repo.task.region_key = "hengcheng"
+        repo.task.region_label = "横城矿区"
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "横城矿区", None, None, None))
+        assert "error" not in result
+        assert result["scope"] == "project"
+        assert result["project_name"] == "伊泰煤矿"
+        assert all("scope" not in p for p in repo.task_updates)
+        assert "project_name" not in repo.task_updates[0]
+
+    def test_omitted_scope_inherits_existing_regional(self):
+        repo = FakeRepo()
+        repo.task.scope = "regional"
+        repo.task.region_key = "hengcheng"
+        repo.task.region_label = "横城矿区"
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "横城矿区", None, None, None))
+        assert "error" not in result
+        assert result["scope"] == "regional"
+        assert result["region_key"] == "hengcheng"
+
+    def test_omitted_scope_universal_allows_empty_attribution(self):
+        repo = FakeRepo()
+        repo.task.scope = "universal"
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", None, None, None))
+        assert "error" not in result
+        assert result["scope"] == "universal"
+        assert result["region_key"] is None
+        assert result["project_name"] is None
+
+    def test_omitted_scope_project_without_project_rejected(self):
+        repo = FakeRepo()
+        repo.task.scope = "project"
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "横城矿区", None, None, None))
+        assert "error" in result
+        assert repo.task_updates == []
+
     def test_unregistered_region_requires_key(self):
         repo = FakeRepo()
         svc = make_svc_with(repo)
         result = asyncio.run(svc.confirm_region("t1", "未知矿区", None, "regional"))
         assert "error" in result
 
+    def test_regional_requires_region_label(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", None, "regional"))
+        assert "error" in result
+        assert repo.task_updates == []
+
+    def test_universal_allows_empty_region_and_clears_source_fields(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", None, "universal", ""))
+        assert "error" not in result
+        assert repo.task_updates[0]["region_label"] is None
+        assert repo.task_updates[0]["region_key"] is None
+        assert repo.task_updates[0]["scope"] == "universal"
+        assert repo.task_updates[0]["project_name"] is None
+
+    def test_project_requires_project_name(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "横城矿区", None, "project", ""))
+        assert "error" in result
+        assert repo.task_updates == []
+
+    def test_project_writes_project_name(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "横城矿区", None, "project", "伊泰煤矿"))
+        assert "error" not in result
+        assert repo.task_updates[0]["project_name"] == "伊泰煤矿"
+        assert repo.task_updates[0]["scope"] == "project"
+
+    def test_project_allows_empty_region(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", None, "project", "伊泰煤矿"))
+        assert "error" not in result
+        assert repo.task_updates[0]["region_label"] is None
+        assert repo.task_updates[0]["region_key"] is None
+        assert repo.task_updates[0]["project_name"] == "伊泰煤矿"
+        assert repo.task_updates[0]["scope"] == "project"
+
+    def test_missing_scope_and_empty_attribution_rejected(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", None, None, None))
+        assert "error" in result
+        assert repo.task_updates == []
+
+    def test_project_name_requires_explicit_scope(self):
+        repo = FakeRepo()
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "", None, None, "伊泰煤矿"))
+        assert "error" in result
+        assert repo.task_updates == []
+
     def test_invalid_scope_rejected(self):
         repo = FakeRepo()
         svc = make_svc_with(repo)
         result = asyncio.run(svc.confirm_region("t1", "横城矿区", "hengcheng", "world"))
         assert "error" in result
+
+    def test_invalid_task_scope_rejected(self):
+        repo = FakeRepo()
+        repo.task.scope = "world"
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "横城矿区", None, None, None))
+        assert "error" in result
+        assert repo.task_updates == []
+
+    def test_empty_task_scope_rejected(self):
+        repo = FakeRepo()
+        repo.task.scope = ""
+        svc = make_svc_with(repo)
+        result = asyncio.run(svc.confirm_region("t1", "横城矿区", None, None, None))
+        assert "error" in result
+        assert repo.task_updates == []
 
     def test_task_not_found(self):
         repo = FakeRepo()

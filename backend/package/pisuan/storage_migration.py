@@ -144,7 +144,8 @@ async def main() -> None:
                     21,
                     22,
                     23,
-                ),  # [pisuan-custom] v14~v24：允许从 v9~v23 升级
+                    24,
+                ),  # [pisuan-custom] v14~v25：允许从 v9~v24 升级
             )
             knowledge_version = versions.get("knowledge")
             _require_supported_version(
@@ -215,6 +216,11 @@ async def main() -> None:
             # [pisuan-custom] v24：实体软删列（回收站，幂等）
             if business_version in {None, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23}:
                 await pg_manager.upgrade_business_v23_to_v24()
+            # [pisuan-custom] v25：知识库归属模式（共享模板库跨矿区收样例，幂等）
+            if business_version in {
+                None, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
+            }:
+                await pg_manager.upgrade_business_v24_to_v25()
 
             if knowledge_version is None:
                 await pg_manager.create_knowledge_tables()

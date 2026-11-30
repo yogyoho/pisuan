@@ -213,17 +213,30 @@ export const domainFactoryApi = {
       () => apiGet(buildUrl('/api/domain-factory/tasks', params)).then((res) => res),
       () => ({ items: [], total: 0, page: 1, page_size: 20 })
     ),
-  // 知识库绑定诊断（bound/mixed/retained/legacy）
+  // 知识库绑定诊断（bound/shared/mixed/retained/legacy）
   fetchKbAttributions: (params = {}) =>
     withDemoFallback(
       () => apiGet(buildUrl('/api/domain-factory/kb-attributions', params)).then((res) => res),
       () => ({ items: [], total: 0, page: 1, page_size: 20 })
     ),
+  // 设置知识库归属模式：shared=共享模板库（跨矿区收样例），bound=一库一归属
+  setKbAttributionMode: (kbId, mode) =>
+    withDemoFallback(
+      () => apiPut(`/api/domain-factory/kb-attributions/${kbId}/mode`, { mode }),
+      () => ({ kb_id: kbId, mode, updated: true })
+    ),
   // 归属确认/改判（级联：facts 确认 + 归因集模板重算）
   confirmRegion: (taskId, payload) =>
     withDemoFallback(
       () => apiPost(`/api/domain-factory/tasks/${taskId}/confirm-region`, payload),
-      () => ({ success: true, region_key: '', facts_confirmed: 0, templates_recalculated: 0 })
+      () => ({
+        success: true,
+        region_key: '',
+        scope: payload?.scope || '',
+        project_name: payload?.project_name || null,
+        facts_confirmed: 0,
+        templates_recalculated: 0
+      })
     ),
   // 区域事实列表（region_key/fact_type/status/page/page_size）
   fetchRegionalFacts: (params = {}) =>

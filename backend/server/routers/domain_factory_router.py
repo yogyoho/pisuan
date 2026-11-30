@@ -258,6 +258,10 @@ async def commit_task(
         return {"success": True, "task": task, "ingest_task_id": task.get("ingest_task_id")}
     except HTTPException:
         raise
+    except ValueError as e:
+        # 业务拒绝（状态不允许、归属冲突等）不是服务端故障，回 409 让前端展示原始文案
+        logger.warning(f"Commit task {task_id} rejected: {e}")
+        raise HTTPException(status_code=409, detail=f"提交任务失败: {str(e)}")
     except Exception as e:
         logger.error(f"Failed to commit task {task_id}: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"提交任务失败: {str(e)}")
@@ -281,6 +285,9 @@ async def reingest_task(
         return {"success": True, "task": task, "ingest_task_id": task.get("ingest_task_id")}
     except HTTPException:
         raise
+    except ValueError as e:
+        logger.warning(f"Reingest task {task_id} rejected: {e}")
+        raise HTTPException(status_code=409, detail=f"再入库失败: {str(e)}")
     except Exception as e:
         logger.error(f"Failed to reingest task {task_id}: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"再入库失败: {str(e)}")
@@ -370,11 +377,15 @@ async def confirm_region(
 ) -> dict[str, Any]:
     """[pisuan-custom] W3 L3：归属人工确认——落任务四列并级联（facts 确认 + 归因集模板重算）"""
     try:
-        region_label = str(payload.get("region_label", "")).strip()
-        if not region_label:
-            raise HTTPException(status_code=400, detail="region_label 不能为空")
+        region_label = str(payload.get("region_label") or "").strip()
         service = get_domain_factory_service()
-        result = await service.confirm_region(task_id, region_label, payload.get("region_key"), payload.get("scope"))
+        result = await service.confirm_region(
+            task_id,
+            region_label,
+            payload.get("region_key"),
+            payload.get("scope"),
+            payload.get("project_name"),
+        )
         if result.get("error"):
             raise HTTPException(status_code=400, detail=result["error"])
         return {"success": True, **result}
@@ -452,6 +463,29 @@ async def fetch_kb_attributions(
     except Exception as e:
         logger.error(f"Failed to list KB attributions: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"获取知识库绑定诊断失败: {str(e)}")
+
+
+@domain_factory.put("/kb-attributions/{kb_id}/mode")
+async def set_kb_attribution_mode(
+    kb_id: str,
+    payload: dict[str, Any] = Body({}),
+    current_user: User = Depends(get_admin_user),
+) -> dict[str, Any]:
+    """把知识库设为共享模板库（shared）或恢复为一库一归属（bound）。
+
+    共享模板库：接纳任意矿区的样例，模板/大纲/图谱统一落空归属，跨区共用一套。
+    """
+    try:
+        service = get_domain_factory_service()
+        result = await service.set_kb_attribution_mode(kb_id, payload.get("mode"))
+        if result.get("error"):
+            raise HTTPException(status_code=400, detail=result["error"])
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to set KB attribution mode: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"设置知识库归属模式失败: {str(e)}")
 
 
 @domain_factory.get("/regional-facts")

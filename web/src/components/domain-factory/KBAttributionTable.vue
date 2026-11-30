@@ -19,26 +19,52 @@ const pagination = reactive({
 
 const STATUS_CHIPS = [
   { value: '', label: '全部' },
-  { value: 'bound', label: 'bound' },
-  { value: 'mixed', label: 'mixed' },
-  { value: 'retained', label: 'retained' },
-  { value: 'legacy', label: 'legacy' }
+  { value: 'bound', label: '已绑定' },
+  { value: 'shared', label: '共享模板库' },
+  { value: 'mixed', label: '冲突' },
+  { value: 'retained', label: '保留绑定' },
+  { value: 'legacy', label: '待绑定' }
 ]
-const STATUS_PILL = { bound: 'pill-ok', mixed: 'pill-err', retained: 'pill-main', legacy: 'pill-orange' }
-const STATUS_LABELS = { bound: '已绑定', mixed: '冲突', retained: '保留绑定', legacy: '待绑定' }
+const STATUS_PILL = {
+  bound: 'pill-ok',
+  mixed: 'pill-err',
+  retained: 'pill-main',
+  legacy: 'pill-orange',
+  shared: 'pill-main'
+}
+const STATUS_LABELS = {
+  bound: '已绑定',
+  mixed: '冲突',
+  retained: '保留绑定',
+  legacy: '待绑定',
+  shared: '共享模板库'
+}
+
+// 归属层级：底层存英文枚举（API 契约），展示一律中文
+const SCOPE_LABELS = { regional: '区域级', project: '项目级', universal: '通用级' }
 
 const columns = [
-  { title: '目标知识库', dataIndex: 'kb_id', ellipsis: true },
-  { title: '归属身份', key: 'attribution', width: 110 },
-  { title: 'region', dataIndex: 'binding_region_key', width: 130 },
-  { title: 'scope', dataIndex: 'binding_scope', width: 100 },
-  { title: 'project', dataIndex: 'binding_project_name', width: 140, ellipsis: true },
+  { title: '知识库', dataIndex: 'kb_id', ellipsis: true },
+  { title: '归属标识', key: 'attribution', width: 110 },
+  { title: '所属区域', key: 'region', width: 150, ellipsis: true },
+  { title: '归属层级', key: 'scope', width: 100 },
+  { title: '项目', dataIndex: 'binding_project_name', width: 140, ellipsis: true },
   { title: '任务数', dataIndex: 'task_count', width: 80 },
-  { title: '状态', key: 'status', width: 160 },
+  { title: '状态', key: 'status', width: 130 },
   { title: '绑定时间', dataIndex: 'created_at', width: 150 }
 ]
 
 const shortAttribution = (value) => (value ? value.slice(0, 8) : '—')
+
+// 区域展示：优先后端反查的中文名；多区域/未登记值一律标红，提示需要人工核对
+const regionText = (record) => record.binding_region_label || record.binding_region_key || '—'
+const regionUnknown = (record) => {
+  if (!record.binding_region_key && !record.binding_region_label) return false
+  // 后端对无绑定行的历史库会回填「多区域（…）」这类说明，它不是合法区域名
+  if (!record.binding_region_key) return true
+  return Boolean(record.binding_region_key) && !record.binding_region_label
+}
+const scopeText = (value) => (value ? SCOPE_LABELS[value] || value : '—')
 
 const fetchList = async () => {
   loading.value = true
@@ -85,7 +111,9 @@ defineExpose({ refresh: fetchList })
     <div class="card">
       <div class="note-bar note-bar-flush">
         <Info :size="16" />
-        <span>绑定由入库事务产生；retained 表示任务已删除但绑定仍阻止知识库复用。</span>
+        <span>
+          占用关系由入库时自动产生，本页只做诊断、不能手动解除。「保留绑定」表示来源任务已删除，但占用仍然存在，该库仍不可另作他用。
+        </span>
       </div>
       <div class="toolbar">
         <div class="seg">
@@ -105,7 +133,7 @@ defineExpose({ refresh: fetchList })
         </div>
         <a-input-search
           v-model:value="keyword"
-          placeholder="搜索 KB / 归属 / 区域 / 项目"
+          placeholder="搜索知识库 / 归属标识 / 区域 / 项目"
           class="search-input"
           size="small"
           allow-clear
@@ -125,6 +153,20 @@ defineExpose({ refresh: fetchList })
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'attribution'">
             <span class="mono">{{ shortAttribution(record.attribution) }}</span>
+          </template>
+          <template v-else-if="column.key === 'region'">
+            <a-tooltip
+              v-if="regionUnknown(record)"
+              title="该区域标识不在矿区词表中，疑似误填，请核对"
+            >
+              <span class="pill pill-sm pill-err">{{ regionText(record) }}</span>
+            </a-tooltip>
+            <span v-else>{{ regionText(record) }}</span>
+          </template>
+          <template v-else-if="column.key === 'scope'">
+            <span class="pill pill-sm" :class="record.binding_scope ? 'pill-main' : 'pill-gray'">
+              {{ scopeText(record.binding_scope) }}
+            </span>
           </template>
           <template v-else-if="column.key === 'status'">
             <a-tooltip :title="record.status_reason || STATUS_LABELS[record.status]">

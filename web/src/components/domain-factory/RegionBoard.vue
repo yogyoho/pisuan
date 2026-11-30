@@ -11,11 +11,12 @@ const board = ref(null)
 const expandedKey = ref(null)
 
 const SCOPE_CARDS = [
-  { key: 'universal', label: 'universal' },
-  { key: 'regional', label: 'regional' },
-  { key: 'project', label: 'project' },
+  { key: 'universal', label: '通用级' },
+  { key: 'regional', label: '区域级' },
+  { key: 'project', label: '项目级' },
   { key: 'unassigned', label: '未判定' }
 ]
+const SCOPE_LABELS = { universal: '通用级', regional: '区域级', project: '项目级' }
 
 // stats 子对象兜底为空对象（demo fallback 返回 {stats:{}} 时不渲染崩）
 const tbs = computed(() => board.value?.stats?.templates_by_scope || {})
@@ -33,9 +34,9 @@ const tbr = computed(() => {
 
 const templateColumns = [
   { title: '模板（章族）', dataIndex: 'chapter', ellipsis: true },
-  { title: 'scope', key: 'scope', width: 110 },
-  { title: '归属身份', key: 'attribution', width: 110 },
-  { title: 'region', key: 'region', width: 140 },
+  { title: '归属层级', key: 'scope', width: 110 },
+  { title: '归属标识', key: 'attribution', width: 110 },
+  { title: '所属区域', key: 'region', width: 140 },
   { title: '归因集', dataIndex: 'contributing_count', width: 80 },
   { title: '更新时间', key: 'updated_at', width: 150 }
 ]
@@ -59,9 +60,11 @@ const expandedNode = computed(() =>
 const toggleExpand = (node) => {
   expandedKey.value = expandedKey.value === nodeKey(node) ? null : nodeKey(node)
 }
-const regionText = (r) => (r === 'mixed' ? 'mixed（多区域）' : r || '未归属')
-const attributionText = (value) => (value ? value.slice(0, 8) : 'legacy')
-const legacyConfirmedFacts = computed(() => board.value?.stats?.facts_by_attribution?.['']?.confirmed || 0)
+const regionText = (r) => (r === 'mixed' ? '跨区域共用' : r || '未归属')
+const attributionText = (value) => (value ? value.slice(0, 8) : '未建立')
+const legacyConfirmedFacts = computed(
+  () => board.value?.stats?.facts_by_attribution?.['']?.confirmed || 0
+)
 const fmt = (v) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '—')
 
 onMounted(fetchBoard)
@@ -73,7 +76,7 @@ defineExpose({ refresh: fetchBoard })
     <!-- 指标带（EIA metric-strip 配方：三 cell 分栏） -->
     <div class="metric-strip">
       <div class="metric-cell">
-        <div class="metric-label">模板 × scope</div>
+        <div class="metric-label">模板 × 层级</div>
         <div class="metric-value metric-vals">
           <span v-for="c in SCOPE_CARDS" :key="c.key">
             <b>{{ tbs[c.key] ?? 0 }}</b> {{ c.label }}
@@ -81,7 +84,7 @@ defineExpose({ refresh: fetchBoard })
         </div>
       </div>
       <div class="metric-cell">
-        <div class="metric-label">任务 × region</div>
+        <div class="metric-label">任务 × 区域</div>
         <div class="metric-value metric-vals">
           <span v-for="r in tbr" :key="r.region_key ?? '__none__'">
             <b>{{ r.count }}</b> {{ r.region_label || r.region_key || '未归属' }}
@@ -91,11 +94,17 @@ defineExpose({ refresh: fetchBoard })
       <div class="metric-cell" :class="{ warn: legacyConfirmedFacts > 0 }">
         <div class="metric-label">事实 × 状态</div>
         <div class="metric-value metric-vals">
-          <span><b>{{ fbs.draft ?? 0 }}</b> draft</span>
-          <span><b>{{ fbs.confirmed ?? 0 }}</b> confirmed</span>
-          <span><b>{{ fbs.retired ?? 0 }}</b> retired</span>
+          <span
+            ><b>{{ fbs.draft ?? 0 }}</b> 草稿</span
+          >
+          <span
+            ><b>{{ fbs.confirmed ?? 0 }}</b> 已确认</span
+          >
+          <span
+            ><b>{{ fbs.retired ?? 0 }}</b> 已退役</span
+          >
           <span v-if="legacyConfirmedFacts">
-            <b>{{ legacyConfirmedFacts }}</b> 未证明归属
+            <b>{{ legacyConfirmedFacts }}</b> 归属未证明
           </span>
         </div>
       </div>
@@ -110,14 +119,14 @@ defineExpose({ refresh: fetchBoard })
         :columns="templateColumns"
         :loading="loading"
         :pagination="{ pageSize: 15, showTotal: (t) => `共 ${t} 条` }"
-        :locale="{ emptyText: '新任务回写后出现（存量模板 scope=NULL 为 W3 Q3 预期行为）' }"
+        :locale="{ emptyText: '新任务回写后出现（存量模板未判定归属属正常现象）' }"
         row-key="id"
         size="small"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'scope'">
             <span class="pill pill-sm" :class="record.scope ? 'pill-main' : 'pill-gray'">
-              {{ record.scope || '未判定' }}
+              {{ SCOPE_LABELS[record.scope] || '未判定' }}
             </span>
           </template>
           <template v-else-if="column.key === 'attribution'">
@@ -159,13 +168,15 @@ defineExpose({ refresh: fetchBoard })
         <button
           class="btn btn-sm btn-txt"
           @click="emit('jump-to-tasks', { regionKey: expandedNode.region_key })"
-          >任务 {{ expandedNode.task_count }} →</button
         >
+          任务 {{ expandedNode.task_count }} →
+        </button>
         <button
           class="btn btn-sm btn-txt"
           @click="emit('jump-to-facts', { regionKey: expandedNode.region_key })"
-          >事实 {{ expandedNode.fact_count }} →</button
         >
+          事实 {{ expandedNode.fact_count }} →
+        </button>
       </p>
       <p v-else class="detail-hint">未归属伪节点：改判任务后自动归位</p>
     </div>

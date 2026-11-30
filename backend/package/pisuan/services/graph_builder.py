@@ -40,7 +40,7 @@ from typing import Any
 from neo4j import GraphDatabase as Neo4jDriver
 
 from pisuan.utils import hashstr, logger, normalize_chapter_key
-from pisuan.services.domain_factory_region import attribution_scope_key
+from pisuan.services.domain_factory_region import attribution_scope_key, effective_attribution
 
 _RELATION_LABEL_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 
@@ -191,6 +191,7 @@ class GraphBuilder:
         region_key: str | None = None,
         scope: str | None = None,
         entity_rules: dict[str, dict[str, Any]] | None = None,
+        kb_attribution_mode: str | None = None,
     ) -> dict[str, Any]:
         """构建知识图谱
 
@@ -208,6 +209,7 @@ class GraphBuilder:
             region_key: 区域归属键
             scope: universal|regional|project
             entity_rules: 实体关系推理规则，{entity_key: {name, category, rules}}
+            kb_attribution_mode: 知识库归属模式；`shared` 时归属收敛为空（跨区共用模板）
 
         Returns:
             构建结果统计
@@ -219,6 +221,11 @@ class GraphBuilder:
 
         stats = {"nodes_created": 0, "relationships_created": 0, "skipped": False}
         document_key = document_key or document_content_key(source_paragraphs)
+        # 共享模板库（attribution_mode=shared）的归属在入库侧已收敛为空三元组；
+        # 这里再做一次防御，避免调用方直接传 region/scope 时把共享库的模板分裂成多份。
+        region_key, scope, project_name = effective_attribution(
+            region_key, scope, project_name, kb_attribution_mode=kb_attribution_mode
+        )
         attribution = attribution_scope_key(kb_id, region_key, scope, project_name)
 
         try:

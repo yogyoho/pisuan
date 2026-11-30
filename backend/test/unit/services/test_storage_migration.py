@@ -59,6 +59,7 @@ async def test_storage_migration_reads_legacy_schema_before_cutover(monkeypatch)
         upgrade_business_v21_to_v22=lambda: _record(calls, "upgrade_v22"),
         upgrade_business_v22_to_v23=lambda: _record(calls, "upgrade_v23"),
         upgrade_business_v23_to_v24=lambda: _record(calls, "upgrade_v24"),
+        upgrade_business_v24_to_v25=lambda: _record(calls, "upgrade_v25"),
         create_knowledge_tables=lambda: _record(calls, "create_knowledge_tables"),
         ensure_business_schema=lambda: _record(calls, "ensure_business_schema"),
         ensure_knowledge_schema=lambda: _record(calls, "ensure_knowledge_schema"),
@@ -147,6 +148,7 @@ async def test_storage_migration_rejects_v071_schema_without_quiescence_proof(mo
         upgrade_business_v21_to_v22=lambda: _record(calls, "upgrade_v22"),
         upgrade_business_v22_to_v23=lambda: _record(calls, "upgrade_v23"),
         upgrade_business_v23_to_v24=lambda: _record(calls, "upgrade_v24"),
+        upgrade_business_v24_to_v25=lambda: _record(calls, "upgrade_v25"),
         create_knowledge_tables=lambda: _record(calls, "create_knowledge"),
         ensure_business_schema=lambda: _record(calls, "schema"),
         ensure_knowledge_schema=lambda: _record(calls, "knowledge_schema"),
@@ -211,6 +213,7 @@ async def test_current_schema_skips_schema_ddl(monkeypatch):
         upgrade_business_v21_to_v22=lambda: _record(calls, "upgrade_v22"),
         upgrade_business_v22_to_v23=lambda: _record(calls, "upgrade_v23"),
         upgrade_business_v23_to_v24=lambda: _record(calls, "upgrade_v24"),
+        upgrade_business_v24_to_v25=lambda: _record(calls, "upgrade_v25"),
         create_knowledge_tables=lambda: _record(calls, "create_knowledge"),
         ensure_business_schema=lambda: _record(calls, "business_schema"),
         ensure_knowledge_schema=lambda: _record(calls, "knowledge_schema"),
@@ -322,6 +325,7 @@ async def test_supported_legacy_business_schema_is_converged_and_versioned_as_cu
         upgrade_business_v21_to_v22=lambda: _record(calls, "upgrade_v22"),
         upgrade_business_v22_to_v23=lambda: _record(calls, "upgrade_v23"),
         upgrade_business_v23_to_v24=lambda: _record(calls, "upgrade_v24"),
+        upgrade_business_v24_to_v25=lambda: _record(calls, "upgrade_v25"),
         create_knowledge_tables=lambda: _record(calls, "create_knowledge"),
         ensure_business_schema=lambda: _record(calls, "business_schema"),
         ensure_knowledge_schema=lambda: _record(calls, "knowledge_schema"),
@@ -371,6 +375,9 @@ async def test_supported_legacy_business_schema_is_converged_and_versioned_as_cu
     assert ("upgrade_v24" in calls) is (
         business_version in {2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23}
     )
+    assert ("upgrade_v25" in calls) is (
+        business_version in {2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}
+    )
     # v9/v10/v11 来源库已在各自增量迁移中写过版本，只有 ≤8 档经 resource_selection 重写为当前版本
     assert (f"version:business:{storage_migration.BUSINESS_SCHEMA_VERSION}" in calls) is (business_version in {2, 7, 8})
     assert {"create_business", "checkpoint", "knowledge_schema"}.isdisjoint(calls)
@@ -413,6 +420,7 @@ async def test_failed_business_migration_does_not_record_version(monkeypatch):
         upgrade_business_v21_to_v22=lambda: _record(calls, "upgrade_v22"),
         upgrade_business_v22_to_v23=lambda: _record(calls, "upgrade_v23"),
         upgrade_business_v23_to_v24=lambda: _record(calls, "upgrade_v24"),
+        upgrade_business_v24_to_v25=lambda: _record(calls, "upgrade_v25"),
         create_knowledge_tables=lambda: _record(calls, "create_knowledge"),
         ensure_business_schema=lambda: _record(calls, "business_schema"),
         ensure_knowledge_schema=lambda: _record(calls, "knowledge_schema"),
@@ -473,6 +481,7 @@ async def test_current_schema_does_not_rewrite_workdir_data(monkeypatch):
         upgrade_business_v21_to_v22=lambda: _record(calls, "upgrade_v22"),
         upgrade_business_v22_to_v23=lambda: _record(calls, "upgrade_v23"),
         upgrade_business_v23_to_v24=lambda: _record(calls, "upgrade_v24"),
+        upgrade_business_v24_to_v25=lambda: _record(calls, "upgrade_v25"),
         create_knowledge_tables=lambda: _record(calls, "create_knowledge"),
         ensure_business_schema=lambda: _record(calls, "schema"),
         ensure_knowledge_schema=lambda: _record(calls, "knowledge_schema"),
@@ -535,9 +544,10 @@ def test_v22_business_schema_version_and_attribution_isolation_registered():
         DomainFactoryRegionalFact,
     )
 
-    assert storage_migration.BUSINESS_SCHEMA_VERSION == 24
+    assert storage_migration.BUSINESS_SCHEMA_VERSION == 25
     assert hasattr(storage_migration.pg_manager, "upgrade_business_v20_to_v21")
     assert hasattr(storage_migration.pg_manager, "upgrade_business_v21_to_v22")
+    assert hasattr(storage_migration.pg_manager, "upgrade_business_v24_to_v25")
     assert "domain_factory_kb_attributions" in DomainFactoryBase.metadata.tables
     assert "attribution" in DomainFactoryLearnedTemplate.__table__.c
     assert "attribution" in DomainFactoryOutline.__table__.c
