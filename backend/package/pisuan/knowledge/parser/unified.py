@@ -355,6 +355,12 @@ def _parse_data_uri(data_uri: str) -> tuple[bytes, str]:
     return image_data, mime_type
 
 
+def _is_body_picture(picture: Any) -> bool:
+    """Markdown 序列化只为 BODY 层图片生成占位符；其他层和缺失层信息的图片不参与替换。"""
+    layer = getattr(picture, "content_layer", None)
+    return getattr(layer, "value", layer) == "body"
+
+
 def _convert_with_docling(file_path: Path, params: dict | None = None) -> str:
     """使用 Docling Slim 将 Office 文件转换为 Markdown。"""
     params = params or {}
@@ -364,31 +370,36 @@ def _convert_with_docling(file_path: Path, params: dict | None = None) -> str:
     with _docling_office_lock:
         doc = _convert_office_document(file_path)
 
-    if hasattr(doc, "pictures") and doc.pictures:
-        replacements: list[str] = []
-        for pic in doc.pictures:
-            uri = str(pic.image.uri) if hasattr(pic, "image") and hasattr(pic.image, "uri") else ""
-            if uri.startswith("data:"):
-                filename = "image"
-                try:
-                    image_data, mime_type = _parse_data_uri(uri)
-                    filename = f"image_{int(time.time() * 1000000)}.{mime_type.split('/')[-1]}"
-                    url = _upload_image_to_minio(
-                        image_data, filename, image_bucket, image_prefix, proxy_route
-                    )
-                    replacements.append(f"![{filename}]({url})")
-                except Exception as e:  # noqa: BLE001
-                    logger.error(f"上传图片失败 {filename}: {e}")
-                    replacements.append(f"[图片: {filename}]")
-            else:
-                replacements.append("")
+    # export_to_markdown() 默认只为 BODY 层图片生成 <!-- image -->，其他层没有对应占位符。
+    pictures = [pic for pic in getattr(doc, "pictures", []) if _is_body_picture(pic)]
+    markdown = doc.export_to_markdown()
+    placeholder_count = markdown.count("<!-- image -->")
+    if placeholder_count != len(pictures):
+        logger.warning(
+            f"图片占位符与 BODY 层图片数量不一致: placeholders={placeholder_count}, pictures={len(pictures)}"
+        )
 
-        markdown = doc.export_to_markdown()
-        for replacement in replacements:
-            markdown = re.sub(r"<!--\s*image\s*-->", replacement, markdown, count=1)
-        return markdown
+    replacements: list[str] = []
+    for pic in pictures:
+        uri = str(pic.image.uri) if hasattr(pic, "image") and hasattr(pic.image, "uri") else ""
+        if uri.startswith("data:"):
+            filename = "image"
+            try:
+                image_data, mime_type = _parse_data_uri(uri)
+                filename = f"image_{int(time.time() * 1000000)}.{mime_type.split('/')[-1]}"
+                url = _upload_image_to_minio(
+                    image_data, filename, image_bucket, image_prefix, proxy_route
+                )
+                replacements.append(f"![{filename}]({url})")
+            except Exception as e:  # noqa: BLE001
+                logger.error(f"上传图片失败 {filename}: {e}")
+                replacements.append(f"[图片: {filename}]")
+        else:
+            replacements.append("")
 
-    return doc.export_to_markdown()
+    for replacement in replacements:
+        markdown = re.sub(r"<!--\s*image\s*-->", replacement, markdown, count=1)
+    return markdown
 
 
 def _build_docx_docling_worker_command(
