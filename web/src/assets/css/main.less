@@ -18,6 +18,12 @@
   font-weight: normal;
 }
 
+/* [pisuan-custom] 上面的全局 relative 会让 AntDV 图片预览的绝对定位内容层以 0 高度为包含块，预览图被压成 0；恢复预览链路的静态定位。 */
+.ant-image-preview-root .ant-image-preview > div[tabindex='0'],
+.ant-image-preview-root .ant-image-preview-content {
+  position: static;
+}
+
 body {
   display: flow-root;
   min-height: 100vh;
