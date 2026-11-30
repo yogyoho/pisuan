@@ -7347,14 +7347,14 @@ class DomainFactoryService:
     async def set_kb_attribution_mode(self, kb_id: str, mode: str | None) -> dict[str, Any]:
         """设置知识库归属模式：shared=共享模板库（跨矿区收样例），bound=一库一归属。
 
-        从 bound 切到 shared 时不改写历史绑定行的 region/scope（留审计），只翻 mode；
+        从 bound 切到 shared 前要求本库没有非空归属存量，避免存量与新写入分裂；
         切回 bound 时若库里已存在多种归属，直接拒绝——先人工清理再恢复一库一归属。
         """
         mode_value = (mode or "").strip()
         if mode_value not in KB_ATTRIBUTION_MODES:
-            return {"error": f"mode 非法: {mode or '空'}（允许 {'/'.join(KB_ATTRIBUTION_MODES)}）"}
+            raise ValueError(f"mode 非法: {mode or '空'}（允许 {'/'.join(KB_ATTRIBUTION_MODES)}）")
         if not (kb_id or "").strip():
-            return {"error": "kb_id 不能为空"}
+            raise ValueError("kb_id 不能为空")
         return await self.repo.set_kb_attribution_mode(kb_id.strip(), mode_value)
 
     async def list_regional_facts(

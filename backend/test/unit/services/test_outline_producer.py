@@ -120,11 +120,16 @@ def test_llm_chapter_meta_fallback_key_normalized():
 async def test_produce_outlines_async_writes_rows_and_backfills(monkeypatch):
     svc = DomainFactoryService.__new__(DomainFactoryService)
     svc.repo = AsyncMock()
+    svc.repo.resolve_attribution_key = AsyncMock(return_value="attr-key")
     svc.repo.list_chapter_keys = AsyncMock(return_value=[])
     svc.repo.upsert_outline = AsyncMock()
     svc.repo.backfill_template_chapter_key = AsyncMock(return_value=1)
     svc.get_task_detail = AsyncMock(
         return_value={
+            "knowledge_base_id": "kb-test",
+            "region_key": "hengcheng",
+            "scope": "regional",
+            "project_name": None,
             "source_paragraphs": [
                 {
                     "id": "p1",
@@ -152,9 +157,10 @@ async def test_produce_outlines_async_writes_rows_and_backfills(monkeypatch):
         gb.return_value._get_driver.return_value = None  # 图谱不可用 → 仅告警跳过
         n = await svc._produce_outlines_async("task-1", "coal", "eia_report")
     assert n == 1
+    svc.repo.resolve_attribution_key.assert_awaited_once_with("kb-test", "hengcheng", "regional", None)
     svc.repo.upsert_outline.assert_awaited_once()
     svc.repo.backfill_template_chapter_key.assert_awaited_once_with(
-        "coal", "eia_report", ["5.2 地下水"], "地下水环境影响预测", attribution=""
+        "coal", "eia_report", ["5.2 地下水"], "地下水环境影响预测", attribution="attr-key"
     )
 
 
@@ -163,6 +169,7 @@ async def test_produce_outlines_async_backfills_graph_meta():
     """LLM meta 落 PG 后按归一 canonical 回写图谱节点（bug-4167）"""
     svc = DomainFactoryService.__new__(DomainFactoryService)
     svc.repo = AsyncMock()
+    svc.repo.resolve_attribution_key = AsyncMock(return_value="")
     svc.repo.list_chapter_keys = AsyncMock(return_value=[])
     svc.get_task_detail = AsyncMock(
         return_value={

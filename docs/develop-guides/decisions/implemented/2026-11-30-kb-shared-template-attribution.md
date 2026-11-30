@@ -2,7 +2,8 @@
 
 状态：implemented
 类型：architecture
-Owner：`backend/package/pisuan/repositories/domain_factory_repository.py`、`backend/package/pisuan/services/domain_factory_region.py`
+Owner：backend/package/pisuan/repositories/domain_factory_repository.py
+归属归一化实现：backend/package/pisuan/services/domain_factory_region.py
 
 归属三元组的持久事实 Owner 仍是 `domain_factory_kb_attributions` 与 `DomainFactoryRepository`；
 本记录只补充「知识库级归属模式」这一维度，不替代 `2026-11-12-knowledge-factory-attribution-isolation`。
@@ -29,7 +30,8 @@ Owner：`backend/package/pisuan/repositories/domain_factory_repository.py`、`ba
 
 - `bound`（存量默认）：维持原语义，一库一归属，跨归属入库仍 fail-closed。
 - `shared`：库级声明为**共享模板库**。接纳任意矿区的样例，归属在源头收敛为空三元组，
-  模板/大纲/图谱统一落 `attribution=''`，与存量 211 条模板、632 条大纲天然兼容。
+  新写入的模板/大纲/图谱/区域事实统一落 `attribution=''`，与存量空归属模板、大纲兼容。
+  若本库仍有带非空归属键的存量模板/大纲/事实，切换直接拒绝，避免存量与新写入分裂。
 
 关键实现点：
 
@@ -41,8 +43,11 @@ Owner：`backend/package/pisuan/repositories/domain_factory_repository.py`、`ba
 3. 校验与诊断对共享库豁免：`_assert_kb_attribution_compatible_in_session` 直接放行且不写绑定行；
    `get_kb_attribution` 返回 `shared=True, mixed=False`；`list_kb_attributions` 输出 `status=shared`，
    不再把多矿区共存误报为 `mixed`。
-4. 切回 `bound` 前校验库内归属唯一，存在多种归属即拒绝，避免静默制造混合归属库。
-5. 路由层把业务 `ValueError` 从 500 改为 409，前端能看到真实拒绝原因而非「服务端错误」。
+4. 切回 `bound` 前校验库内归属唯一：0 个归属删除共享占位绑定，1 个归属恢复全部绑定字段与
+   attribution，多于 1 个直接拒绝，避免静默制造混合归属库。
+5. 切到 `shared` 前统计本库任务对应归属键下的非空模板/大纲/事实；有存量即拒绝（路由 409），
+   要求先显式迁移或清理。图谱是派生数据，不参与该事务切换；旧节点不会命中空归属，必要时重建。
+6. 路由层把模式冲突映射为 409，非法 `mode`/空 `kb_id` 仍是 400，前端能看到真实拒绝原因。
 
 ## 替代方案
 
@@ -59,17 +64,27 @@ Owner：`backend/package/pisuan/repositories/domain_factory_repository.py`、`ba
 - 模板库这类跨矿区库必须显式标记 `shared`，DEFAULT 仍是 `bound`（不改变存量语义）。
 - 共享库内所有样例共用一套空归属模板/大纲；区域事实也同样落空归属，
   因此共享库**不应**承载需要按矿区严格隔离的事实性内容。
-- 从 `shared` 切回 `bound` 需要先清理多余归属的入库记录。
-- 存量 `kb_cgsguljhor` 需人工执行一次 `PUT /api/domain-factory/kb-attributions/{kb_id}/mode`
-  标记为 `shared` 后，纳林希里样例才能入库。
+- 从 `shared` 切回 `bound` 需要先清理多余归属的入库记录；0/1 个归属可自动恢复绑定。
+  0 个归属时只删除共享占位绑定；库内既有空归属模板/大纲/事实不会迁移，新绑定不会命中它们，
+  切换前应先备份或清理（UI 确认文案已提示）。
+- 从 `bound` 切到 `shared` 前必须先处理本库带非空归属键的模板/大纲/事实；否则接口返回 409，
+  不会偷偷改写存量。存量 `kb_cgsguljhor` 需先确认无此类存量，再人工执行一次
+  `PUT /api/domain-factory/kb-attributions/{kb_id}/mode` 标记为 `shared`。
 
 ## 验证
 
 - `test/unit/services/test_domain_factory_region_attribution.py`：`effective_attribution` 在
   `bound` 下保留三元组、在 `shared` 下对任意矿区都收敛为空、共享库归属键等于存量空串。
-- `test/integration/storage/test_domain_factory_attribution_isolation.py`：
-  真实 PostgreSQL 中 `shared` 库接受两个不同矿区入库、任务溯源保留、诊断状态为 `shared`、
-  归属键为空串；存在多归属时切回 `bound` 被拒绝。
-- `test/unit/services/test_storage_migration.py`：v25 迁移调用条件与版本断言。
+- `test/integration/storage/test_domain_factory_attribution_isolation.py`：10 passed。真实 PostgreSQL 中
+  `shared` 库接受两个不同矿区入库、任务溯源保留、诊断状态为 `shared`、归属键为空串；
+  begin_ingest 与 confirm-region 写入的区域事实 attribution 均为空；0 个任务切回 `bound`
+  删除共享占位绑定、1 个任务恢复绑定字段、bound 保留绑定不被幂等切换删除、多归属拒绝；
+  有非空归属模板时切到 `shared` 被拒绝。
+- `test/integration/services/test_schema_migration_version.py::test_v072_business_converges_current_schema_idempotently`：
+  1 passed，business schema 25 与 `attribution_mode` 默认 `bound` 在重复升级后保持幂等。
+- `test/unit`：3587 passed、65 skipped；前端 `prettier --check`、`eslint --max-warnings=0`、
+  `pnpm run build` 通过。
 - 端到端（隔离库复现生产场景）：库内先有伊宁北区+横城，纳林希里在 `bound` 下被拒；
   标为 `shared` 后入库成功，三条不同矿区样例共存，归属键为 `''`。
+- 生产库 `kb_cgsguljhor` 未在本分支切换为 `shared`；当前仍为 `bound`，需先确认无非空归属存量
+  再由管理员显式切换。

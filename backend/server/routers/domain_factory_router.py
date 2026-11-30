@@ -479,10 +479,13 @@ async def set_kb_attribution_mode(
         service = get_domain_factory_service()
         result = await service.set_kb_attribution_mode(kb_id, payload.get("mode"))
         if result.get("error"):
-            raise HTTPException(status_code=400, detail=result["error"])
+            # 模式冲突是业务状态不允许，不是请求格式错误。
+            raise HTTPException(status_code=409, detail=result["error"])
         return result
     except HTTPException:
         raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.error(f"Failed to set KB attribution mode: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"设置知识库归属模式失败: {str(e)}")

@@ -246,6 +246,18 @@ async def test_v072_business_converges_current_schema_idempotently() -> None:
                     )
                 ).scalars()
             )
+            kb_attr_columns = {
+                row.column_name: row.column_default
+                for row in (
+                    await connection.execute(
+                        text(
+                            "SELECT column_name, column_default FROM information_schema.columns "
+                            "WHERE table_schema = :schema AND table_name = 'domain_factory_kb_attributions'"
+                        ),
+                        {"schema": schema},
+                    )
+                )
+            }
 
         assert {
             "handler_version",
@@ -282,7 +294,9 @@ async def test_v072_business_converges_current_schema_idempotently() -> None:
             "ix_scheduled_agent_runs_job_created",
             "ix_scheduled_agent_runs_dispatching",
         }.issubset(scheduled_indexes)
-        assert BUSINESS_SCHEMA_VERSION == 24  # [pisuan-custom] 随 BUSINESS_SCHEMA_VERSION 同步递增
+        assert "attribution_mode" in kb_attr_columns
+        assert "bound" in (kb_attr_columns["attribution_mode"] or "")
+        assert BUSINESS_SCHEMA_VERSION == 25  # [pisuan-custom] 随 BUSINESS_SCHEMA_VERSION 同步递增
     finally:
         await _drop_isolated_schema(schema, admin_engine, scoped_engine)
 

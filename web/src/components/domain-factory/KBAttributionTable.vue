@@ -4,8 +4,9 @@ import { message } from 'ant-design-vue'
 import { Info } from '@lucide/vue'
 import { domainFactoryApi } from '@/apis/domain_factory_api'
 
-// [pisuan-custom] W4 子页：知识库绑定诊断。页面只读；绑定只能由入库事务产生或保留。
+// [pisuan-custom] W4 子页：知识库绑定诊断。共享模式可由管理员切换；绑定仍由入库事务产生或保留。
 const loading = ref(false)
+const changingKb = ref('')
 const items = ref([])
 const status = ref('')
 const keyword = ref('')
@@ -51,7 +52,8 @@ const columns = [
   { title: '项目', dataIndex: 'binding_project_name', width: 140, ellipsis: true },
   { title: '任务数', dataIndex: 'task_count', width: 80 },
   { title: '状态', key: 'status', width: 130 },
-  { title: '绑定时间', dataIndex: 'created_at', width: 150 }
+  { title: '绑定时间', dataIndex: 'created_at', width: 150 },
+  { title: '操作', key: 'actions', width: 120 }
 ]
 
 const shortAttribution = (value) => (value ? value.slice(0, 8) : '—')
@@ -102,6 +104,22 @@ const formatTime = (value) => {
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
 }
 
+const isShared = (record) => record.attribution_mode === 'shared' || record.status === 'shared'
+
+const changeMode = async (record) => {
+  const target = isShared(record) ? 'bound' : 'shared'
+  changingKb.value = record.kb_id
+  try {
+    await domainFactoryApi.setKbAttributionMode(record.kb_id, target)
+    message.success(target === 'shared' ? '已设为共享模板库' : '已恢复一库一归属')
+    await fetchList()
+  } catch (e) {
+    message.error('切换归属模式失败: ' + (e.message || '未知错误'))
+  } finally {
+    changingKb.value = ''
+  }
+}
+
 onMounted(fetchList)
 defineExpose({ refresh: fetchList })
 </script>
@@ -112,7 +130,7 @@ defineExpose({ refresh: fetchList })
       <div class="note-bar note-bar-flush">
         <Info :size="16" />
         <span>
-          占用关系由入库时自动产生，本页只做诊断、不能手动解除。「保留绑定」表示来源任务已删除，但占用仍然存在，该库仍不可另作他用。
+          占用关系由入库时自动产生；共享模板库可由管理员切换，恢复一库一归属要求库内归属唯一。「保留绑定」表示来源任务已删除，但占用仍然存在，该库仍不可另作他用。
         </span>
       </div>
       <div class="toolbar">
@@ -177,6 +195,22 @@ defineExpose({ refresh: fetchList })
           </template>
           <template v-else-if="column.dataIndex === 'created_at'">
             {{ formatTime(record.created_at) }}
+          </template>
+          <template v-else-if="column.key === 'actions'">
+            <a-popconfirm
+              :title="
+                isShared(record)
+                  ? '恢复为一库一归属？库内存在多种归属时会被拒绝；共享模板/大纲/事实将不再被新绑定命中，需先备份或清理。'
+                  : '设为共享模板库？存量非空归属会阻止切换。'
+              "
+              ok-text="确认"
+              cancel-text="取消"
+              @confirm="changeMode(record)"
+            >
+              <a-button size="small" :loading="changingKb === record.kb_id">
+                {{ isShared(record) ? '恢复绑定' : '设为共享' }}
+              </a-button>
+            </a-popconfirm>
           </template>
         </template>
       </a-table>

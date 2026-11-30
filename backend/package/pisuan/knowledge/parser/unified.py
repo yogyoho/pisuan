@@ -356,8 +356,12 @@ def _parse_data_uri(data_uri: str) -> tuple[bytes, str]:
 
 
 def _is_body_picture(picture: Any) -> bool:
-    """Markdown 序列化只为 BODY 层图片生成占位符；其他层和缺失层信息的图片不参与替换。"""
+    """Markdown 序列化只为 BODY 层图片生成占位符；其他层图片不参与替换。"""
     layer = getattr(picture, "content_layer", None)
+    if layer is None:
+        # 缺失层信息时不能猜成 BODY，否则页眉/脚注图片会抢占正文占位符；至少留下可观察告警。
+        logger.warning("图片缺少 content_layer，无法确认来自 BODY，已跳过占位符替换")
+        return False
     return getattr(layer, "value", layer) == "body"
 
 

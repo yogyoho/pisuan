@@ -515,9 +515,18 @@ def test_convert_with_docling_reinserts_image_links_in_document_order(
     second_image = base64.b64encode(b"second image").decode()
     fake_doc = SimpleNamespace(
         pictures=[
-            SimpleNamespace(image=SimpleNamespace(uri=f"data:image/png;base64,{first_image}")),
-            SimpleNamespace(image=SimpleNamespace(uri="https://example.test/remote.png")),
-            SimpleNamespace(image=SimpleNamespace(uri=f"data:image/png;base64,{second_image}")),
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="body"),
+                image=SimpleNamespace(uri=f"data:image/png;base64,{first_image}"),
+            ),
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="body"),
+                image=SimpleNamespace(uri="https://example.test/remote.png"),
+            ),
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="body"),
+                image=SimpleNamespace(uri=f"data:image/png;base64,{second_image}"),
+            ),
         ],
         export_to_markdown=lambda: "before\n<!-- image -->\nremote\n<!-- image -->\nbetween\n<!-- image -->\nafter",
     )
@@ -547,6 +556,44 @@ def test_convert_with_docling_reinserts_image_links_in_document_order(
     )
 
 
+def test_convert_with_docling_ignores_non_body_pictures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """页眉/脚注等非 BODY 层图片不能抢占正文的 <!-- image --> 占位符。"""
+    file_path = tmp_path / "parser_test.docx"
+    file_path.write_bytes(b"fake docx")
+    crawl_image = base64.b64encode(b"crawl image").decode()
+    body_image = base64.b64encode(b"body image").decode()
+    fake_doc = SimpleNamespace(
+        pictures=[
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="crawl"),
+                image=SimpleNamespace(uri=f"data:image/png;base64,{crawl_image}"),
+            ),
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="body"),
+                image=SimpleNamespace(uri=f"data:image/png;base64,{body_image}"),
+            ),
+        ],
+        export_to_markdown=lambda: "before\n<!-- image -->\nafter",
+    )
+    uploaded_images: list[bytes] = []
+
+    def _fake_upload_image_to_minio(image_data, filename, bucket_name, object_prefix, proxy_route="kb"):
+        uploaded_images.append(image_data)
+        return f"https://example.test/{len(uploaded_images)}.png"
+
+    monkeypatch.setattr(parser_unified, "_convert_office_document", lambda _path: fake_doc)
+    monkeypatch.setattr(parser_unified, "_upload_image_to_minio", _fake_upload_image_to_minio)
+    monkeypatch.setattr(parser_unified.time, "time", lambda: 1.0)
+
+    markdown = parser_unified._convert_with_docling(file_path)
+
+    assert uploaded_images == [b"body image"]
+    assert markdown == "before\n![image_1000000.png](https://example.test/1.png)\nafter"
+
+
 def test_convert_with_docling_keeps_image_placeholder_when_upload_fails(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -555,7 +602,12 @@ def test_convert_with_docling_keeps_image_placeholder_when_upload_fails(
     file_path.write_bytes(b"fake docx")
     image = base64.b64encode(b"image data").decode()
     fake_doc = SimpleNamespace(
-        pictures=[SimpleNamespace(image=SimpleNamespace(uri=f"data:image/png;base64,{image}"))],
+        pictures=[
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="body"),
+                image=SimpleNamespace(uri=f"data:image/png;base64,{image}"),
+            )
+        ],
         export_to_markdown=lambda: "before\n<!-- image -->\nafter",
     )
 
@@ -641,7 +693,12 @@ def test_convert_with_docling_passes_domain_factory_proxy_route(
     file_path.write_bytes(b"fake docx")
     image = base64.b64encode(b"image data").decode()
     fake_doc = SimpleNamespace(
-        pictures=[SimpleNamespace(image=SimpleNamespace(uri=f"data:image/png;base64,{image}"))],
+        pictures=[
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="body"),
+                image=SimpleNamespace(uri=f"data:image/png;base64,{image}"),
+            )
+        ],
         export_to_markdown=lambda: "before\n<!-- image -->\nafter",
     )
     captured: list[str] = []
