@@ -7002,25 +7002,69 @@ class DomainFactoryService:
         )
 
     async def confirm_region(
-        self, task_id: str, region_label: str, region_key: str | None, scope: str | None
+        self,
+        task_id: str,
+        region_label: str,
+        region_key: str | None = None,
+        scope: str | None = None,
+        project_name: str | None = None,
     ) -> dict[str, Any]:
-        """[pisuan-custom] W3 L3：人工归属确认——任务四列落定 + 级联（facts 确认 → 归因集模板重算）。"""
+        """[pisuan-custom] W3 L3：人工归属确认——任务四列落定 + 级联（facts 确认 → 归因集模板重算）。
+
+        scope 决定条件必填：regional 需区域，project 需项目。bound 模式下区域/项目仍参与归属键；
+        库级共享模式才会把它们收敛为来源信息。
+        """
         if scope is not None and scope not in VALID_SCOPES:
             return {"error": f"scope 非法: {scope}"}
         task = await self.repo.get_task(task_id)
         if task is None:
             return {"error": "任务不存在"}
-        rk = region_key or region_key_for_label(region_label)
-        if rk is None:
-            return {"error": f"未登记区域且未提供 region_key: {region_label}"}
-        patch: dict[str, Any] = {"region_label": region_label, "region_key": rk}
+
+        label = str(region_label or "").strip()
+        key = str(region_key or "").strip() or None
+        project = str(project_name or "").strip() or None
+        if project_name is None:
+            project = (task.project_name or "").strip() or None
+        effective_scope = scope if scope is not None else task.scope
+        if effective_scope is None:
+            if project:
+                return {"error": "项目级归属必须显式指定 scope=project"}
+            if not label and not key:
+                return {"error": "缺少归属层级 scope，且未提供区域"}
+        elif effective_scope not in VALID_SCOPES:
+            return {"error": f"任务归属层级非法: {effective_scope}"}
+
+        rk = key or (region_key_for_label(label) if label else None)
+        if not label and rk:
+            label = region_label_for_key(rk) or ""
+            if not label:
+                return {"error": f"未登记区域标识，请填写 region_label: {rk}"}
+        if label and rk is None:
+            return {"error": f"未登记区域且未提供 region_key: {label}"}
+        if effective_scope == "regional" and not label:
+            return {"error": "区域级归属必须填写 region_label"}
+        if effective_scope == "project" and not project:
+            return {"error": "项目级归属必须填写 project_name"}
+
+        patch: dict[str, Any] = {"region_label": label or None, "region_key": rk}
         if scope:
             patch["scope"] = scope
+        if project_name is not None:
+            patch["project_name"] = project
         await self.repo.update_task(task_id, patch)
         facts_confirmed = await self.repo.confirm_facts_for_task(task_id, rk)
         templates_recalculated = await self._reaggregate_templates_for_task(task_id)
-        logger.info(f"归属确认: {task_id} -> {rk} (facts={facts_confirmed}, templates={templates_recalculated})")
-        return {"region_key": rk, "facts_confirmed": facts_confirmed, "templates_recalculated": templates_recalculated}
+        logger.info(
+            f"归属确认: {task_id} -> region={rk or '-'} project={project or '-'} "
+            f"scope={scope or task.scope or '-'} (facts={facts_confirmed}, templates={templates_recalculated})"
+        )
+        return {
+            "region_key": rk,
+            "scope": scope or task.scope,
+            "project_name": project,
+            "facts_confirmed": facts_confirmed,
+            "templates_recalculated": templates_recalculated,
+        }
 
     async def retire_regional_facts(self, fact_ids: list[int]) -> int:
         """[pisuan-custom] W3 泄漏处置：批量退役区域事实。"""

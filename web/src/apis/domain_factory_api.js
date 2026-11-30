@@ -223,7 +223,14 @@ export const domainFactoryApi = {
   confirmRegion: (taskId, payload) =>
     withDemoFallback(
       () => apiPost(`/api/domain-factory/tasks/${taskId}/confirm-region`, payload),
-      () => ({ success: true, region_key: '', facts_confirmed: 0, templates_recalculated: 0 })
+      () => ({
+        success: true,
+        region_key: '',
+        scope: payload?.scope || '',
+        project_name: payload?.project_name || null,
+        facts_confirmed: 0,
+        templates_recalculated: 0
+      })
     ),
   // 区域事实列表（region_key/fact_type/status/page/page_size）
   fetchRegionalFacts: (params = {}) =>

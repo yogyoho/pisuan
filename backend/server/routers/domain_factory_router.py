@@ -370,11 +370,15 @@ async def confirm_region(
 ) -> dict[str, Any]:
     """[pisuan-custom] W3 L3：归属人工确认——落任务四列并级联（facts 确认 + 归因集模板重算）"""
     try:
-        region_label = str(payload.get("region_label", "")).strip()
-        if not region_label:
-            raise HTTPException(status_code=400, detail="region_label 不能为空")
+        region_label = str(payload.get("region_label") or "").strip()
         service = get_domain_factory_service()
-        result = await service.confirm_region(task_id, region_label, payload.get("region_key"), payload.get("scope"))
+        result = await service.confirm_region(
+            task_id,
+            region_label,
+            payload.get("region_key"),
+            payload.get("scope"),
+            payload.get("project_name"),
+        )
         if result.get("error"):
             raise HTTPException(status_code=400, detail=result["error"])
         return {"success": True, **result}
