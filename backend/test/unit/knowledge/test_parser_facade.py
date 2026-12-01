@@ -556,42 +556,90 @@ def test_convert_with_docling_reinserts_image_links_in_document_order(
     )
 
 
-def test_convert_with_docling_ignores_non_body_pictures(
+def test_convert_with_docling_only_replaces_body_layer_placeholders(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """页眉/脚注等非 BODY 层图片不能抢占正文的 <!-- image --> 占位符。"""
+    """非 BODY 层和缺少层信息的图片没有 Markdown 占位符，不能挤掉 BODY 图片的位置。"""
     file_path = tmp_path / "parser_test.docx"
     file_path.write_bytes(b"fake docx")
-    crawl_image = base64.b64encode(b"crawl image").decode()
-    body_image = base64.b64encode(b"body image").decode()
+
+    def _picture(content: bytes, layer: str | None) -> SimpleNamespace:
+        encoded = base64.b64encode(content).decode()
+        picture = SimpleNamespace(image=SimpleNamespace(uri=f"data:image/png;base64,{encoded}"))
+        if layer is not None:
+            picture.content_layer = SimpleNamespace(value=layer)
+        return picture
+
     fake_doc = SimpleNamespace(
         pictures=[
-            SimpleNamespace(
-                content_layer=SimpleNamespace(value="crawl"),
-                image=SimpleNamespace(uri=f"data:image/png;base64,{crawl_image}"),
-            ),
-            SimpleNamespace(
-                content_layer=SimpleNamespace(value="body"),
-                image=SimpleNamespace(uri=f"data:image/png;base64,{body_image}"),
-            ),
+            _picture(b"first body", "body"),
+            _picture(b"invisible page", "invisible"),
+            _picture(b"crawl preview", "crawl"),
+            _picture(b"unknown layer", None),
+            _picture(b"second body", "body"),
+            _picture(b"header", "furniture"),
+            _picture(b"third body", "body"),
         ],
-        export_to_markdown=lambda: "before\n<!-- image -->\nafter",
+        export_to_markdown=lambda: "a\n<!-- image -->\nb\n<!-- image -->\nc\n<!-- image -->\nd",
     )
     uploaded_images: list[bytes] = []
 
     def _fake_upload_image_to_minio(image_data, filename, bucket_name, object_prefix, proxy_route="kb"):
+        assert proxy_route == "kb"
         uploaded_images.append(image_data)
-        return f"https://example.test/{len(uploaded_images)}.png"
+        return f"https://example.test/{image_data.decode().replace(' ', '-')}.png"
 
     monkeypatch.setattr(parser_unified, "_convert_office_document", lambda _path: fake_doc)
     monkeypatch.setattr(parser_unified, "_upload_image_to_minio", _fake_upload_image_to_minio)
+    image_timestamps = iter([1.0, 2.0, 3.0])
+    monkeypatch.setattr(parser_unified.time, "time", lambda: next(image_timestamps))
+
+    markdown = parser_unified._convert_with_docling(file_path)
+
+    assert uploaded_images == [b"first body", b"second body", b"third body"]
+    assert markdown == (
+        "a\n"
+        "![image_1000000.png](https://example.test/first-body.png)\n"
+        "b\n"
+        "![image_2000000.png](https://example.test/second-body.png)\n"
+        "c\n"
+        "![image_3000000.png](https://example.test/third-body.png)\n"
+        "d"
+    )
+
+
+def test_convert_with_docling_warns_when_placeholder_count_mismatches_body_pictures(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """占位符与 BODY 图片数量不一致时留下可观察告警，避免静默错位。"""
+    file_path = tmp_path / "parser_test.docx"
+    file_path.write_bytes(b"fake docx")
+    image = base64.b64encode(b"body image").decode()
+    fake_doc = SimpleNamespace(
+        pictures=[
+            SimpleNamespace(
+                content_layer=SimpleNamespace(value="body"),
+                image=SimpleNamespace(uri=f"data:image/png;base64,{image}"),
+            )
+        ],
+        export_to_markdown=lambda: "a\n<!-- image -->\nb\n<!-- image -->\nc",
+    )
+    captured_warnings: list[str] = []
+
+    monkeypatch.setattr(parser_unified, "_convert_office_document", lambda _path: fake_doc)
+    monkeypatch.setattr(parser_unified, "logger", SimpleNamespace(warning=captured_warnings.append))
+    monkeypatch.setattr(
+        parser_unified, "_upload_image_to_minio", lambda *args, **kwargs: "https://example.test/body.png"
+    )
     monkeypatch.setattr(parser_unified.time, "time", lambda: 1.0)
 
     markdown = parser_unified._convert_with_docling(file_path)
 
-    assert uploaded_images == [b"body image"]
-    assert markdown == "before\n![image_1000000.png](https://example.test/1.png)\nafter"
+    assert len(captured_warnings) == 1
+    assert "placeholders=2, pictures=1" in captured_warnings[0]
+    assert markdown == "a\n![image_1000000.png](https://example.test/body.png)\nb\n<!-- image -->\nc"
 
 
 def test_convert_with_docling_keeps_image_placeholder_when_upload_fails(
