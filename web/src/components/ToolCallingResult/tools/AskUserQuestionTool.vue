@@ -1,8 +1,9 @@
 <template>
   <BaseToolCall
+    ref="baseRef"
     :tool-call="toolCall"
     :appearance="appearance"
-    :default-expanded="defaultExpanded"
+    :default-expanded="effectiveDefaultExpanded"
     :force-show-result="questions.length > 0"
     hide-params
   >
@@ -69,7 +70,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import BaseToolCall from '../BaseToolCall.vue'
 import { normalizeQuestions } from '@/utils/questionUtils'
 import { parseToolCallArgs } from '../toolRegistry'
@@ -210,6 +211,21 @@ const displayAnswer = computed(() => {
 
   const summary = summaries.join(' | ')
   return summary.length > 120 ? summary.slice(0, 120) + '...' : summary
+})
+
+// 已回答的提问卡默认收起：选项详情与「已回答」结论已折叠进标题行，
+// 正文继续展开只会把历史对话刷满（一次 4 个候选 ≈ 一屏）。
+// 未回答时必须展开——用户正要在这里读候选详情做选择。
+const isAnswered = computed(() => Boolean(displayAnswer.value))
+const effectiveDefaultExpanded = computed(() =>
+  isAnswered.value ? false : props.defaultExpanded
+)
+
+// 卡片常驻挂载（历史回看/流式续写不重建），defaultExpanded 只在初始化生效，
+// 因此回答落库的那一刻要主动收起一次；之后用户手动展开不再干预。
+const baseRef = ref(null)
+watch(isAnswered, (answered) => {
+  if (answered) baseRef.value?.setExpanded?.(false)
 })
 </script>
 

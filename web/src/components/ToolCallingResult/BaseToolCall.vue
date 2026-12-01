@@ -165,6 +165,13 @@ const toggleExpand = () => {
   isExpanded.value = !isExpanded.value
 }
 
+// 供特殊工具在运行中主动收起/展开（如提问卡回答后自动收起正文）
+const setExpanded = (value) => {
+  isExpanded.value = Boolean(value)
+}
+
+defineExpose({ setExpanded, isExpanded })
+
 const toolStatus = computed(() => getToolCallStatus(props.toolCall))
 const hasToolError = computed(() => toolStatus.value === 'error')
 const effectiveStatus = computed(() => {
