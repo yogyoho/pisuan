@@ -31,6 +31,7 @@ from pisuan.services.domain_factory_region import (
     normalize_attribution,
     region_key_for_label,
     region_label_for_key,
+    template_effective_scope,
 )
 from pisuan.services.entity_meta_service import EntityMetaAdapter, EntityMetaMatcher, SlotEntityMapper
 from pisuan.services.task_service import TaskContext, tasker
@@ -7389,14 +7390,20 @@ class DomainFactoryService:
     async def build_region_board(self) -> dict[str, Any]:
         """聚合看板（只读）：统计卡 + 模板明细（region 由归因集派生）+ 区域树。
 
+        「模板 × 层级」按**归属隔离范围**计：归属键为空（共享模板库、存量模板）即跨区域共用，
+        计入通用级；有归属键才按 `scope` 列的证据层级计。证据层级另存
+        `templates_by_evidence_scope`，用于解释模板为何被判某个层级，不直接参与指标带。
+
         树节点 template_count 只计派生 region 恰等于该 region 的模板；mixed 模板只进明细；
         派生 None 进未归属伪节点（region_key=None）。region>6 个时前端 T1 布局换 T2 形态，接口不变。
         """
         raw = await self.repo.get_region_board_raw()
 
-        templates_by_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
+        # 证据层级（模板 scope 列）原样保留一份，供排查「为什么这条模板被判区域级」；
+        # 指标带用的是下面的隔离口径 templates_by_scope。
+        templates_by_evidence_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
         for key, cnt in raw["templates_by_scope"].items():
-            templates_by_scope[key if key in templates_by_scope else "unassigned"] += cnt
+            templates_by_evidence_scope[key if key in templates_by_evidence_scope else "unassigned"] += cnt
 
         facts_by_status = {"draft": 0, "confirmed": 0, "retired": 0}
         for row in raw["facts_by_region_type_status"]:
@@ -7418,14 +7425,20 @@ class DomainFactoryService:
         ]
 
         templates = []
+        # 指标带口径：按归属隔离键判「模板实际能不能跨区域共用」，不按样例证据层级。
+        # 共享模板库与存量空归属模板的归属键为空，检索时不按区域过滤，一律计入通用级。
+        templates_by_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
         for t in raw["templates"]:
             region = derive_template_region(t["contributing_task_ids"], raw["task_regions"])
             attribution = t.get("attribution") or ""
+            scope = template_effective_scope(t["scope"], attribution)
+            templates_by_scope[scope or "unassigned"] += 1
             templates.append(
                 {
                     "id": t["id"],
                     "chapter": t["chapter"],
                     "scope": t["scope"],
+                    "effective_scope": scope,
                     "attribution": attribution,
                     "region": region,
                     "contributing_count": len(t["contributing_task_ids"]),
@@ -7474,6 +7487,7 @@ class DomainFactoryService:
         return {
             "stats": {
                 "templates_by_scope": templates_by_scope,
+                "templates_by_evidence_scope": templates_by_evidence_scope,
                 "tasks_by_region": tasks_by_region,
                 "facts_by_status": facts_by_status,
                 "facts_by_attribution": facts_by_attribution,

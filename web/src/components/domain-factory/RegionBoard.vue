@@ -11,10 +11,10 @@ const board = ref(null)
 const expandedKey = ref(null)
 
 const SCOPE_CARDS = [
-  { key: 'universal', label: '通用级' },
-  { key: 'regional', label: '区域级' },
-  { key: 'project', label: '项目级' },
-  { key: 'unassigned', label: '未判定' }
+  { key: 'universal', label: '通用级', hint: '归属标识为空，跨区域共用（含共享模板库）' },
+  { key: 'regional', label: '区域级', hint: '归属标识非空，且按区域隔离' },
+  { key: 'project', label: '项目级', hint: '归属标识非空，且只在单个项目内可见' },
+  { key: 'unassigned', label: '未判定', hint: '归属标识非空但没有层级证据' }
 ]
 const SCOPE_LABELS = { universal: '通用级', regional: '区域级', project: '项目级' }
 
@@ -40,6 +40,17 @@ const templateColumns = [
   { title: '归因集', dataIndex: 'contributing_count', width: 80 },
   { title: '更新时间', key: 'updated_at', width: 150 }
 ]
+
+// 展示的是「归属隔离口径」，不是样例证据层级：归属标识为空的模板跨区域共用，
+// 即使归因集里有区域级任务也不该显示区域级（否则与指标带口径不一致）。
+const effectiveScope = (record) => record.effective_scope || record.scope
+const evidenceMismatch = (record) =>
+  Boolean(record.scope) && Boolean(record.effective_scope) && record.scope !== record.effective_scope
+const evidenceHint = (record) =>
+  record.attribution
+    ? `样例证据层级：${SCOPE_LABELS[record.scope] || record.scope || '未判定'}`
+    : '归属标识为空，跨区域共用；样例证据层级为 ' +
+      (SCOPE_LABELS[record.scope] || record.scope || '未判定')
 
 const fetchBoard = async () => {
   loading.value = true
@@ -78,7 +89,7 @@ defineExpose({ refresh: fetchBoard })
       <div class="metric-cell">
         <div class="metric-label">模板 × 层级</div>
         <div class="metric-value metric-vals">
-          <span v-for="c in SCOPE_CARDS" :key="c.key">
+          <span v-for="c in SCOPE_CARDS" :key="c.key" :title="c.hint">
             <b>{{ tbs[c.key] ?? 0 }}</b> {{ c.label }}
           </span>
         </div>
@@ -125,9 +136,12 @@ defineExpose({ refresh: fetchBoard })
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'scope'">
-            <span class="pill pill-sm" :class="record.scope ? 'pill-main' : 'pill-gray'">
-              {{ SCOPE_LABELS[record.scope] || '未判定' }}
-            </span>
+            <a-tooltip :title="evidenceHint(record)">
+              <span class="pill pill-sm" :class="effectiveScope(record) ? 'pill-main' : 'pill-gray'">
+                {{ SCOPE_LABELS[effectiveScope(record)] || '未判定' }}
+                <em v-if="evidenceMismatch(record)" class="scope-evidence-mark">证据</em>
+              </span>
+            </a-tooltip>
           </template>
           <template v-else-if="column.key === 'attribution'">
             <span class="pill pill-sm" :class="record.attribution ? 'pill-main' : 'pill-err'">
@@ -259,6 +273,18 @@ defineExpose({ refresh: fetchBoard })
 }
 .detail-hint {
   color: var(--color-text-tertiary);
+}
+
+/* 「证据」角标：模板实际归属层级与样例证据层级不一致时提示，避免用户以为口径出错 */
+.scope-evidence-mark {
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--gray-100);
+  color: var(--color-text-tertiary);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
 }
 </style>
 

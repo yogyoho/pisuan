@@ -117,3 +117,6 @@ pisuan-localized.zip
 .pnpm-store/
 .backport-tmp/
 *.bak2
+
+### build backups
+web/dist_bak_*/

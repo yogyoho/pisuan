@@ -185,6 +185,21 @@ def apply_min_permissive(current: str | None, evidences: list[str | None]) -> st
     return target if _SCOPE_ORDER[target] < _SCOPE_ORDER[current] else current
 
 
+def template_effective_scope(scope: str | None, attribution: str | None) -> str | None:
+    """模板在「归属层级」统计里的实际口径（与 `scope` 列的证据层级分离）。
+
+    `scope` 列是 min-permissive 聚合出的**样例证据层级**：归因集里只要有一条区域级任务，
+    模板就会被判 regional。但共享模板库（`shared`）与存量模板的归属键为空，检索时不按区域
+    过滤，实际是跨区域共用——按 regional 计数会虚增「区域级」并暗示模板被区域隔离。
+
+    因此统计口径以归属隔离键为准：归属键为空 → 通用级（跨区域共用）；有归属键才按证据层级
+    计；有归属键却无层级证据 → None（未判定）。
+    """
+    if not (attribution or "").strip():
+        return "universal"
+    return scope if scope in VALID_SCOPES else None
+
+
 def derive_template_region(contributing_task_ids: list[str] | None, task_regions: dict[str, str | None]) -> str | None:
     """[pisuan-custom] W4：模板 region 派生（LearnedTemplate 无 region 列，由归因集推出）。
 
