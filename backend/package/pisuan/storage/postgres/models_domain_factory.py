@@ -124,7 +124,12 @@ class DomainFactoryTask(Base):
 
 
 class DomainFactoryKnowledgeBaseAttribution(Base):
-    """知识工厂 - 知识库持久归属绑定"""
+    """知识工厂 - 知识库持久归属绑定
+
+    attribution_mode 决定知识库的归属语义：
+    - `bound`（默认）：一个库只承载一种 region+scope+project 归属，跨归属入库 fail-closed。
+    - `shared`：共享模板库，接纳任意矿区的样例，模板/大纲/图谱统一落空归属（跨区共用一套）。
+    """
 
     __tablename__ = "domain_factory_kb_attributions"
 
@@ -133,6 +138,7 @@ class DomainFactoryKnowledgeBaseAttribution(Base):
     scope = Column(String(32), nullable=False)
     project_name = Column(String(255), nullable=True)
     attribution = Column(String(64), nullable=False, index=True)
+    attribution_mode = Column(String(16), nullable=False, default="bound", server_default="bound")
     created_at = Column(DateTime, default=utc_now_naive)
     updated_at = Column(DateTime, default=utc_now_naive, onupdate=utc_now_naive)
 

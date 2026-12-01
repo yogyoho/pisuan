@@ -17,6 +17,7 @@ from pisuan.config.options import domain_factory_llm_opts, system_options
 from pisuan.models.chat import select_model
 from pisuan.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE, DomainFactoryRepository
 from pisuan.services.domain_factory_region import (
+    KB_ATTRIBUTION_MODES,
     VALID_SCOPES,
     apply_min_permissive,
     attribution_scope_key,
@@ -30,6 +31,7 @@ from pisuan.services.domain_factory_region import (
     normalize_attribution,
     region_key_for_label,
     region_label_for_key,
+    template_effective_scope,
 )
 from pisuan.services.entity_meta_service import EntityMetaAdapter, EntityMetaMatcher, SlotEntityMapper
 from pisuan.services.task_service import TaskContext, tasker
@@ -4623,7 +4625,7 @@ class DomainFactoryService:
 
         domain = GENERAL_DOMAIN_CODE  # 去领域化：历史任务行 domain 不再透传入图谱
         report_type = self._normalize_report_type_for_graph(task_detail.get("report_type_code") or "eia_report")
-        attribution = attribution_scope_key(
+        attribution = await self.repo.resolve_attribution_key(
             task_detail.get("knowledge_base_id"),
             task_detail.get("region_key"),
             task_detail.get("scope"),
@@ -4994,6 +4996,7 @@ class DomainFactoryService:
                         region_key=task_detail.get("region_key") or "",
                         scope=task_detail.get("scope") or "",
                         entity_rules=entity_rules,
+                        kb_attribution_mode=await self.repo.get_kb_attribution_mode(knowledge_base_id),
                     )
                     # [pisuan-custom] D2: GraphBuilder degrades internally — Neo4j
                     # connection failure returns {"skipped": True} and write errors are
@@ -5396,7 +5399,7 @@ class DomainFactoryService:
     async def _produce_outlines_async(self, task_id: str, domain_code: str, report_type_code: str) -> int:
         """commit 阶段：逐章组装大纲 + LLM 归一/散文 → upsert。非阻断由调用方保证。"""
         task_detail = await self.get_task_detail(task_id)
-        attribution = attribution_scope_key(
+        attribution = await self.repo.resolve_attribution_key(
             task_detail.get("knowledge_base_id"),
             task_detail.get("region_key"),
             task_detail.get("scope"),
@@ -5901,7 +5904,7 @@ class DomainFactoryService:
         """从已提交任务中提取高质量模板，回流到学习模板库"""
         domain_code = GENERAL_DOMAIN_CODE  # 去领域化：模板回流恒通用域
         report_type_code = task_detail.get("report_type_code")
-        attribution = attribution_scope_key(
+        attribution = await self.repo.resolve_attribution_key(
             task_detail.get("knowledge_base_id"),
             task_detail.get("region_key"),
             task_detail.get("scope"),
@@ -6145,6 +6148,7 @@ class DomainFactoryService:
                         region_key=task_detail.get("region_key") or "",
                         scope=task_detail.get("scope") or "",
                         entity_rules=entity_rules,
+                        kb_attribution_mode=await self.repo.get_kb_attribution_mode(knowledge_base_id),
                     )
                     logger.info(f"知识图谱构建完成: {graph_stats}")
                     graph_builder.close()
@@ -6998,29 +7002,73 @@ class DomainFactoryService:
             year=extract_year(f"{name_cn} {description}"),
             source_ref=str(entity_data.get("source_ref") or ""),
             kb_id=kb_id,
-            attribution=attribution_scope_key(kb_id, region_key, scope, project_name),
+            attribution=await self.repo.resolve_attribution_key(kb_id, region_key, scope, project_name),
         )
 
     async def confirm_region(
-        self, task_id: str, region_label: str, region_key: str | None, scope: str | None
+        self,
+        task_id: str,
+        region_label: str,
+        region_key: str | None = None,
+        scope: str | None = None,
+        project_name: str | None = None,
     ) -> dict[str, Any]:
-        """[pisuan-custom] W3 L3：人工归属确认——任务四列落定 + 级联（facts 确认 → 归因集模板重算）。"""
+        """[pisuan-custom] W3 L3：人工归属确认——任务四列落定 + 级联（facts 确认 → 归因集模板重算）。
+
+        scope 决定条件必填：regional 需区域，project 需项目。bound 模式下区域/项目仍参与归属键；
+        库级共享模式才会把它们收敛为来源信息。
+        """
         if scope is not None and scope not in VALID_SCOPES:
             return {"error": f"scope 非法: {scope}"}
         task = await self.repo.get_task(task_id)
         if task is None:
             return {"error": "任务不存在"}
-        rk = region_key or region_key_for_label(region_label)
-        if rk is None:
-            return {"error": f"未登记区域且未提供 region_key: {region_label}"}
-        patch: dict[str, Any] = {"region_label": region_label, "region_key": rk}
+
+        label = str(region_label or "").strip()
+        key = str(region_key or "").strip() or None
+        project = str(project_name or "").strip() or None
+        if project_name is None:
+            project = (task.project_name or "").strip() or None
+        effective_scope = scope if scope is not None else task.scope
+        if effective_scope is None:
+            if project:
+                return {"error": "项目级归属必须显式指定 scope=project"}
+            if not label and not key:
+                return {"error": "缺少归属层级 scope，且未提供区域"}
+        elif effective_scope not in VALID_SCOPES:
+            return {"error": f"任务归属层级非法: {effective_scope}"}
+
+        rk = key or (region_key_for_label(label) if label else None)
+        if not label and rk:
+            label = region_label_for_key(rk) or ""
+            if not label:
+                return {"error": f"未登记区域标识，请填写 region_label: {rk}"}
+        if label and rk is None:
+            return {"error": f"未登记区域且未提供 region_key: {label}"}
+        if effective_scope == "regional" and not label:
+            return {"error": "区域级归属必须填写 region_label"}
+        if effective_scope == "project" and not project:
+            return {"error": "项目级归属必须填写 project_name"}
+
+        patch: dict[str, Any] = {"region_label": label or None, "region_key": rk}
         if scope:
             patch["scope"] = scope
+        if project_name is not None:
+            patch["project_name"] = project
         await self.repo.update_task(task_id, patch)
         facts_confirmed = await self.repo.confirm_facts_for_task(task_id, rk)
         templates_recalculated = await self._reaggregate_templates_for_task(task_id)
-        logger.info(f"归属确认: {task_id} -> {rk} (facts={facts_confirmed}, templates={templates_recalculated})")
-        return {"region_key": rk, "facts_confirmed": facts_confirmed, "templates_recalculated": templates_recalculated}
+        logger.info(
+            f"归属确认: {task_id} -> region={rk or '-'} project={project or '-'} "
+            f"scope={scope or task.scope or '-'} (facts={facts_confirmed}, templates={templates_recalculated})"
+        )
+        return {
+            "region_key": rk,
+            "scope": scope or task.scope,
+            "project_name": project,
+            "facts_confirmed": facts_confirmed,
+            "templates_recalculated": templates_recalculated,
+        }
 
     async def retire_regional_facts(self, fact_ids: list[int]) -> int:
         """[pisuan-custom] W3 泄漏处置：批量退役区域事实。"""
@@ -7286,8 +7334,8 @@ class DomainFactoryService:
         page: int = 1,
         page_size: int = 20,
     ) -> dict[str, Any]:
-        """知识库绑定诊断列表。status 只接受 bound/mixed/retained/legacy，非法即 400。"""
-        valid_statuses = ("bound", "mixed", "retained", "legacy")
+        """知识库绑定诊断列表。status 只接受 bound/shared/mixed/retained/legacy，非法即 400。"""
+        valid_statuses = ("bound", "shared", "mixed", "retained", "legacy")
         if status is not None and status not in valid_statuses:
             return {"error": f"status 非法: {status}（允许 {'/'.join(valid_statuses)}）"}
         page = max(1, page)
@@ -7296,6 +7344,19 @@ class DomainFactoryService:
             keyword=keyword, status=status, page=page, page_size=page_size
         )
         return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+    async def set_kb_attribution_mode(self, kb_id: str, mode: str | None) -> dict[str, Any]:
+        """设置知识库归属模式：shared=共享模板库（跨矿区收样例），bound=一库一归属。
+
+        从 bound 切到 shared 前要求本库没有非空归属存量，避免存量与新写入分裂；
+        切回 bound 时若库里已存在多种归属，直接拒绝——先人工清理再恢复一库一归属。
+        """
+        mode_value = (mode or "").strip()
+        if mode_value not in KB_ATTRIBUTION_MODES:
+            raise ValueError(f"mode 非法: {mode or '空'}（允许 {'/'.join(KB_ATTRIBUTION_MODES)}）")
+        if not (kb_id or "").strip():
+            raise ValueError("kb_id 不能为空")
+        return await self.repo.set_kb_attribution_mode(kb_id.strip(), mode_value)
 
     async def list_regional_facts(
         self,
@@ -7329,14 +7390,20 @@ class DomainFactoryService:
     async def build_region_board(self) -> dict[str, Any]:
         """聚合看板（只读）：统计卡 + 模板明细（region 由归因集派生）+ 区域树。
 
+        「模板 × 层级」按**归属隔离范围**计：归属键为空（共享模板库、存量模板）即跨区域共用，
+        计入通用级；有归属键才按 `scope` 列的证据层级计。证据层级另存
+        `templates_by_evidence_scope`，用于解释模板为何被判某个层级，不直接参与指标带。
+
         树节点 template_count 只计派生 region 恰等于该 region 的模板；mixed 模板只进明细；
         派生 None 进未归属伪节点（region_key=None）。region>6 个时前端 T1 布局换 T2 形态，接口不变。
         """
         raw = await self.repo.get_region_board_raw()
 
-        templates_by_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
+        # 证据层级（模板 scope 列）原样保留一份，供排查「为什么这条模板被判区域级」；
+        # 指标带用的是下面的隔离口径 templates_by_scope。
+        templates_by_evidence_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
         for key, cnt in raw["templates_by_scope"].items():
-            templates_by_scope[key if key in templates_by_scope else "unassigned"] += cnt
+            templates_by_evidence_scope[key if key in templates_by_evidence_scope else "unassigned"] += cnt
 
         facts_by_status = {"draft": 0, "confirmed": 0, "retired": 0}
         for row in raw["facts_by_region_type_status"]:
@@ -7358,14 +7425,20 @@ class DomainFactoryService:
         ]
 
         templates = []
+        # 指标带口径：按归属隔离键判「模板实际能不能跨区域共用」，不按样例证据层级。
+        # 共享模板库与存量空归属模板的归属键为空，检索时不按区域过滤，一律计入通用级。
+        templates_by_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
         for t in raw["templates"]:
             region = derive_template_region(t["contributing_task_ids"], raw["task_regions"])
             attribution = t.get("attribution") or ""
+            scope = template_effective_scope(t["scope"], attribution)
+            templates_by_scope[scope or "unassigned"] += 1
             templates.append(
                 {
                     "id": t["id"],
                     "chapter": t["chapter"],
                     "scope": t["scope"],
+                    "effective_scope": scope,
                     "attribution": attribution,
                     "region": region,
                     "contributing_count": len(t["contributing_task_ids"]),
@@ -7414,6 +7487,7 @@ class DomainFactoryService:
         return {
             "stats": {
                 "templates_by_scope": templates_by_scope,
+                "templates_by_evidence_scope": templates_by_evidence_scope,
                 "tasks_by_region": tasks_by_region,
                 "facts_by_status": facts_by_status,
                 "facts_by_attribution": facts_by_attribution,

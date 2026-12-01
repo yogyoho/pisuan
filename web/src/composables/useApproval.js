@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { normalizeQuestions } from '@/utils/questionUtils'
+import { normalizeQuestions, normalizeSlotForm } from '@/utils/questionUtils'
 import { hasPendingInterruptPayload } from '@/utils/toolApproval'
 
 const APPROVAL_REQUIRED_STATUSES = new Set([
@@ -12,10 +12,12 @@ const extractQuestionPayload = (chunk) => {
   const rawQuestions = chunk?.questions || interruptInfo?.questions || []
   const source = chunk?.source || interruptInfo?.source || 'interrupt'
   const questions = normalizeQuestions(rawQuestions)
+  const form = normalizeSlotForm(chunk?.form || interruptInfo?.form)
 
   return {
     questions,
-    source
+    source,
+    form
   }
 }
 
@@ -27,6 +29,9 @@ const extractToolApprovalPayload = (chunk) => {
   if (!actionRequests.length || actionRequests.length !== reviewConfigs.length) return null
   return { actionRequests }
 }
+
+const isSlotFormPayload = (payload) =>
+  payload.questions.length > 0 && payload.questions.every((question) => question.kind === 'slot')
 
 export const extractPendingInterrupt = (chunk, threadId) => {
   if (chunk?.status === 'human_approval_required') {
@@ -44,8 +49,9 @@ export const extractPendingInterrupt = (chunk, threadId) => {
   if (!payload.questions.length) return null
 
   return {
-    kind: 'question',
+    kind: isSlotFormPayload(payload) ? 'slot_form' : 'question',
     questions: payload.questions,
+    form: payload.form,
     source: payload.source,
     status: chunk?.status || '',
     threadId: chunk?.thread_id || threadId,
@@ -57,6 +63,7 @@ export function useApproval({ getThreadState, fetchThreadMessages }) {
   const approvalState = reactive({
     showModal: false,
     questions: [],
+    form: null,
     kind: '',
     actionRequests: [],
     status: '',
@@ -67,6 +74,7 @@ export function useApproval({ getThreadState, fetchThreadMessages }) {
   const applyInterruptToApprovalState = (pendingInterrupt, fallbackThreadId) => {
     approvalState.showModal = true
     approvalState.questions = pendingInterrupt.questions || []
+    approvalState.form = pendingInterrupt.form || null
     approvalState.kind = pendingInterrupt.kind || 'question'
     approvalState.actionRequests = pendingInterrupt.actionRequests || []
     approvalState.status = pendingInterrupt.status || ''
@@ -77,6 +85,7 @@ export function useApproval({ getThreadState, fetchThreadMessages }) {
   const clearApprovalState = () => {
     approvalState.showModal = false
     approvalState.questions = []
+    approvalState.form = null
     approvalState.kind = ''
     approvalState.actionRequests = []
     approvalState.status = ''

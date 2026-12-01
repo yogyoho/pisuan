@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "package"))
 from pisuan.services.domain_factory_region import (  # noqa: E402
     derive_template_region,
     region_label_for_key,
+    template_effective_scope,
 )
 from pisuan.services.domain_factory_service import DomainFactoryService  # noqa: E402
 
@@ -34,6 +35,25 @@ class TestDeriveTemplateRegion:
     def test_null_evidence_not_participating(self):
         # 归因集中 region 为 NULL 的任务不参与派生（与 min-permissive 的 NULL 不参与同语义）
         assert derive_template_region(["t1", "t2"], {"t1": "hengcheng", "t2": None}) == "hengcheng"
+
+
+class TestTemplateEffectiveScope:
+    """看板层级口径：归属键为空即跨区域共用，不按样例证据层级计。"""
+
+    def test_empty_attribution_counts_as_universal(self):
+        # 共享模板库/存量模板：归属键为空，检索不按区域过滤 → 通用级
+        assert template_effective_scope("regional", "") == "universal"
+        assert template_effective_scope(None, "") == "universal"
+        assert template_effective_scope("project", None) == "universal"
+
+    def test_attribution_keeps_evidence_scope(self):
+        assert template_effective_scope("regional", "a1b2c3") == "regional"
+        assert template_effective_scope("project", "a1b2c3") == "project"
+        assert template_effective_scope("universal", "a1b2c3") == "universal"
+
+    def test_attribution_without_scope_is_unassigned(self):
+        assert template_effective_scope(None, "a1b2c3") is None
+        assert template_effective_scope("bogus", "a1b2c3") is None
 
 
 class TestRegionLabelForKey:
@@ -220,7 +240,10 @@ class TestBuildRegionBoard:
         svc = make_svc()
         board = run(svc.build_region_board())
         s = board["stats"]
-        assert s["templates_by_scope"] == {"universal": 0, "regional": 2, "project": 0, "unassigned": 5}
+        # 指标带按归属隔离口径：模板1 有归属键 → regional；模板2 归属键为空 → 跨区域共用（universal）
+        assert s["templates_by_scope"] == {"universal": 1, "regional": 1, "project": 0, "unassigned": 0}
+        # 证据层级（scope 列）另存，供排查用，不参与指标带
+        assert s["templates_by_evidence_scope"] == {"universal": 0, "regional": 2, "project": 0, "unassigned": 5}
         assert s["facts_by_status"] == {"draft": 3, "confirmed": 3, "retired": 0}
         assert s["facts_by_attribution"]["attr_a"]["confirmed"] == 3
         assert s["templates_by_attribution"] == {"attr_a": 1, "legacy": 1}
@@ -236,7 +259,10 @@ class TestBuildRegionBoard:
         tpl = {t["id"]: t for t in board["templates"]}
         assert tpl[1]["region"] == "mixed" and tpl[1]["contributing_count"] == 2
         assert tpl[1]["attribution"] == "attr_a"
+        assert tpl[1]["effective_scope"] == "regional"
         assert tpl[2]["region"] is None
+        # 归属键为空 → 隔离口径通用级，即便 scope 列为 NULL 也不计「未判定」
+        assert tpl[2]["effective_scope"] == "universal"
         assert [t for t in board["templates"] if t["region"] == "hengcheng"] == []
         # 明细按 updated_at 倒序
         assert board["templates"][0]["id"] == 2

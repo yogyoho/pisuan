@@ -38,3 +38,36 @@ def test_attribution_scope_key_ignores_knowledge_base_without_attribution():
     """只有知识库没有区域/范围/项目时仍视为未归属。"""
     assert attribution_scope_key("kb-a", None, None, None) == ""
     assert attribution_scope_key("kb-b", None, None, None) == ""
+
+
+def test_effective_attribution_keeps_values_for_bound_mode():
+    """bound（一库一归属）保持原三元组不变。"""
+    from pisuan.services.domain_factory_region import effective_attribution
+
+    assert effective_attribution("hengcheng", "regional", "p1", kb_attribution_mode="bound") == (
+        "hengcheng",
+        "regional",
+        "p1",
+    )
+    # 缺省（None）等价 bound，兼容未传模式的老调用方
+    assert effective_attribution("hengcheng", "regional", None) == ("hengcheng", "regional", None)
+
+
+def test_effective_attribution_collapses_for_shared_mode():
+    """shared（共享模板库）必须收敛为空三元组，让跨矿区样例共用同一套模板。"""
+    from pisuan.services.domain_factory_region import effective_attribution
+
+    for region in ("hengcheng", "yining-beiqu", "nalinxili", None):
+        assert effective_attribution(region, "regional", "p1", kb_attribution_mode="shared") == (
+            None,
+            None,
+            None,
+        )
+
+
+def test_shared_kb_attribution_key_matches_legacy_empty_attribution():
+    """共享库的归属键必须为空串，才能命中存量 211 条空归属模板/632 条大纲。"""
+    from pisuan.services.domain_factory_region import effective_attribution
+
+    region, scope, project = effective_attribution("weizhou", "regional", None, kb_attribution_mode="shared")
+    assert attribution_scope_key("kb-tpl", region, scope, project) == ""

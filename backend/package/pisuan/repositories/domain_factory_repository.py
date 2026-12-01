@@ -5,8 +5,12 @@ from typing import Any
 from sqlalchemy import func, select, text, update
 
 from pisuan.services.domain_factory_region import (
+    KB_ATTRIBUTION_MODE_BOUND,
+    KB_ATTRIBUTION_MODE_SHARED,
     attribution_scope_key,
+    effective_attribution,
     normalize_attribution,
+    region_label_for_key,
 )
 from pisuan.storage.postgres.manager import pg_manager
 from pisuan.storage.postgres.models_domain_factory import (
@@ -29,6 +33,19 @@ from pisuan.utils.datetime_utils import utc_now_naive
 # domains 表冻结保留（历史外键兼容），不再暴露增删改接口。
 GENERAL_DOMAIN_CODE = "general"
 GENERAL_DOMAIN_NAME = "通用域"
+
+
+def _fmt_attr(attr: tuple[str | None, str | None, str | None]) -> str:
+    """归属三元组 → 人话；直接打元组会让用户看不懂 (None, 'regional', None)。"""
+    region, scope, project = attr
+    if not (region or scope or project):
+        return "空归属（共享）"
+    scope_cn = {"regional": "区域级", "project": "项目级", "universal": "通用级"}.get(scope or "", scope or "未定")
+    parts = [f"区域={region_label_for_key(region) if region else '未指定'}"]
+    parts.append(f"层级={scope_cn}")
+    if project:
+        parts.append(f"项目={project}")
+    return " / ".join(parts)
 
 # 中文别名 → DB code 映射（agent 可能传中文名，这里统一归一化）
 _DOMAIN_ALIASES: dict[str, str] = {
@@ -385,6 +402,8 @@ class DomainFactoryRepository:
             if task.scope is None:
                 task.scope = "project"
             if knowledge_base_id:
+                # 共享模板库只收敛「归属键」，任务上的 region_key/region_label/scope 原样保留，
+                # 否则「这份样例来自哪个矿区」的溯源信息会被永久抹掉。
                 await self._bind_regional_facts_for_task_in_session(session, task)
         return task
 
@@ -410,11 +429,166 @@ class DomainFactoryRepository:
                 project_name=project_name,
             )
 
+    async def get_kb_attribution_mode(self, kb_id: str | None) -> str:
+        """返回知识库归属模式（bound/shared）；无绑定行或空 kb_id 一律按 bound。"""
+        if not kb_id:
+            return "bound"
+        async with pg_manager.get_async_session_context() as session:
+            return await self._get_kb_attribution_mode_in_session(session, kb_id)
+
+    async def _get_kb_attribution_mode_in_session(self, session, kb_id: str | None) -> str:
+        """会话内版（入库事务里复用，避免另开会话看到不一致快照）。"""
+        if not kb_id:
+            return "bound"
+        binding = (
+            await session.execute(
+                select(DomainFactoryKnowledgeBaseAttribution).where(DomainFactoryKnowledgeBaseAttribution.kb_id == kb_id)
+            )
+        ).scalar_one_or_none()
+        mode = (binding.attribution_mode or "").strip() if binding is not None else ""
+        return mode or "bound"
+
+    async def resolve_attribution_key(
+        self,
+        kb_id: str | None,
+        region_key: str | None,
+        scope: str | None,
+        project_name: str | None,
+    ) -> str:
+        """按知识库归属模式解析归属键；共享模板库恒空串（跨区共用一套模板）。"""
+        mode = await self.get_kb_attribution_mode(kb_id)
+        region, scope_value, project = effective_attribution(
+            region_key, scope, project_name, kb_attribution_mode=mode
+        )
+        return attribution_scope_key(kb_id, region, scope_value, project)
+
+    async def _count_bound_attribution_rows_in_session(
+        self, session, kb_id: str, attributions: set[tuple[str | None, str | None, str | None]]
+    ) -> dict[str, int]:
+        """统计仍带非空归属键的模板/大纲/事实；用于拒绝会制造历史分裂的模式切换。"""
+        keys = {attribution_scope_key(kb_id, *item) for item in attributions}
+        keys.discard("")
+        if not keys:
+            return {}
+        model_names = (
+            ("templates", DomainFactoryLearnedTemplate),
+            ("outlines", DomainFactoryOutline),
+            ("facts", DomainFactoryRegionalFact),
+        )
+        counts: dict[str, int] = {}
+        for name, model in model_names:
+            count = await session.scalar(select(func.count()).select_from(model).where(model.attribution.in_(keys)))
+            if count:
+                counts[name] = int(count)
+        return counts
+
+    async def set_kb_attribution_mode(self, kb_id: str, mode: str) -> dict[str, Any]:
+        """写入知识库归属模式；切回 bound 前确认库内归属唯一，切到 shared 前拒绝存量分裂。"""
+        async with pg_manager.get_async_session_context() as session:
+            await session.execute(
+                select(func.pg_advisory_xact_lock(func.hashtext(f"domain-factory-kb:{kb_id}")))
+            )
+            binding = (
+                await session.execute(
+                    select(DomainFactoryKnowledgeBaseAttribution).where(
+                        DomainFactoryKnowledgeBaseAttribution.kb_id == kb_id
+                    )
+                )
+            ).scalar_one_or_none()
+            rows = (
+                await session.execute(
+                    select(
+                        DomainFactoryTask.region_key,
+                        DomainFactoryTask.scope,
+                        DomainFactoryTask.project_name,
+                    )
+                    .where(DomainFactoryTask.knowledge_base_id == kb_id)
+                    .distinct()
+                )
+            ).all()
+            distinct = {
+                normalize_attribution(row.region_key, row.scope or "project", row.project_name) for row in rows
+            }
+            if mode == KB_ATTRIBUTION_MODE_BOUND:
+                if len(distinct) > 1:
+                    return {
+                        "error": (
+                            f"知识库 {kb_id} 内存在 {len(distinct)} 种任务归属，无法恢复为一库一归属；"
+                            "请先清理多余归属的入库记录再切换"
+                        )
+                    }
+                if not distinct:
+                    # 没有任务可恢复：只删除 shared 占位绑定；bound 的保留绑定是治理事实，
+                    # 不能因为一次幂等的「确保 bound」调用被抹掉。
+                    if binding is not None and (binding.attribution_mode or "").strip() == KB_ATTRIBUTION_MODE_SHARED:
+                        await session.delete(binding)
+                    return {"kb_id": kb_id, "mode": mode, "updated": True}
+                region_key, scope, project_name = next(iter(distinct))
+                attribution = attribution_scope_key(kb_id, region_key, scope, project_name)
+                if binding is None:
+                    session.add(
+                        DomainFactoryKnowledgeBaseAttribution(
+                            kb_id=kb_id,
+                            region_key=region_key,
+                            scope=scope or "project",
+                            project_name=project_name,
+                            attribution=attribution,
+                            attribution_mode=KB_ATTRIBUTION_MODE_BOUND,
+                        )
+                    )
+                else:
+                    binding.region_key = region_key
+                    binding.scope = scope or "project"
+                    binding.project_name = project_name
+                    binding.attribution = attribution
+                    binding.attribution_mode = KB_ATTRIBUTION_MODE_BOUND
+                return {"kb_id": kb_id, "mode": mode, "updated": True}
+
+            if binding is not None and (binding.attribution_mode or "").strip() == KB_ATTRIBUTION_MODE_SHARED:
+                return {"kb_id": kb_id, "mode": mode, "updated": True}
+            # 共享模式把归属收敛为空；若存量模板/大纲/事实仍带本库归属键，直接切换会让
+            # 存量数据与新写入分裂成两套。这里 fail-closed，要求先显式迁移或清理。
+            bound_attributions = set(distinct)
+            if binding is not None and (binding.attribution_mode or "").strip() != KB_ATTRIBUTION_MODE_SHARED:
+                bound_attributions.add(
+                    normalize_attribution(binding.region_key, binding.scope, binding.project_name)
+                )
+            counts = await self._count_bound_attribution_rows_in_session(session, kb_id, bound_attributions)
+            if counts:
+                detail = "、".join(f"{name}={count}" for name, count in counts.items())
+                return {
+                    "error": (
+                        f"知识库 {kb_id} 仍有非空归属存量（{detail}），切换共享模板库会让存量与新写入分裂；"
+                        "请先显式迁移或清理这些归属后再切换"
+                    )
+                }
+            if binding is None:
+                # 库里还没有任何绑定行，用空归属占位后翻模式（不锁定任何区域）
+                session.add(
+                    DomainFactoryKnowledgeBaseAttribution(
+                        kb_id=kb_id,
+                        region_key=None,
+                        scope="",
+                        project_name=None,
+                        attribution="",
+                        attribution_mode=KB_ATTRIBUTION_MODE_SHARED,
+                    )
+                )
+            else:
+                binding.attribution_mode = KB_ATTRIBUTION_MODE_SHARED
+                binding.region_key = None
+                binding.scope = ""
+                binding.project_name = None
+                binding.attribution = ""
+            return {"kb_id": kb_id, "mode": mode, "updated": True}
+
     async def get_kb_attribution(self, kb_id: str) -> dict[str, Any]:
         """返回知识库的入库归属；未绑定返回空串，混合归属标记 mixed 供调用方降级。"""
         result: dict[str, Any] = {
             "kb_id": kb_id,
             "attribution": "",
+            "attribution_mode": "bound",
+            "shared": False,
             "bound": False,
             "mixed": False,
             "region_key": None,
@@ -444,6 +618,17 @@ class DomainFactoryRepository:
                 normalize_attribution(row.region_key, row.scope or "project", row.project_name) for row in rows
             }
         if binding is not None:
+            if (binding.attribution_mode or "").strip() == KB_ATTRIBUTION_MODE_SHARED:
+                # 共享模板库：归属恒空、天然跨矿区，不参与 mixed 判定（混合是它的正常状态）
+                result.update(
+                    {
+                        "bound": True,
+                        "attribution": "",
+                        "attribution_mode": KB_ATTRIBUTION_MODE_SHARED,
+                        "shared": True,
+                    }
+                )
+                return result
             binding_tuple = normalize_attribution(binding.region_key, binding.scope, binding.project_name)
             if len(attributions) > 1 or (attributions and next(iter(attributions)) != binding_tuple):
                 result["mixed"] = True
@@ -452,6 +637,7 @@ class DomainFactoryRepository:
                 {
                     "bound": True,
                     "attribution": binding.attribution,
+                    "attribution_mode": binding.attribution_mode or "bound",
                     "region_key": binding.region_key,
                     "scope": binding.scope,
                     "project_name": binding.project_name,
@@ -516,27 +702,40 @@ class DomainFactoryRepository:
             ).all()
 
         by_kb: dict[str, dict[str, Any]] = {}
+        bound_kb_ids: set[str] = set()
         for binding in bindings:
+            bound_kb_ids.add(binding.kb_id)
             by_kb[binding.kb_id] = {
                 "kb_id": binding.kb_id,
                 "attribution": binding.attribution,
+                "attribution_mode": binding.attribution_mode or "bound",
                 "binding_region_key": binding.region_key,
+                "binding_region_label": region_label_for_key(binding.region_key or ""),
                 "binding_scope": binding.scope,
                 "binding_project_name": binding.project_name,
                 "created_at": binding.created_at.isoformat() if binding.created_at else None,
                 "updated_at": binding.updated_at.isoformat() if binding.updated_at else None,
                 "task_count": 0,
                 "task_attribution_count": 0,
+                "derived_region_key": None,
+                "derived_region_label": None,
+                "derived_attribution_count": 0,
             }
         task_groups: dict[str, set[tuple[str | None, str | None, str | None]]] = {}
+        task_region_labels: dict[str, dict[str, None]] = {}
         for kb_id, region_key, scope, project_name, count in task_rows:
             key = str(kb_id)
             item = by_kb.setdefault(
                 key,
                 {
                     "kb_id": key,
-                    "attribution": attribution_scope_key(key, region_key, scope or "project", project_name),
+                    # 无绑定行的「历史库」不得伪造归属标识：真实归属键只属于绑定行，
+                    # 任务侧反推值仅用于展示（derived_region_*），否则界面会显示一个
+                    # 看起来已锁定、实际并不存在的归属，用户据此判断会误以为库已绑定。
+                    "attribution": "",
+                    "attribution_mode": "bound",
                     "binding_region_key": None,
+                    "binding_region_label": None,
                     "binding_scope": None,
                     "binding_project_name": None,
                     "created_at": None,
@@ -547,19 +746,58 @@ class DomainFactoryRepository:
             )
             item["task_count"] += int(count)
             task_groups.setdefault(key, set()).add(normalize_attribution(region_key, scope or "project", project_name))
+            # 无持久绑定时（历史库），区域只能从任务反推；这里按出现顺序收集中文名
+            if region_key:
+                task_region_labels.setdefault(key, {}).setdefault(
+                    region_key, region_label_for_key(region_key)
+                )
 
+        for key, item in by_kb.items():
+            # 绑定行缺失时，把任务侧推断放到独立的 derived_* 字段，与真实绑定严格区分。
+            # 前端据此显示「未绑定 · 检测到 X」，而不是让反推值冒充实绑定。
+            if item["kb_id"] not in bound_kb_ids:
+                derived = task_region_labels.get(key, {})
+                if len(derived) == 1:
+                    only_key = next(iter(derived))
+                    item["derived_region_key"] = only_key
+                    item["derived_region_label"] = derived[only_key]
+                elif len(derived) > 1:
+                    # 按中文名排序，保证同一库多次打开顺序一致（数据库返回顺序不稳定）
+                    names = sorted(v or k for k, v in derived.items())
+                    item["derived_region_label"] = "多区域（{}）".format("、".join(names))
+                item["derived_attribution_count"] = len(task_groups.get(key, set()))
+
+        # 只有真正来自绑定行的记录才算「持久绑定」；从任务反推出来的区域仅用于展示，
+        # 不能参与绑定一致性判定，否则 legacy 库会被误判成 bound。
         binding_tuples: dict[str, tuple[str | None, str | None, str | None]] = {
             key: normalize_attribution(item["binding_region_key"], item["binding_scope"], item["binding_project_name"])
             for key, item in by_kb.items()
-            if item["binding_region_key"] is not None or item["binding_scope"] is not None
+            if item["kb_id"] in bound_kb_ids
         }
         for key, item in by_kb.items():
             attrs = task_groups.get(key, set())
             item["task_attribution_count"] = len(attrs)
+            if (item.get("attribution_mode") or "bound") == KB_ATTRIBUTION_MODE_SHARED:
+                # 共享模板库：多矿区共存是设计意图，不报 mixed
+                item["status"] = "shared"
+                item["status_reason"] = "共享模板库：跨矿区共用一套模板，归属恒为空"
+                continue
             binding_tuple = binding_tuples.get(key)
             if binding_tuple is None:
-                item["status"] = "mixed" if len(attrs) > 1 else "legacy"
-                item["status_reason"] = "知识库存在任务归属但没有持久绑定" if attrs else ""
+                # 没有绑定行 = 从来没被真正锁定过。这与「冲突」不同：冲突是绑定值与任务不符，
+                # 而这里是压根没有绑定值。两种情况用户该做的事完全不同，不能混成一个状态。
+                count = item.get("derived_attribution_count") or 0
+                item["status"] = "legacy"
+                if count > 1:
+                    names = item.get("derived_region_label") or ""
+                    item["status_reason"] = (
+                        f"未建立绑定；库内已有 {count} 种任务归属（{names}），"
+                        "任何新任务都会被拒绝，需设为共享模板库或清理多余任务"
+                    )
+                elif count == 1:
+                    item["status_reason"] = "未建立绑定；仅同归属任务可入，首次入库会补写绑定"
+                else:
+                    item["status_reason"] = "未建立绑定；首次入库按该任务归属锁定此库"
             elif not attrs:
                 item["status"] = "retained"
                 item["status_reason"] = "来源任务已删除；绑定仍阻止知识库复用"
@@ -573,6 +811,16 @@ class DomainFactoryRepository:
         keyword_value = (keyword or "").strip().lower()
         items = list(by_kb.values())
         if keyword_value:
+            # 中文关键词也要能搜到：把界面上的中文名（区域中文名 / 状态中文名 / 层级中文名）
+            # 一并纳入匹配语料，否则用户在搜索框输入「横城矿区」或「冲突」会零结果。
+            status_text = {
+                "bound": "已绑定",
+                "shared": "共享模板库",
+                "mixed": "冲突",
+                "retained": "保留绑定",
+                "legacy": "未绑定",
+            }
+            scope_text = {"regional": "区域级", "project": "项目级", "universal": "通用级"}
             items = [
                 item
                 for item in items
@@ -582,7 +830,11 @@ class DomainFactoryRepository:
                         item["kb_id"],
                         item["attribution"],
                         item["binding_region_key"] or "",
+                        item.get("binding_region_label") or "",
                         item["binding_project_name"] or "",
+                        item.get("binding_scope") or "",
+                        scope_text.get(item.get("binding_scope") or "", ""),
+                        status_text.get(item["status"], ""),
                     ]
                 ).lower()
             ]
@@ -603,20 +855,27 @@ class DomainFactoryRepository:
         scope: str | None,
         project_name: str | None,
     ) -> None:
-        """一个知识库只允许写入一种归属；用 advisory lock 串行化并发首写。"""
+        """一个知识库只允许写入一种归属；用 advisory lock 串行化并发首写。
+
+        共享模板库（`attribution_mode='shared'`）豁免本校验：它的语义就是跨矿区收样例，
+        并统一落空归属。此时不写绑定行（绑定行代表「一库一归属」），归属键由
+        `effective_attribution` 在下游收敛为空串。
+        """
         await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"domain-factory-kb:{kb_id}"))))
         binding_result = await session.execute(
             select(DomainFactoryKnowledgeBaseAttribution).where(DomainFactoryKnowledgeBaseAttribution.kb_id == kb_id)
         )
         binding = binding_result.scalar_one_or_none()
+        if binding is not None and (binding.attribution_mode or "").strip() == KB_ATTRIBUTION_MODE_SHARED:
+            return
         current = normalize_attribution(region_key, scope or "project", project_name)
         if binding is not None:
             existing = normalize_attribution(binding.region_key, binding.scope, binding.project_name)
             if existing != current:
                 raise ValueError(
                     "目标知识库已被其他归属占用："
-                    f"库={kb_id} 已绑定 {existing}，当前任务归属 {current}。"
-                    "请选择对应归属的知识库，或新建知识库后再入库。"
+                    f"库={kb_id} 已绑定 {_fmt_attr(existing)}，当前任务归属 {_fmt_attr(current)}。"
+                    "请选择对应归属的知识库，或把该库设为共享模板库后再入库。"
                 )
         result = await session.execute(
             select(
@@ -633,10 +892,19 @@ class DomainFactoryRepository:
         for row in result:
             existing = normalize_attribution(row.region_key, row.scope or "project", row.project_name)
             if existing != current:
+                # 没有绑定行时不能说「已绑定」——这个库从来没被锁定过，绑定是上一次入库的
+                # 任务带出来的既有归属。两种情况用户该做的事不同，文案必须分开。
+                if binding is None:
+                    raise ValueError(
+                        "目标知识库尚未建立绑定，但已有其他归属的任务："
+                        f"库={kb_id} 现有归属 {_fmt_attr(existing)}，当前任务归属 {_fmt_attr(current)}。"
+                        "该库没有持久绑定，首次入库的归属会决定它归属谁；"
+                        "请改用对应归属的知识库，或把该库设为共享模板库后再入库。"
+                    )
                 raise ValueError(
                     "目标知识库已被其他归属占用："
-                    f"库={kb_id} 已绑定 {existing}，当前任务归属 {current}。"
-                    "请选择对应归属的知识库，或新建知识库后再入库。"
+                    f"库={kb_id} 已绑定 {_fmt_attr(existing)}，当前任务归属 {_fmt_attr(current)}。"
+                    "请选择对应归属的知识库，或把该库设为共享模板库后再入库。"
                 )
         if binding is None:
             session.add(
@@ -1282,9 +1550,14 @@ class DomainFactoryRepository:
             task = (
                 await session.execute(select(DomainFactoryTask).where(DomainFactoryTask.id == task_id))
             ).scalar_one_or_none()
-            current = normalize_attribution(task.region_key, task.scope or "project", task.project_name)
-            kb_id = str(task.knowledge_base_id or "") if task else ""
-            attribution = attribution_scope_key(kb_id, *current)
+            if task is None:
+                return 0
+            kb_id = str(task.knowledge_base_id or "")
+            mode = await self._get_kb_attribution_mode_in_session(session, kb_id)
+            region, scope, project = effective_attribution(
+                region_key, task.scope or "project", task.project_name, kb_attribution_mode=mode
+            )
+            attribution = attribution_scope_key(kb_id, region, scope, project)
             result = await session.execute(
                 update(DomainFactoryRegionalFact)
                 .where(
@@ -1303,14 +1576,17 @@ class DomainFactoryRepository:
 
     async def _bind_regional_facts_for_task_in_session(self, session, task: DomainFactoryTask) -> None:
         """入库绑定事务内同步事实归属；避免事实在任务提交后仍停留在空归属。"""
-        current = normalize_attribution(task.region_key, task.scope or "project", task.project_name)
         kb_id = str(task.knowledge_base_id or "")
+        mode = await self._get_kb_attribution_mode_in_session(session, kb_id)
+        region, scope, project = effective_attribution(
+            task.region_key, task.scope or "project", task.project_name, kb_attribution_mode=mode
+        )
         await session.execute(
             update(DomainFactoryRegionalFact)
             .where(DomainFactoryRegionalFact.source_task_id == task.id)
             .values(
                 kb_id=kb_id,
-                attribution=attribution_scope_key(kb_id, *current),
+                attribution=attribution_scope_key(kb_id, region, scope, project),
                 updated_at=utc_now_naive(),
             )
         )
@@ -1443,7 +1719,7 @@ class DomainFactoryRepository:
                     "domain_label": t.domain.name if t.domain else None,
                     "status": t.status,
                     "project_name": t.project_name,
-                    "region_label": t.region_label,
+                    "region_label": t.region_label or region_label_for_key(t.region_key or ""),
                     "region_key": t.region_key,
                     "scope": t.scope,
                     "knowledge_base_id": t.knowledge_base_id,
@@ -1503,6 +1779,7 @@ class DomainFactoryRepository:
                     "id": f.id,
                     "fact_type": f.fact_type,
                     "region_key": f.region_key,
+                    "region_label": region_label_for_key(f.region_key or ""),
                     "kb_id": f.kb_id or "",
                     "attribution": f.attribution or "",
                     "content": f.content,

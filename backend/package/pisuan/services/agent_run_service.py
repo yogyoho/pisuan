@@ -230,6 +230,7 @@ def _compact_stream_chunk(chunk: dict) -> dict:
             "retryable",
             "job_try",
             "questions",
+            "form",
             "approval",
             "interrupt_info",
             "source",

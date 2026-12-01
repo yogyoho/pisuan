@@ -66,7 +66,8 @@ AGENT_RUN_TERMINAL_STATUS_SQL = ", ".join(f"'{status}'" for status in AGENT_RUN_
 # v20：限值提取暂存 + 表注册（eia_limit_extract_rows / eia_limit_table_registry，spec 2026-10-19）
 # v23：实体分类字典（domain_entity_categories，建表 + 播种六分类，决定树序与泛化 prompt 截断序）
 # v24：实体软删（domain_entity_schemas.deleted_at，回收站 + 恢复 + 彻底删除）
-BUSINESS_SCHEMA_VERSION = 24
+# v25：知识库归属模式（domain_factory_kb_attributions.attribution_mode，区分区域库与共享模板库）
+BUSINESS_SCHEMA_VERSION = 25
 KNOWLEDGE_SCHEMA_VERSION = 2
 SCHEMA_VERSION_TABLE = "pisuan_schema_migrations"
 AGENT_RUN_LEASE_SCHEMA_STATEMENTS = (
@@ -1185,6 +1186,43 @@ class PostgresManager(metaclass=SingletonMeta):
                     INSERT INTO {SCHEMA_VERSION_TABLE} (domain, version, applied_at)
                     VALUES ('business', 24, CURRENT_TIMESTAMP)
                     ON CONFLICT (domain) DO UPDATE SET version = 24, applied_at = EXCLUDED.applied_at
+                """)
+            )
+
+    async def upgrade_business_v24_to_v25(self) -> None:
+        """[pisuan-custom] v25：知识库归属模式，允许「共享模板库」跨矿区收样例。
+
+        背景：归属隔离按 `(region_key, scope, project_name)` 三元组锁库，而 L1 词表只要
+        文件名命中矿区名就判 `scope=regional`。模板库这类「跨矿区共用一套章节/段落模板」
+        的库因此永远只能进第一个矿区，第二份样例必然被 fail-closed 拒绝。
+
+        这里给库加 `attribution_mode`：
+        - `bound`（存量默认）：维持原语义，一库一归属。
+        - `shared`：库级声明为共享模板库，入库时归属固定收敛为空三元组，模板/大纲/图谱
+          统一落 `attribution=''`，与存量 211 条模板、632 条大纲的空归属天然兼容。
+
+        幂等：version=25 直接返回；列用 ADD COLUMN IF NOT EXISTS 补齐，存量行默认 bound。
+        """
+        self._check_initialized()
+        async with self.async_engine.begin() as conn:
+            version = await conn.scalar(
+                text(f"SELECT version FROM {SCHEMA_VERSION_TABLE} WHERE domain = 'business' FOR UPDATE")
+            )
+            if version == 25:
+                return
+            if version not in (None, 2, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24):
+                raise RuntimeError(f"Unsupported business schema version: {version}")
+            await conn.execute(
+                text(
+                    "ALTER TABLE IF EXISTS domain_factory_kb_attributions "
+                    "ADD COLUMN IF NOT EXISTS attribution_mode VARCHAR(16) NOT NULL DEFAULT 'bound'"
+                )
+            )
+            await conn.execute(
+                text(f"""
+                    INSERT INTO {SCHEMA_VERSION_TABLE} (domain, version, applied_at)
+                    VALUES ('business', 25, CURRENT_TIMESTAMP)
+                    ON CONFLICT (domain) DO UPDATE SET version = 25, applied_at = EXCLUDED.applied_at
                 """)
             )
 

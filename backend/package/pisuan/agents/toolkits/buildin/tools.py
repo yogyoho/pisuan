@@ -582,6 +582,11 @@ ASK_USER_QUESTION_DESCRIPTION = """
 6. allow_other 只用于选择题，通常保持 true，让用户可自行填写答案
 7. 填写类数据项（单位名/文号/数值/日期等）禁做成选择题——每项单独一条自由文本问题；
    options 只放真实可选的枚举值，禁示例占位文本（如「如：XX公司」），示例应写在 question 文本里
+8. 模板插槽补全使用 slot 表单：每个待填或已预填插槽一项，question 只写字段中文名，kind 设为 "slot"，
+   用 unit/example/help/required/wide 描述填写要求；已自动填充的项带 value、origin
+   （template/kb/conversation）和 confidence（高/中/低）。同时用 form 传入 title、kicker、
+   section、breadcrumb、template（name/stages/slot_count）、note、submit_label、cancel_label。
+   slot 项禁带 options，禁与普通问题混用；form 只能与全 slot 问题一起使用
 
 注意事项：
 1. 不要用这个工具询问“是否继续执行”“计划是否准备好”这类流程控制问题
@@ -597,15 +602,72 @@ answer 为 object，格式为 {question_id: answer}。
 
 _FILLIN_SLOT_RE = re.compile(r"^\s*\d+\s*[、.．)）]")
 _PLACEHOLDER_OPTION_RE = re.compile(r"^(如|例|例如|示例)\s*[：:]")
+_SLOT_FORM_TEXT_LIMIT = 500
+_SLOT_FORM_LABEL_LIMIT = 40
+_SLOT_FORM_LIST_LIMIT = 12
+_SLOT_FORM_ITEM_LIMIT = 120
 
 
-def _validate_choice_questions(normalized_questions: list[dict]) -> None:
-    """拒绝「填写项做成选择题」的反模式卡片（bug-4011 页面实测）。
+def _normalize_slot_form(raw_form: dict) -> dict:
+    """规范化 slot 表单的章节、模板与提交文案。"""
+    form: dict = {}
+    for key in ("title", "kicker", "section", "note", "submit_label", "cancel_label"):
+        value = raw_form.get(key)
+        if isinstance(value, str) and value.strip():
+            limit = _SLOT_FORM_LABEL_LIMIT if key.endswith("_label") else _SLOT_FORM_TEXT_LIMIT
+            form[key] = value.strip()[:limit]
+
+    breadcrumb = raw_form.get("breadcrumb")
+    if isinstance(breadcrumb, list):
+        items = [
+            item.strip()[:_SLOT_FORM_ITEM_LIMIT]
+            for item in breadcrumb
+            if isinstance(item, str) and item.strip()
+        ]
+        if items:
+            form["breadcrumb"] = items[:_SLOT_FORM_LIST_LIMIT]
+
+    template = raw_form.get("template")
+    if isinstance(template, dict):
+        normalized_template: dict = {}
+        name = template.get("name")
+        if isinstance(name, str) and name.strip():
+            normalized_template["name"] = name.strip()[:_SLOT_FORM_TEXT_LIMIT]
+        stages = template.get("stages")
+        if isinstance(stages, list):
+            stage_items = [
+                item.strip()[:_SLOT_FORM_ITEM_LIMIT]
+                for item in stages
+                if isinstance(item, str) and item.strip()
+            ]
+            if stage_items:
+                normalized_template["stages"] = stage_items[:_SLOT_FORM_LIST_LIMIT]
+        slot_count = template.get("slot_count")
+        if isinstance(slot_count, int) and not isinstance(slot_count, bool) and slot_count >= 0:
+            normalized_template["slot_count"] = slot_count
+        if normalized_template:
+            form["template"] = normalized_template
+
+    return form
+
+
+def _validate_question_cards(normalized_questions: list[dict], form: dict) -> None:
+    """拒绝填写项做成选择题、slot 与非 slot 混用等反模式卡片（bug-4011 页面实测）。
 
     填写类数据项必须逐项自由文本提问；选择题的 options 只允许真实枚举值。
     """
+    slot_count = sum(1 for q in normalized_questions if q.get("kind") == "slot")
+    if slot_count and slot_count != len(normalized_questions):
+        raise ValueError('slot 项不能与普通问题混用；请把整张卡都改为 kind="slot" 后重新调用')
+    if form and not slot_count:
+        raise ValueError("form 只能与全 slot 问题一起使用；普通问答请不要传 form")
+
     for q in normalized_questions:
         options = q.get("options") or []
+        if q.get("kind") == "slot" and options:
+            raise ValueError(
+                f"插槽「{q['question']}」带有 options；插槽是填写项，不能提供选项。请删除 options 并重新调用。"
+            )
         if not options:
             continue
         slot_lines = [
@@ -639,7 +701,14 @@ def ask_user_question(
     questions: Annotated[
         list[dict] | str | None,
         "问题列表；纯问答格式 {question}，选择题格式 "
-        "{question, options, multi_select, allow_other, question_id(optional)}",
+        "{question, options, multi_select, allow_other, question_id(optional)}，"
+        "插槽格式 {question, kind='slot', unit, example, help, required, wide, "
+        "value, origin, confidence, question_id}",
+    ] = None,
+    form: Annotated[
+        dict | None,
+        "slot 表单上下文：{title, kicker, section, breadcrumb, template, note, "
+        "submit_label, cancel_label}；仅与全 slot 问题一起使用",
     ] = None,
 ) -> dict:
     """向用户发起问题并等待回答。"""
@@ -659,12 +728,19 @@ def ask_user_question(
     if not normalized_questions:
         raise ValueError("questions 至少需要包含一个有效问题")
 
-    _validate_choice_questions(normalized_questions)
+    if form is not None and not isinstance(form, dict):
+        raise ValueError("form 必须是对象")
+    normalized_form = _normalize_slot_form(form or {})
+    if form and not normalized_form:
+        raise ValueError("form 未包含可识别字段；请按 title/section/template 等格式重新传入")
+    _validate_question_cards(normalized_questions, normalized_form)
 
     interrupt_payload = {
         "questions": normalized_questions,
         "source": "ask_user_question",
     }
+    if normalized_form:
+        interrupt_payload["form"] = normalized_form
     answer = interrupt(interrupt_payload)
 
     return {
