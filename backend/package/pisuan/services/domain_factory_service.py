@@ -7541,6 +7541,40 @@ async def fail_domain_factory_etl(session, task_record, error: str) -> None:
     logger.warning(f"ETL 任务 {task_id} 执行态残留，durable 收敛落为 FAILED: {error}")
 
 
+async def finish_domain_factory_ingest(session, task_record, result) -> Any:
+    """任务成功钩子：入库流水线以 return 值表达业务失败时，把 durable 终态修正为 failed。
+
+    背景：`_commit_pipeline_async` 的失败分支是 `return {"error": ...}` 而非抛异常，
+    durable 层只认异常，于是把「知识库入库失败」写成 `success / 任务已完成`。
+    用户在任务中心看到「已完成」，文件表里却是红色「重试入库」，两套状态互相矛盾。
+
+    这里在终态提交前读取 handler 返回值：带 error 就是失败，message 直出可读原因，
+    让任务中心与领域行（COMMIT_FAILED）说同一句话。
+    """
+    from pisuan.services.task_registry import TaskHookOutcome
+
+    payload = task_record.payload or {}
+    if not isinstance(result, dict):
+        return None
+
+    error = result.get("error")
+    if error:
+        return TaskHookOutcome(status="failed", message=f"入库失败: {error}")
+
+    # 无 error：按 handler 返回的领域状态给出可观察结论（COMMITTED / COMMIT_PARTIAL）
+    status = result.get("status")
+    if status == "COMMIT_PARTIAL":
+        partial = result.get("partial_errors") or []
+        detail = f"（{len(partial)} 项告警）" if partial else ""
+        return TaskHookOutcome(status="success", message=f"报告已入库，部分阶段有警告{detail}")
+    if status == "WAITING_REVIEW":
+        return TaskHookOutcome(status="failed", message=result.get("message") or "入库未执行")
+    if status == "COMMITTED":
+        return TaskHookOutcome(status="success", message="报告已入库完成")
+    logger.warning(f"入库任务 {payload.get('task_id')} 返回未知终态: {status}")
+    return None
+
+
 async def fail_domain_factory_ingest(session, task_record, error: str) -> None:
     """任务失败收敛（C-1）：durable 层失败时把 INGESTING 残留的入库/再入库任务落为 COMMIT_FAILED。
 

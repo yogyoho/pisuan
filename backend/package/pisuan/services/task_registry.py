@@ -119,12 +119,14 @@ _TASK_DEFINITIONS = {
             "domain_factory_ingest",
             "pisuan.services.domain_factory_service",
             "run_domain_factory_ingest",
+            success_function="finish_domain_factory_ingest",
             failure_function="fail_domain_factory_ingest",
         ),
         TaskDefinition(
             "domain_factory_reingest",
             "pisuan.services.domain_factory_service",
             "run_domain_factory_reingest",
+            success_function="finish_domain_factory_ingest",
             failure_function="fail_domain_factory_ingest",
         ),
         # [pisuan-custom] 环评文件库 P2 任务：canonical md 推 KB / 语料加工（pisuan 领域扩展）
