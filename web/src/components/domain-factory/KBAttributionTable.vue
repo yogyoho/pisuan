@@ -24,7 +24,7 @@ const STATUS_CHIPS = [
   { value: 'shared', label: '共享模板库' },
   { value: 'mixed', label: '冲突' },
   { value: 'retained', label: '保留绑定' },
-  { value: 'legacy', label: '待绑定' }
+  { value: 'legacy', label: '未绑定' }
 ]
 const STATUS_PILL = {
   bound: 'pill-ok',
@@ -37,7 +37,7 @@ const STATUS_LABELS = {
   bound: '已绑定',
   mixed: '冲突',
   retained: '保留绑定',
-  legacy: '待绑定',
+  legacy: '未绑定',
   shared: '共享模板库'
 }
 
@@ -58,12 +58,18 @@ const columns = [
 
 const shortAttribution = (value) => (value ? value.slice(0, 8) : '—')
 
-// 区域展示：优先后端反查的中文名；多区域/未登记值一律标红，提示需要人工核对
-const regionText = (record) => record.binding_region_label || record.binding_region_key || '—'
+// 区域展示：只显示真实绑定值。历史库（无绑定行）改用 derived_* 单独提示，
+// 绝不让「从任务反推」的值冒充实绑定，否则用户会把未锁定的库当成已绑定。
+const regionText = (record) => {
+  if (record.binding_region_key || record.binding_region_label) {
+    return record.binding_region_label || record.binding_region_key
+  }
+  return '—'
+}
+// 反推区域：仅用于「未绑定」时的辅助说明，不参与任何绑定判断
+const derivedRegionText = (record) => record.derived_region_label || ''
 const regionUnknown = (record) => {
-  if (!record.binding_region_key && !record.binding_region_label) return false
-  // 后端对无绑定行的历史库会回填「多区域（…）」这类说明，它不是合法区域名
-  if (!record.binding_region_key) return true
+  // 有绑定值却反查不到中文名 → 该 region_key 未登记在词表，需要人工核对
   return Boolean(record.binding_region_key) && !record.binding_region_label
 }
 const scopeText = (value) => (value ? SCOPE_LABELS[value] || value : '—')
@@ -130,7 +136,7 @@ defineExpose({ refresh: fetchList })
       <div class="note-bar note-bar-flush">
         <Info :size="16" />
         <span>
-          占用关系由入库时自动产生；共享模板库可由管理员切换，恢复一库一归属要求库内归属唯一。「保留绑定」表示来源任务已删除，但占用仍然存在，该库仍不可另作他用。
+          占用关系由入库时自动产生；共享模板库可由管理员切换，恢复一库一归属要求库内归属唯一。「未绑定」表示该库还没有任何绑定记录，此时库内多种归属会让任何新任务都被拒绝，应设为共享模板库或清理多余任务；「保留绑定」表示来源任务已删除，但占用仍然存在，该库仍不可另作他用。
         </span>
       </div>
       <div class="toolbar">
@@ -170,7 +176,10 @@ defineExpose({ refresh: fetchList })
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'attribution'">
-            <span class="mono">{{ shortAttribution(record.attribution) }}</span>
+            <span v-if="record.attribution" class="mono">{{ shortAttribution(record.attribution) }}</span>
+            <a-tooltip v-else title="库尚未建立绑定，归属标识要等首次入库才会生成">
+              <span class="attr-empty">未生成</span>
+            </a-tooltip>
           </template>
           <template v-else-if="column.key === 'region'">
             <a-tooltip
@@ -179,7 +188,14 @@ defineExpose({ refresh: fetchList })
             >
               <span class="pill pill-sm pill-err">{{ regionText(record) }}</span>
             </a-tooltip>
-            <span v-else>{{ regionText(record) }}</span>
+            <span v-else-if="regionText(record) !== '—'">{{ regionText(record) }}</span>
+            <span v-else-if="derivedRegionText(record)" class="region-derived">
+              未绑定
+              <a-tooltip :title="`库内任务涉及：${derivedRegionText(record)}；这不代表库已被锁定`">
+                <span class="region-derived-hint">检测到 {{ derivedRegionText(record) }}</span>
+              </a-tooltip>
+            </span>
+            <span v-else>—</span>
           </template>
           <template v-else-if="column.key === 'scope'">
             <span class="pill pill-sm" :class="record.binding_scope ? 'pill-main' : 'pill-gray'">
@@ -235,6 +251,25 @@ defineExpose({ refresh: fetchList })
 
 .mono {
   font-family: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-size: 12px;
+}
+
+/* 「未绑定但检测到归属」：用弱化的说明文字，避免被误读成已锁定 */
+.region-derived {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text-secondary, var(--muted-foreground));
+  font-size: 12px;
+}
+
+.region-derived-hint {
+  border-bottom: 1px dashed currentColor;
+  cursor: help;
+}
+
+.attr-empty {
+  color: var(--text-secondary, var(--muted-foreground));
   font-size: 12px;
 }
 </style>

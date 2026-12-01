@@ -34,6 +34,19 @@ from pisuan.utils.datetime_utils import utc_now_naive
 GENERAL_DOMAIN_CODE = "general"
 GENERAL_DOMAIN_NAME = "通用域"
 
+
+def _fmt_attr(attr: tuple[str | None, str | None, str | None]) -> str:
+    """归属三元组 → 人话；直接打元组会让用户看不懂 (None, 'regional', None)。"""
+    region, scope, project = attr
+    if not (region or scope or project):
+        return "空归属（共享）"
+    scope_cn = {"regional": "区域级", "project": "项目级", "universal": "通用级"}.get(scope or "", scope or "未定")
+    parts = [f"区域={region_label_for_key(region) if region else '未指定'}"]
+    parts.append(f"层级={scope_cn}")
+    if project:
+        parts.append(f"项目={project}")
+    return " / ".join(parts)
+
 # 中文别名 → DB code 映射（agent 可能传中文名，这里统一归一化）
 _DOMAIN_ALIASES: dict[str, str] = {
     "煤矿": "coal",
@@ -704,6 +717,9 @@ class DomainFactoryRepository:
                 "updated_at": binding.updated_at.isoformat() if binding.updated_at else None,
                 "task_count": 0,
                 "task_attribution_count": 0,
+                "derived_region_key": None,
+                "derived_region_label": None,
+                "derived_attribution_count": 0,
             }
         task_groups: dict[str, set[tuple[str | None, str | None, str | None]]] = {}
         task_region_labels: dict[str, dict[str, None]] = {}
@@ -713,7 +729,10 @@ class DomainFactoryRepository:
                 key,
                 {
                     "kb_id": key,
-                    "attribution": attribution_scope_key(key, region_key, scope or "project", project_name),
+                    # 无绑定行的「历史库」不得伪造归属标识：真实归属键只属于绑定行，
+                    # 任务侧反推值仅用于展示（derived_region_*），否则界面会显示一个
+                    # 看起来已锁定、实际并不存在的归属，用户据此判断会误以为库已绑定。
+                    "attribution": "",
                     "attribution_mode": "bound",
                     "binding_region_key": None,
                     "binding_region_label": None,
@@ -734,17 +753,19 @@ class DomainFactoryRepository:
                 )
 
         for key, item in by_kb.items():
-            # 绑定行缺失时回落到任务侧推断，避免界面「所属区域/归属层级」空白
-            if item["binding_region_key"] is None and item["binding_scope"] is None:
+            # 绑定行缺失时，把任务侧推断放到独立的 derived_* 字段，与真实绑定严格区分。
+            # 前端据此显示「未绑定 · 检测到 X」，而不是让反推值冒充实绑定。
+            if item["kb_id"] not in bound_kb_ids:
                 derived = task_region_labels.get(key, {})
                 if len(derived) == 1:
                     only_key = next(iter(derived))
-                    item["binding_region_key"] = only_key
-                    item["binding_region_label"] = derived[only_key]
+                    item["derived_region_key"] = only_key
+                    item["derived_region_label"] = derived[only_key]
                 elif len(derived) > 1:
                     # 按中文名排序，保证同一库多次打开顺序一致（数据库返回顺序不稳定）
                     names = sorted(v or k for k, v in derived.items())
-                    item["binding_region_label"] = "多区域（{}）".format("、".join(names))
+                    item["derived_region_label"] = "多区域（{}）".format("、".join(names))
+                item["derived_attribution_count"] = len(task_groups.get(key, set()))
 
         # 只有真正来自绑定行的记录才算「持久绑定」；从任务反推出来的区域仅用于展示，
         # 不能参与绑定一致性判定，否则 legacy 库会被误判成 bound。
@@ -763,8 +784,20 @@ class DomainFactoryRepository:
                 continue
             binding_tuple = binding_tuples.get(key)
             if binding_tuple is None:
-                item["status"] = "mixed" if len(attrs) > 1 else "legacy"
-                item["status_reason"] = "知识库存在任务归属但没有持久绑定" if attrs else ""
+                # 没有绑定行 = 从来没被真正锁定过。这与「冲突」不同：冲突是绑定值与任务不符，
+                # 而这里是压根没有绑定值。两种情况用户该做的事完全不同，不能混成一个状态。
+                count = item.get("derived_attribution_count") or 0
+                item["status"] = "legacy"
+                if count > 1:
+                    names = item.get("derived_region_label") or ""
+                    item["status_reason"] = (
+                        f"未建立绑定；库内已有 {count} 种任务归属（{names}），"
+                        "任何新任务都会被拒绝，需设为共享模板库或清理多余任务"
+                    )
+                elif count == 1:
+                    item["status_reason"] = "未建立绑定；仅同归属任务可入，首次入库会补写绑定"
+                else:
+                    item["status_reason"] = "未建立绑定；首次入库按该任务归属锁定此库"
             elif not attrs:
                 item["status"] = "retained"
                 item["status_reason"] = "来源任务已删除；绑定仍阻止知识库复用"
@@ -785,7 +818,7 @@ class DomainFactoryRepository:
                 "shared": "共享模板库",
                 "mixed": "冲突",
                 "retained": "保留绑定",
-                "legacy": "待绑定",
+                "legacy": "未绑定",
             }
             scope_text = {"regional": "区域级", "project": "项目级", "universal": "通用级"}
             items = [
@@ -841,7 +874,7 @@ class DomainFactoryRepository:
             if existing != current:
                 raise ValueError(
                     "目标知识库已被其他归属占用："
-                    f"库={kb_id} 已绑定 {existing}，当前任务归属 {current}。"
+                    f"库={kb_id} 已绑定 {_fmt_attr(existing)}，当前任务归属 {_fmt_attr(current)}。"
                     "请选择对应归属的知识库，或把该库设为共享模板库后再入库。"
                 )
         result = await session.execute(
@@ -859,9 +892,18 @@ class DomainFactoryRepository:
         for row in result:
             existing = normalize_attribution(row.region_key, row.scope or "project", row.project_name)
             if existing != current:
+                # 没有绑定行时不能说「已绑定」——这个库从来没被锁定过，绑定是上一次入库的
+                # 任务带出来的既有归属。两种情况用户该做的事不同，文案必须分开。
+                if binding is None:
+                    raise ValueError(
+                        "目标知识库尚未建立绑定，但已有其他归属的任务："
+                        f"库={kb_id} 现有归属 {_fmt_attr(existing)}，当前任务归属 {_fmt_attr(current)}。"
+                        "该库没有持久绑定，首次入库的归属会决定它归属谁；"
+                        "请改用对应归属的知识库，或把该库设为共享模板库后再入库。"
+                    )
                 raise ValueError(
                     "目标知识库已被其他归属占用："
-                    f"库={kb_id} 已绑定 {existing}，当前任务归属 {current}。"
+                    f"库={kb_id} 已绑定 {_fmt_attr(existing)}，当前任务归属 {_fmt_attr(current)}。"
                     "请选择对应归属的知识库，或把该库设为共享模板库后再入库。"
                 )
         if binding is None:
