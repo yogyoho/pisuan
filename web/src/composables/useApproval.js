@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { normalizeQuestions, normalizeSlotForm } from '@/utils/questionUtils'
+import { parseRecommendation } from '@/utils/recommendationUtils'
 import { hasPendingInterruptPayload } from '@/utils/toolApproval'
 
 const APPROVAL_REQUIRED_STATUSES = new Set([
@@ -48,8 +49,12 @@ export const extractPendingInterrupt = (chunk, threadId) => {
   const payload = extractQuestionPayload(chunk)
   if (!payload.questions.length) return null
 
+  const slotForm = isSlotFormPayload(payload)
+  const recommendation = slotForm ? null : parseRecommendation(payload.questions)
+
   return {
-    kind: isSlotFormPayload(payload) ? 'slot_form' : 'question',
+    kind: slotForm ? 'slot_form' : recommendation ? 'template_recommendation' : 'question',
+    recommendationStage: recommendation?.stage || '',
     questions: payload.questions,
     form: payload.form,
     source: payload.source,
@@ -65,6 +70,7 @@ export function useApproval({ getThreadState, fetchThreadMessages }) {
     questions: [],
     form: null,
     kind: '',
+    recommendationStage: '',
     actionRequests: [],
     status: '',
     threadId: null,
@@ -76,6 +82,7 @@ export function useApproval({ getThreadState, fetchThreadMessages }) {
     approvalState.questions = pendingInterrupt.questions || []
     approvalState.form = pendingInterrupt.form || null
     approvalState.kind = pendingInterrupt.kind || 'question'
+    approvalState.recommendationStage = pendingInterrupt.recommendationStage || ''
     approvalState.actionRequests = pendingInterrupt.actionRequests || []
     approvalState.status = pendingInterrupt.status || ''
     approvalState.threadId = pendingInterrupt.threadId || fallbackThreadId
@@ -87,6 +94,7 @@ export function useApproval({ getThreadState, fetchThreadMessages }) {
     approvalState.questions = []
     approvalState.form = null
     approvalState.kind = ''
+    approvalState.recommendationStage = ''
     approvalState.actionRequests = []
     approvalState.status = ''
     approvalState.threadId = null

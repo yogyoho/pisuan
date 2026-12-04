@@ -87,6 +87,15 @@ def _template_scope_filter(alias: str, attribution: str = "", kb_id: str = "") -
     return "", {}
 
 
+def _chapter_no_sort_key(value: Any) -> tuple[int, Any]:
+    """把 3.1.2 与 3.1.10 按数字段排序，非数字章号排到数字之后。"""
+    text = str(value or "")
+    parts = text.split(".")
+    if text and all(part.isdigit() for part in parts):
+        return (0, tuple(int(part) for part in parts))
+    return (1, text)
+
+
 def _render_cypher(template: str, **parts: str) -> str:
     """按 __NAME__ 占位符注入过滤片段，避免 f-string 误解析 Cypher 的 map 花括号。"""
     for name, value in parts.items():
@@ -373,18 +382,45 @@ class GraphQueryService:
         canonical_key: str | None = None,
         *,
         section_key: str | None = None,
+        chapter_no: str | None = None,
+        include_descendants: bool = False,
         attribution: str = "",
         kb_id: str = "",
     ) -> list[dict[str, Any]]:
-        """查询某章节下的段落模板,含 Slot 和 LegalReference。
+        """查询章节段落模板,含 Slot 和 LegalReference。
 
-        section_key 精确匹配章节节点，只返回该节点段落角色关联的模板；
+        section_key 精确匹配一个章节节点；chapter_no 聚合该章号下的所有样例章节节点，
+        配合 include_descendants 可覆盖整棵子树（例如 3.1 → 3.1.1～3.1.6），只返回叶子节模板；
+        中间章节的直属模板不进入候选，只在末尾返回一条 `_source=aggregation_scope` 的计数记录。
+        三种范围互斥，返回记录始终携带实际所属节的 section_key，并按数字章号排序。
         canonical_key 保留旧的按名称递归查询，同名跨父路径时不保证唯一。
-        顶级章节无模板时递归查子章节(HAS_CHILD*1..3),去重返回。
         """
-        if section_key:
+        # 工具层负责把非法组合转成 invalid_args；这里是服务直调契约，同样显式失败，
+        # 但不重复工具的错误文案与结构化返回。
+        for field, value in (
+            ("section_key", section_key),
+            ("chapter_no", chapter_no),
+            ("canonical_key", canonical_key),
+        ):
+            if value is not None and not value.strip():
+                raise ValueError(f"{field} 不能为空字符串或纯空白")
+        if section_key and chapter_no:
+            raise ValueError("section_key 与 chapter_no 只能传一个")
+        if section_key and include_descendants:
+            raise ValueError("section_key 不支持 include_descendants")
+        if include_descendants and not chapter_no:
+            raise ValueError("include_descendants 只能与 chapter_no 一起使用")
+        if canonical_key and (section_key or chapter_no):
+            raise ValueError("canonical_key 不能与 section_key/chapter_no 同时使用")
+        if section_key or chapter_no:
             return self._query_section_templates(
-                domain, report_type, section_key, attribution=attribution, kb_id=kb_id
+                domain,
+                report_type,
+                section_key=section_key,
+                chapter_no=chapter_no,
+                include_descendants=include_descendants,
+                attribution=attribution,
+                kb_id=kb_id,
             )
         if not canonical_key:
             return []
@@ -463,45 +499,116 @@ class GraphQueryService:
             return templates
 
     def _query_section_templates(
-        self, domain: str, report_type: str, section_key: str, *, attribution: str = "", kb_id: str = ""
+        self,
+        domain: str,
+        report_type: str,
+        *,
+        section_key: str | None = None,
+        chapter_no: str | None = None,
+        include_descendants: bool = False,
+        attribution: str = "",
+        kb_id: str = "",
     ) -> list[dict[str, Any]]:
-        """按章节节点精确查询模板，模板元数据携带所属叶子节身份。"""
+        """按章节节点或章号查询模板，模板元数据携带实际所属节身份。"""
         chapter_filter, chapter_params = _chapter_scope_filter(
             "ch", domain, report_type, attribution, kb_id
         )
+        root_filter, root_params = _chapter_scope_filter(
+            "root", domain, report_type, attribution, kb_id
+        )
+        child_filter, child_params = _chapter_scope_filter(
+            "child", domain, report_type, attribution, kb_id
+        )
         template_filter, template_params = _template_scope_filter("pt", attribution, kb_id)
-        query_params = {**chapter_params, **template_params}
+        if section_key:
+            target_field = "id"
+            target_param = "section_key"
+            target_value = section_key
+        elif chapter_no:
+            target_field = "chapter_no"
+            target_param = "chapter_no"
+            target_value = chapter_no
+        else:
+            return []
+        target_params = {target_param: target_value}
+
+        if include_descendants:
+            # 路径中间的章节节点也要同域同库/同归属；只过滤终点会让跨 scope 的中间节把远端叶子带进来。
+            path_scope_filter, _ = _chapter_scope_filter(
+                "n", domain, report_type, attribution, kb_id
+            )
+            path_scope = path_scope_filter.removeprefix(" AND ")
+            path_clause = (
+                " AND ALL(n IN nodes(p) WHERE n.domain = $domain AND n.report_type = $rt"
+                + (f" AND {path_scope}" if path_scope else "")
+                + ")"
+            )
+            scope_match = f"""
+                MATCH (root:ChapterTemplate {{domain: $domain, report_type: $rt}})
+                WHERE true __ROOT_FILTER__
+                  AND root.{target_field} = ${target_param}
+                MATCH p=(root)-[:HAS_CHILD*0..]->(ch:ChapterTemplate {{domain: $domain, report_type: $rt}})
+                WHERE true __CHAPTER_FILTER__{path_clause}
+                """
+        else:
+            scope_match = f"""
+                MATCH (ch:ChapterTemplate {{domain: $domain, report_type: $rt}})
+                WHERE true __CHAPTER_FILTER__
+                  AND ch.{target_field} = ${target_param}
+                """
+
+        query_params = {
+            **root_params,
+            **chapter_params,
+            **child_params,
+            **template_params,
+            **target_params,
+        }
         with self._driver.session() as session:
             result = session.run(
                 _render_cypher(
-                    """
-                MATCH (ch:ChapterTemplate {domain: $domain, report_type: $rt, id: $section_key})
-                WHERE true __CHAPTER_FILTER__
+                    scope_match
+                    + """
                 MATCH (ch)-[:REQUIRES_PARAGRAPH_ROLE]->(:ParagraphRole)-[:REALIZED_BY]->(pt:ParagraphTemplate)
                 WHERE pt.domain = $domain AND pt.report_type = $rt __TEMPLATE_FILTER__
+                WITH DISTINCT ch, pt
                 OPTIONAL MATCH (pt)-[:HAS_SLOT]->(s:Slot)
                 OPTIONAL MATCH (s)-[:CONSTRAINS]->(es:EntitySchema)
                 OPTIONAL MATCH (pt)-[:CITES]->(lr:LegalReference)
                 RETURN pt.id AS pt_id, pt.text_pattern AS pattern,
                        ch.id AS section_key, ch.canonical_chapter_key AS canonical_chapter_key,
                        ch.title AS chapter_title, ch.chapter_no AS chapter_no, ch.level AS section_level,
+                       ch.`order` AS section_order,
+                       EXISTS {
+                           MATCH (ch)-[:HAS_CHILD]->(child:ChapterTemplate {
+                               domain: $domain, report_type: $rt
+                           })
+                           WHERE true __CHILD_FILTER__
+                       } AS has_children,
                        collect(DISTINCT {name: s.name, type: s.type, entity: es.name}) AS slots,
                        collect(DISTINCT {code: lr.code, name: lr.name}) AS refs
-                ORDER BY pt_id
                 """,
+                    root_filter=root_filter,
                     chapter_filter=chapter_filter,
+                    child_filter=child_filter,
                     template_filter=template_filter,
                 ),
                 domain=domain,
                 rt=report_type,
-                section_key=section_key,
                 **query_params,
             )
             templates = []
+            excluded_pt_ids: set[str] = set()
+            candidate_pt_ids: set[str] = set()
             for rec in result:
+                if include_descendants and rec["has_children"]:
+                    # 中间章节的直属模板不进入逐节写作候选，但计数后显式告知，避免静默丢失。
+                    excluded_pt_ids.add(rec["pt_id"])
+                    continue
                 pattern = rec["pattern"]
                 if not pattern:
                     continue
+                candidate_pt_ids.add(rec["pt_id"])
                 slots = [
                     {"name": slot["name"], "type": slot["type"], "entity_ref": slot["entity"]}
                     for slot in rec["slots"]
@@ -519,6 +626,27 @@ class GraphQueryService:
                         "chapter_title": rec["chapter_title"],
                         "chapter_no": rec["chapter_no"],
                         "section_level": rec["section_level"],
+                        "section_order": rec["section_order"],
+                    }
+                )
+            templates.sort(
+                key=lambda item: (
+                    _chapter_no_sort_key(item.get("chapter_no")),
+                    item.get("chapter_title") or "",
+                    item.get("section_order") or 0,
+                    item.get("section_level") or 0,
+                    item.get("section_key") or "",
+                    item.get("template_id") or "",
+                )
+            )
+            excluded_non_leaf = len(excluded_pt_ids - candidate_pt_ids)
+            if excluded_non_leaf:
+                templates.append(
+                    {
+                        "_source": "aggregation_scope",
+                        "excluded_non_leaf": excluded_non_leaf,
+                        "hint": f"另有 {excluded_non_leaf} 份模板属于有子节的中间章节，"
+                        "逐节写作只接受叶子节，未列入候选。",
                     }
                 )
             return templates

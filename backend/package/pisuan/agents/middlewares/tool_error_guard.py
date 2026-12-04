@@ -22,6 +22,11 @@ _ERROR_HINT = (
     "同一调用连续两次同因失败后停止重试，如实向用户说明情况。"
 )
 
+# 校验类异常的 message 由本项目代码主动抛出、文案面向模型自纠错而写
+# （如卡片校验、参数校验），必须带回，否则模型只能盲改重试；
+# 其余异常的 message 可能包含凭据、SQL、私有路径，保持只报类型。
+_SAFE_MESSAGE_TYPES = (ValueError, TypeError)
+
 
 class ToolErrorGuardMiddleware(AgentMiddleware):
     """把工具执行异常隔离为工具结果消息（对话不中断）。"""
@@ -55,8 +60,12 @@ class ToolErrorGuardMiddleware(AgentMiddleware):
         tool_call = request.tool_call or {}
         name = str(tool_call.get("name") or "unknown")
         tool_call_id = str(tool_call.get("id") or "")
-        # 工具异常文本可能包含凭据或私有路径，不能进入模型上下文或日志。
+        # 工具异常文本可能包含凭据或私有路径，不能进入模型上下文或日志；
+        # 校验类异常的 message 是面向模型写的操作指引，原样带回（截断防超长）。
         error_type = type(exc).__name__
+        detail = ""
+        if isinstance(exc, _SAFE_MESSAGE_TYPES):
+            detail = str(exc).strip().replace("\n", " ")[:500]
         logger.warning("[tool-error-guard] 工具 %s 执行异常：%s", name, error_type)
-        content = f"工具 {name} 执行失败：{error_type}\n{_ERROR_HINT}"
+        content = f"工具 {name} 执行失败：{error_type}{('：' + detail) if detail else ''}\n{_ERROR_HINT}"
         return ToolMessage(content=content, name=name, tool_call_id=tool_call_id, status="error")

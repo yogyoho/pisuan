@@ -253,7 +253,10 @@
                 ></textarea>
               </template>
               <span v-else class="response-bar-spacer" aria-hidden="true"></span>
-              <div class="question-inline-actions">
+              <div
+                class="question-inline-actions"
+                :class="{ 'is-floating-actions': !isFormMode }"
+              >
                 <template v-if="isFormMode">
                   <span v-if="isQuestionSkipped(questionItem)" class="question-skip-state">
                     已跳过
@@ -793,6 +796,12 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
     margin: 0;
     border-radius: 24px;
     box-shadow: 0 6px 18px var(--shadow-1);
+    // 段落模板推荐的候选项描述较长，题目+选项整体会高过视口，底部提交按钮被挤出屏幕。
+    // 这里给弹窗整体加高度上限，并让内容区自己滚动；头部（题号/关闭）固定不滚。
+    display: flex;
+    flex-direction: column;
+    max-height: min(72vh, 640px);
+    overflow: hidden;
   }
 
   &.is-tool-approval {
@@ -815,8 +824,14 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   padding: 16px 20px;
 }
 
+// [pisuan-custom] 问题弹窗改为纵向 flex：内容区独占剩余高度并可滚动，
+// min-height:0 是关键——否则 flex 子项按内容撑开，max-height 无法真正生效。
 .is-question-dialog .approval-content {
   padding: 13px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 
 .question-dialog-header {
@@ -825,6 +840,7 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 12px;
+  flex: 0 0 auto;
 }
 
 .question-dialog-heading,
@@ -901,15 +917,24 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 
 .question-block {
   min-height: 0;
+  // 单题模式（isFormMode=false）不会套用 .question-form，需要在这里单独开启滚动，
+  // 否则段落模板推荐这类「一题带 5 个长选项」的内容仍会把弹窗顶出视口。
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .question-form {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-height: min(60vh, 560px);
   padding-right: 4px;
+  // 高度上限交由外层弹窗（72vh）控制，这里只负责在剩余空间内滚动，
+  // 避免两层高度上限互相打架导致提前截断。
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .question-form-item {
@@ -1362,6 +1387,17 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
     min-height: 34px;
     padding: 5px 12px;
     border-radius: 6px;
+  }
+
+  // [pisuan-custom] 单题模式下内容区会独立滚动，把「跳过/提交」吸附在底部，
+  // 免得候选多时用户要滚到最底部才能提交（原来这行被顶出视口）。
+  &.is-floating-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: 4px;
+    padding: 8px 0 4px;
+    background: var(--gray-0);
   }
 }
 

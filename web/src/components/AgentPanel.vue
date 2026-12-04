@@ -19,6 +19,7 @@
           >
             <Folders v-if="section.type === 'file-tree'" :size="15" />
             <FileTypeIcon v-else-if="section.type === 'file'" :name="section.path" :size="15" />
+            <FileText v-else-if="section.type === 'docx'" :size="15" />
             <Bug v-else-if="section.type === 'message-debug'" :size="15" />
             <FallbackAvatar
               v-else
@@ -190,6 +191,23 @@
           </div>
         </div>
       </div>
+      <div
+        v-for="section in docxSections"
+        v-show="activeSectionKey === section.key"
+        :key="section.key"
+        class="preview-pane"
+      >
+        <DocxLiveEditor
+          :session-id="section.sessionId"
+          :doc-path="section.path || ''"
+          :title="section.title"
+          :thread-id="threadId || ''"
+          compact
+          @saved="onDocxSaved"
+          @error="onDocxError"
+          @paragraph-instruct="(text) => emit('paragraph-instruct', text)"
+        />
+      </div>
       <div v-show="activeSection?.type === 'file'" class="preview-pane">
         <AgentFilePreview
           v-if="currentFile"
@@ -260,6 +278,7 @@ import {
 import {
   Bug,
   Download,
+  FileText,
   Folders,
   Maximize2,
   Minimize2,
@@ -272,6 +291,8 @@ import {
 import { Modal, message } from 'ant-design-vue'
 import FileTreeComponent from '@/components/FileTreeComponent.vue'
 import AgentFilePreview from '@/components/AgentFilePreview.vue'
+// [pisuan-custom] docx 在线编辑工件（独立扩展，按 section.type === 'docx' 挂载）
+import DocxLiveEditor from '@/components/DocxLiveEditor.vue'
 import GlobalSearchModal from '@/components/GlobalSearchModal.vue'
 import FileTypeIcon from '@/components/common/FileTypeIcon.vue'
 import FallbackAvatar from '@/components/common/FallbackAvatar.vue'
@@ -342,6 +363,12 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  // [pisuan-custom] 同一路径内容被重写时（如报告全文.md 每次都重建），
+  // activePreviewPath 不变、面板不会重载，靠这个令牌驱动重新拉取。
+  previewReloadToken: {
+    type: Number,
+    default: 0
+  },
   viewMode: {
     type: String,
     default: 'tree',
@@ -371,7 +398,10 @@ const emit = defineEmits([
   'view-mode-change',
   'toggle-maximize',
   'activate-section',
-  'close-section'
+  'close-section',
+  'docx-saved',
+  'docx-error',
+  'paragraph-instruct'
 ])
 const currentFile = ref(null)
 const currentFilePath = ref('')
@@ -403,6 +433,11 @@ const normalizedSections = computed(() =>
 )
 const subagentSections = computed(() =>
   normalizedSections.value.filter((section) => section.type === 'subagent' && section.threadId)
+)
+// [pisuan-custom] docx 编辑工件：按 section 渲染并常驻挂载。
+// 用 v-show 而非 v-if，切到文件预览时编辑器不卸载，SSE 订阅与滚动位置都保住。
+const docxSections = computed(() =>
+  normalizedSections.value.filter((section) => section.type === 'docx' && section.sessionId)
 )
 const hasMessageDebugSection = computed(() =>
   normalizedSections.value.some(
@@ -1069,6 +1104,11 @@ const downloadFile = async (fileItem) => {
   }
 }
 
+// [pisuan-custom] docx 编辑工件的保存/异常向外抛，由对话页决定是否提示，
+// 面板本身不引入 message 依赖（保持与文件预览一致的哑组件定位）。
+const onDocxSaved = (payload) => emit('docx-saved', payload)
+const onDocxError = (message) => emit('docx-error', message)
+
 const releaseWorkspacePreviewCache = () => {
   for (const [key, entry] of props.previewCache) {
     if (!key.startsWith('workspace:')) continue
@@ -1218,7 +1258,8 @@ watch(
     () => props.threadId,
     () => props.activePreviewPath,
     () => activePreviewTab.value?.workdir,
-    () => activePreviewTab.value?.workspace
+    () => activePreviewTab.value?.workspace,
+    () => props.previewReloadToken
   ],
   loadActivePreview,
   { immediate: true }

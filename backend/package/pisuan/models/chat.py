@@ -166,9 +166,12 @@ class ChatCompletionsAdapter(ChatOpenAI):
         if "messages" not in payload:
             return payload
         originals = self._convert_input(input_).to_messages()
+        # 只做等长修形，保证与 originals 一一对应；删消息必须放到最后。
+        _sanitize_wire_broken_tool_messages(payload["messages"])
         _sanitize_wire_invalid_tool_calls(payload["messages"], originals)
         if self.preserve_reasoning:
             self._restore_wire_reasoning(originals, payload["messages"])
+        _drop_orphan_tool_messages(payload["messages"])
         return payload
 
     def _restore_wire_reasoning(self, originals: list, wire_messages: list[dict]) -> None:
@@ -334,6 +337,88 @@ def _langchain_kwargs(provider_type: str, kwargs: dict) -> dict:
     if provider_type == "anthropic" and "max_completion_tokens" in langchain_kwargs:
         langchain_kwargs.setdefault("max_tokens", langchain_kwargs.pop("max_completion_tokens"))
     return langchain_kwargs
+
+
+def _sanitize_wire_broken_tool_messages(messages: list[dict]) -> None:
+    """清掉 wire 上 id 为空的 tool_call、对应的 content 块与孤儿 tool 消息。
+
+    流式续片偶尔把工具名和 id 累积成空串（normalize_tool_call_chunks 只覆盖续片，
+    改不到已落 checkpoint 的成品），于是历史里留下 {"id": "", "name": ""} 的
+    tool_call，并配套生成一条 tool_call_id 为空的 tool 结果。OpenAI 兼容接口对这种
+    消息直接 400（missing field tool_call_id），该会话此后每次续答都会失败。
+
+    这里在发送边界修形：剔除脏 tool_call 及其 content 块、丢弃没有对应调用的孤儿
+    tool 消息，并把被剔除调用的参数以文本还给模型，避免写入意图丢失。不改动
+    checkpoint，因此已经损坏的历史会话可以在下一次续答时自愈。
+    """
+    broken_by_index: dict[int, list[dict]] = {}
+    for index, wire in enumerate(messages):
+        if wire.get("role") != "assistant":
+            continue
+        tool_calls = wire.get("tool_calls")
+        if not isinstance(tool_calls, list):
+            continue
+        broken = [call for call in tool_calls if not str(call.get("id") or "").strip()]
+        if broken:
+            broken_by_index[index] = broken
+
+    if broken_by_index:
+        for index, broken in broken_by_index.items():
+            wire = messages[index]
+            kept = [call for call in wire["tool_calls"] if str(call.get("id") or "").strip()]
+            if kept:
+                wire["tool_calls"] = kept
+            else:
+                wire.pop("tool_calls", None)
+            # content 里的同源 tool_call 块同样要摘掉，否则 id 为空仍会被序列化出去
+            content = wire.get("content")
+            if isinstance(content, list):
+                cleaned = [
+                    block
+                    for block in content
+                    if not (isinstance(block, dict)
+                            and block.get("type") == "tool_call"
+                            and not str(block.get("id") or "").strip())
+                ]
+                wire["content"] = cleaned
+                content = cleaned
+            # 被剔除调用的参数以文本交回模型，保证上下文里的写入意图不丢
+            notes = []
+            for call in broken:
+                name = call.get("name") or "未命名工具"
+                args = (call.get("function") or {}).get("arguments")
+                notes.append(f"[已失效的工具调用] {name}: {str(args)[:2000]}")
+            note_text = "\n".join(notes)
+            if isinstance(content, list):
+                content.append({"type": "text", "text": note_text})
+            elif content:
+                wire["content"] = [{"type": "text", "text": content}, {"type": "text", "text": note_text}]
+            else:
+                wire["content"] = note_text
+
+    # 注意：这里只做等长修形，不删消息。删除会让后续按位置对齐的
+    # _sanitize_wire_invalid_tool_calls / _restore_wire_reasoning（zip strict=True）长度不符，
+    # 孤儿 tool 消息统一交给 _drop_orphan_tool_messages 在所有对齐步骤之后处理。
+
+
+def _drop_orphan_tool_messages(messages: list[dict]) -> None:
+    """丢弃没有对应 assistant tool_call 的 tool 消息。
+
+    必须放在所有「按位置与 originals 对齐」的变换之后：这一步会改变消息条数。
+    孤儿 tool 消息不能只改 id 占位——接口会因「tool 消息找不到对应的 tool_call」而拒绝。
+    """
+    live_ids = {
+        str(call.get("id"))
+        for wire in messages
+        if wire.get("role") == "assistant" and isinstance(wire.get("tool_calls"), list)
+        for call in wire["tool_calls"]
+        if str(call.get("id") or "").strip()
+    }
+    messages[:] = [
+        wire
+        for wire in messages
+        if not (wire.get("role") == "tool" and str(wire.get("tool_call_id") or "").strip() not in live_ids)
+    ]
 
 
 def _sanitize_wire_invalid_tool_calls(messages: list[dict], originals: list) -> None:

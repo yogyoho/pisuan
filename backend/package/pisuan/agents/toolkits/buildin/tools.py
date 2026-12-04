@@ -2,6 +2,7 @@ import asyncio
 import os
 import re
 import tempfile
+import unicodedata
 from contextlib import suppress
 from pathlib import Path, PurePosixPath
 from typing import Annotated
@@ -12,7 +13,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import InjectedToolArg, tool as langchain_tool
 from langgraph.prebuilt.tool_node import ToolRuntime
 from langgraph.types import Command, interrupt
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from pisuan.agents.backends.paths import (
     VIRTUAL_PATH_PREFIX,
@@ -58,7 +59,23 @@ class TemplatesInput(BaseModel):
     report_type: str
     canonical_chapter_key: str | None = None
     section_key: str | None = None
+    chapter_no: str | None = None
+    include_descendants: bool = False
     kb_id: str | None = None
+
+    @field_validator("canonical_chapter_key", "section_key", "chapter_no", mode="before")
+    @classmethod
+    def _coerce_text(cls, value):
+        """整数章号转字符串；非整数浮点拒绝，避免 3.10 被解析成 3.1 后静默查错节。"""
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, int):
+            return str(value)
+        if isinstance(value, float):
+            if value.is_integer():
+                return str(int(value))
+            raise ValueError('模板范围参数请用字符串传入，例如 "3.1"；数字 3.10 会被解析成 3.1')
+        return value
 
 
 class RegionalFactInput(BaseModel):
@@ -574,8 +591,14 @@ ASK_USER_QUESTION_DESCRIPTION = """
    多个问题会作为一张单页表单同时展示并一次提交，适合收集同一组字段
 2. 纯问答不提供 options（或传空列表），用户将直接填写文本
 3. 选择题的 options 提供 2-5 个有区分度的选项，每项包含 label 和 value，可包含 description
-   （前端渲染为选项标题下方的说明行；支持换行，默认折叠为 3 行并可展开。前 3 行放摘要，
-   空行后放详情；标题本身保持简短）
+   （前端渲染为选项标题下方的说明行；支持换行，默认折叠为 3 行并可展开。普通选择题前 3 行
+   放摘要，空行后放详情；标题本身保持简短）。value 为 `TPL_PARA_*` 的模板选择项不使用摘要格式：
+   第 1 行直接给出该模板的 text_pattern 原文，逐字保留模板自带的真实字段占位（如
+   `{{发文日期}}`），不要写 `{{插槽}}`/`{{待填}}`/`{{字段}}`/`{{占位}}` 以及 `{{填写内容}}`/`{{填入}}`/
+   `{{补充内容}}`/`{{待补充}}` 等明确元占位；
+   首行一般 80–120 字，若首个占位更靠后则保留到该占位，截断不得切掉首个占位；第 2 行列插槽
+   清单，无文本占位但有槽的模板写 `插槽：N 项`，无插槽写 `插槽：0 项`，第 3 行列来源；
+   禁只写结构摘要、插槽数量或模板类型
 4. 若有推荐选项：把推荐项放在第一位，并在 label 末尾加推荐标记——中文界面用「（推荐）」，也可用
    "(Recommended)"；前端识别这些标记对推荐项做高亮渲染
 5. 若需要多选：将该问题的 multi_select 设为 true
@@ -601,7 +624,18 @@ answer 为 object，格式为 {question_id: answer}。
 
 
 _FILLIN_SLOT_RE = re.compile(r"^\s*\d+\s*[、.．)）]")
-_PLACEHOLDER_OPTION_RE = re.compile(r"^(如|例|例如|示例)\s*[：:]")
+_PLACEHOLDER_OPTION_RE = re.compile(r"(?:^|[｜|])\s*(?:如|例|例如|示例)\s*[：:]")
+_TEMPLATE_OPTION_PREFIX = "TPL_PARA_"
+_TEMPLATE_PLACEHOLDER_RE = re.compile(r"\{\{[^{}]+\}\}")
+_TEMPLATE_META_PLACEHOLDER_RE = re.compile(
+    r"^\{\{\s*(?:插槽[^{}]*|待填\s*(?:内容|值)?|字段\s*(?:值|名)?|占位\s*(?:符)?|"
+    r"填写\s*内容|填入\s*(?:内容|值)?|补充\s*(?:内容)?|待补充\s*(?:内容|值)?)\s*\}\}$"
+)
+_TEMPLATE_SUMMARY_RE = re.compile(
+    r"^(?:原\s*\d+\s*(?:个)?插槽|结构\s*[：:]|模板类型|插槽\s*[：:]|本模板无插槽)"
+    r"|共\s*\d+\s*个插槽"
+)
+_TEMPLATE_SLOT_COUNT_RE = re.compile(r"^插槽\s*[：:]\s*\d+\s*项$")
 _SLOT_FORM_TEXT_LIMIT = 500
 _SLOT_FORM_LABEL_LIMIT = 40
 _SLOT_FORM_LIST_LIMIT = 12
@@ -656,6 +690,30 @@ def _validate_question_cards(normalized_questions: list[dict], form: dict) -> No
 
     填写类数据项必须逐项自由文本提问；选择题的 options 只允许真实枚举值。
     """
+
+    def _template_text_ok(description: str) -> bool:
+        """首个非空行是模板原文；无文本占位时第二行须给插槽数。"""
+        non_empty_lines = [line.strip() for line in description.splitlines() if line.strip()]
+        first_line = non_empty_lines[0] if non_empty_lines else ""
+        if not first_line.startswith(("模板原文：", "原文：")):
+            return False
+        text = first_line.split("：", 1)[1].strip()
+        if not text or _TEMPLATE_SUMMARY_RE.search(text):
+            return False
+        placeholders = _TEMPLATE_PLACEHOLDER_RE.findall(first_line)
+        if any(_TEMPLATE_META_PLACEHOLDER_RE.match(placeholder) for placeholder in placeholders):
+            return False
+        visible_text = _TEMPLATE_PLACEHOLDER_RE.sub("", text)
+        if not any(
+            not char.isspace() and unicodedata.category(char)[0] not in {"P", "S", "Z", "C", "M"}
+            for char in visible_text
+        ):
+            return False
+        if placeholders:
+            return True
+        slot_line = non_empty_lines[1] if len(non_empty_lines) > 1 else ""
+        return bool(_TEMPLATE_SLOT_COUNT_RE.match(slot_line))
+
     slot_count = sum(1 for q in normalized_questions if q.get("kind") == "slot")
     if slot_count and slot_count != len(normalized_questions):
         raise ValueError('slot 项不能与普通问题混用；请把整张卡都改为 kind="slot" 后重新调用')
@@ -684,7 +742,25 @@ def _validate_question_cards(normalized_questions: list[dict], form: dict) -> No
         for opt in options:
             label = str(opt.get("label", ""))
             value = str(opt.get("value", ""))
-            if _PLACEHOLDER_OPTION_RE.search(label) or _PLACEHOLDER_OPTION_RE.search(value) or "XX" in label + value:
+            description = str(opt.get("description", ""))
+            if _PLACEHOLDER_OPTION_RE.search(label) or _PLACEHOLDER_OPTION_RE.search(value):
+                raise ValueError(
+                    f"options 含示例占位文本（label=「{label}」value=「{value}」）；"
+                    "选项必须是真实可选的枚举值，示例/格式说明请写在 question 文本中。请改写后重新调用。"
+                )
+            if value.startswith(_TEMPLATE_OPTION_PREFIX):
+                if not _template_text_ok(description):
+                    raise ValueError(
+                        f"模板选项「{label}」的 description 首个非空行不是模板原文；"
+                        "用户看不到模板正文无法比较。请从 get_templates 结果复制该模板的 text_pattern 到 "
+                        "description 第 1 行，以「模板原文：」或「原文：」开头并逐字保留模板自带的真实字段占位"
+                        "（如 {{发文日期}}）；{{插槽}}/{{待填}}/{{字段}}/{{占位}} 以及 {{填写内容}}/{{填入}}/"
+                        "{{补充内容}}/{{待补充}} 等明确元占位不要写进正文。"
+                        "无文本占位但有槽的模板，第 2 行写「插槽：N 项」；无插槽写「插槽：0 项」。"
+                        "禁只写结构摘要、插槽数量或模板类型，也禁把原文只放到详情里。请改写后重新调用。"
+                    )
+                continue
+            if "XX" in label + value:
                 raise ValueError(
                     f"options 含示例占位文本（label=「{label}」value=「{value}」）；"
                     "选项必须是真实可选的枚举值，示例/格式说明请写在 question 文本中。请改写后重新调用。"
@@ -937,7 +1013,8 @@ LIST_LEAF_SECTIONS_DESCRIPTION = """
 列出某领域+报告类型下所有叶子章节，供逐节写作精确定位。
 返回 [{section_key, canonical_chapter_key, title, chapter_no, level, order, path, parent_section_key}]。
 section_key 是章节节点的稳定身份；同名章节可能位于不同父路径，必须用 section_key 区分，禁按标题或一级章名合并。
-调用 get_templates 时把 section_key 原样传入 section_key 参数；叶子节按章节树顺序返回。
+叶子节按章节树顺序返回。调用 get_templates 时把叶子节 section_key 原样传入 section_key 参数；
+用户点名父节（如 3.1）时改用 get_templates 的 chapter_no + include_descendants 聚合，不把父节当叶子节。
 """
 
 
@@ -978,14 +1055,39 @@ async def list_leaf_sections(
 
 
 GET_TEMPLATES_DESCRIPTION = """
-取某叶子节（或旧版按章节名/全部）的结构化段落模板。
-逐节引导流必须传 section_key（由 list_leaf_sections 返回）；同名章节跨父路径时 canonical_chapter_key 不唯一。
-图谱返回 [{template_id, text_pattern, slots, legal_references, section_key,
-canonical_chapter_key, chapter_title, chapter_no, section_level}]。
-section_key 查无模板时返回空列表，不得改用同名 canonical_chapter_key 查询，避免串入其他节模板；图谱不可用时返回 _source=graph_error，不是模板候选。
-slot-filler（旧版批量填槽，已接管）仍可按 canonical_chapter_key 取插槽定义。
+取章节段落模板，支持三种互斥范围：
+1. section_key：精确查一个章节节点（用户已选定模板或已定位到叶子节时用）；不可传 include_descendants。
+2. chapter_no + include_descendants=true：按章号聚合该章号下所有样例章节节点并覆盖整棵子树，
+   只返回叶子章节的模板，父节直属模板不进入候选。例如把父节号 3.1 传入会返回其 3.1.1～3.1.6 子节
+   下来自多份样例的模板；每条记录保留实际 section_key/chapter_no/chapter_title，调用方按子节分组展示，
+   不能把不同 section_key 合并成同一个节。中间章节的直属模板不进入候选；存在这类模板时，
+   列表末尾会多一条 _source=aggregation_scope 的计数记录，不是模板候选，必须用于如实告知用户；没有该记录时不得提及。
+3. canonical_chapter_key：旧版按章节名递归查询，同名跨父路径时不唯一；逐节引导流禁用。
+只传 chapter_no（不带 include_descendants）时只查该章号节点自身的直属模板，不递归；
+父节聚合必须带 include_descendants=true。
+不传任何范围时返回全部学习模板，只供检索排查；逐节引导流禁用这种全量查询。
+chapter_no 请传字符串（如 "3.1"），避免 3.10 被数值解析成 3.1；传整数会转成字符串，非整数数字直接拒绝。
+section_key/chapter_no 图谱查询返回 [{template_id, text_pattern, slots, legal_references, section_key,
+canonical_chapter_key, chapter_title, chapter_no, section_level, section_order}]；
+旧 canonical 查询只保证 text_pattern/slots/legal_references。
+section_key/chapter_no 查无模板时返回空列表，不得改用同名 canonical_chapter_key 查询，避免串入其他节模板；
+图谱不可用时返回 _source=graph_error，不是模板候选。
 domain/report_type 必须使用数据字典中的 code（用 list_report_types 查询合法值）。
+空字符串或纯空白的 section_key/chapter_no/canonical_chapter_key 视为无效参数，返回 _source=invalid_args。
+传 attribution 时按归属过滤，kb_id 只在未绑定归属时生效。
 """
+
+
+def _invalid_templates_args(message: str) -> list[dict]:
+    """把模板查询参数错误转成模型可读的结构化结果。"""
+    return [
+        {
+            "_source": "invalid_args",
+            "error": message,
+            "hint": "参数范围互斥：section_key、chapter_no、canonical_chapter_key 只能传一个；"
+            "include_descendants 只能与 chapter_no 同用；空字符串无效。",
+        }
+    ]
 
 
 @tool(
@@ -1000,27 +1102,60 @@ async def get_templates(
     report_type: str,
     canonical_chapter_key: str | None = None,
     section_key: str | None = None,
+    chapter_no: str | None = None,
+    include_descendants: bool = False,
     kb_id: str | None = None,
     runtime: Annotated[ToolRuntime, InjectedToolArg] = None,
 ) -> list[dict]:
     """获取结构化段落模板。优先查图谱,回退 DB。回退条目带 _source 标注（对齐 get_chapter_outline）。"""
     from pisuan.services.graph_query_service import GraphQueryService
 
+    for field, value in (
+        ("section_key", section_key),
+        ("chapter_no", chapter_no),
+        ("canonical_chapter_key", canonical_chapter_key),
+    ):
+        if value is not None and not value.strip():
+            return _invalid_templates_args(f"{field} 不能为空字符串或纯空白")
+    section_key = section_key.strip() if section_key is not None else None
+    chapter_no = chapter_no.strip() if chapter_no is not None else None
+    canonical_chapter_key = canonical_chapter_key.strip() if canonical_chapter_key is not None else None
+    if section_key and chapter_no:
+        return _invalid_templates_args("section_key 与 chapter_no 只能传一个")
+    if section_key and include_descendants:
+        return _invalid_templates_args("section_key 不支持 include_descendants")
+    if include_descendants and not chapter_no:
+        return _invalid_templates_args("include_descendants 只能与 chapter_no 一起使用")
+    if canonical_chapter_key and (section_key or chapter_no):
+        return _invalid_templates_args("canonical_chapter_key 不能与 section_key/chapter_no 同时使用")
+
     domain = GENERAL_DOMAIN_CODE  # 去领域化：形参保留兼容写手 prompts，语义恒通用域
     report_type = _normalize_report_type(report_type)
     resolved_kb, attribution = await _resolve_graph_scope(kb_id, runtime)
     templates: list[dict] = []
     graph_errored = False
-    if section_key:
+    if section_key or chapter_no:
+        lookup_kwargs = {
+            "attribution": attribution,
+            "kb_id": resolved_kb,
+        }
+        if section_key:
+            scope_args = {"section_key": section_key}
+            lookup_kwargs["section_key"] = section_key
+        else:
+            scope_args = {
+                "chapter_no": chapter_no,
+                "include_descendants": include_descendants,
+            }
+            lookup_kwargs["chapter_no"] = chapter_no
+            lookup_kwargs["include_descendants"] = include_descendants
         try:
             graph_svc = GraphQueryService()
             try:
                 templates = await graph_svc.get_templates(
                     domain,
                     report_type,
-                    section_key=section_key,
-                    attribution=attribution,
-                    kb_id=resolved_kb,
+                    **lookup_kwargs,
                 )
                 for item in templates:
                     if isinstance(item, dict):
@@ -1029,8 +1164,10 @@ async def get_templates(
                     "get_templates",
                     domain=domain,
                     report_type=report_type,
-                    args_summary={"section_key": section_key},
-                    result_count=len(templates),
+                    args_summary=scope_args,
+                    result_count=sum(
+                        1 for item in templates if item.get("_source") != "aggregation_scope"
+                    ),
                     source="graph",
                 )
                 return templates
@@ -1038,21 +1175,21 @@ async def get_templates(
                 graph_svc.close()
         except Exception as e:
             logger.warning(
-                f"[graph-degraded] get_templates 叶子节精确查询失败,不回退同名 canonical: "
-                f"{domain}/{report_type}/{section_key} - {e}"
+                f"[graph-degraded] get_templates 章节模板查询失败,不回退同名 canonical: "
+                f"{domain}/{report_type}/{scope_args} - {e}"
             )
             _track_usage(
                 "get_templates",
                 domain=domain,
                 report_type=report_type,
-                args_summary={"section_key": section_key},
+                args_summary=scope_args,
                 result_count=0,
                 source="graph_error",
             )
             return [
                 {
                     "_source": "graph_error",
-                    "error": f"叶子节模板精确查询失败: {e}",
+                    "error": f"章节模板查询失败: {e}",
                     "hint": "图谱暂不可用；不要改用同名 canonical 查询，请如实告知用户并走知识库检索或常规写法",
                 }
             ]

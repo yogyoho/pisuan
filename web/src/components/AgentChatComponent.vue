@@ -239,7 +239,7 @@
                 :class="{ 'has-tool-approval': currentToolApprovalVisible }"
               >
                 <HumanApprovalModal
-                  :visible="currentApprovalModalVisible && approvalState.kind !== 'slot_form'"
+                  :visible="currentGenericQuestionVisible"
                   :questions="currentApprovalQuestions"
                   :kind="approvalState.kind"
                   :action-requests="approvalState.actionRequests"
@@ -252,6 +252,15 @@
                   :questions="currentApprovalQuestions"
                   :form="approvalState.form"
                   :form-key="currentApprovalFormKey"
+                  @submit="handleQuestionSubmit"
+                  @cancel="handleQuestionCancel"
+                />
+
+                <TemplateRecommendDialog
+                  :visible="currentRecommendationVisible"
+                  :questions="currentApprovalQuestions"
+                  :stage="approvalState.recommendationStage"
+                  :dialog-key="currentApprovalFormKey"
                   @submit="handleQuestionSubmit"
                   @cancel="handleQuestionCancel"
                 />
@@ -822,6 +831,7 @@
           :preview-tabs="agentPanelPreviewTabs"
           :preview-cache="agentPanelPreviewCache"
           :active-preview-path="agentPanelActivePreviewPath"
+          :preview-reload-token="agentPanelPreviewReloadToken"
           :view-mode="agentPanelViewMode"
           :maximized="isAgentPanelMaximized"
           :sections="agentPanelSections"
@@ -841,6 +851,9 @@
           @toggle-maximize="toggleAgentPanelMaximized"
           @activate-section="activateAgentPanelSection"
           @close-section="closeAgentPanelSection"
+          @docx-saved="handleDocxSaved"
+          @docx-error="handleDocxError"
+          @paragraph-instruct="handleParagraphInstruct"
         />
       </div>
     </div>
@@ -918,6 +931,7 @@ import dayjs, { parseToShanghai } from '@/utils/time'
 import { agentApi, threadApi } from '@/apis'
 import HumanApprovalModal from '@/components/HumanApprovalModal.vue'
 import SlotFormDialog from '@/components/SlotFormDialog.vue'
+import TemplateRecommendDialog from '@/components/TemplateRecommendDialog.vue'
 import { extractPendingInterrupt, useApproval } from '@/composables/useApproval'
 import { useAgentThreadState, IDLE_QUEUE_SNAPSHOT } from '@/composables/useAgentThreadState'
 import { useAgentRunStream } from '@/composables/useAgentRunStream'
@@ -957,6 +971,15 @@ import {
   resolveToolApprovalMode,
   writeToolApprovalModePreference
 } from '@/utils/toolApproval'
+// [pisuan-custom] docx 在线编辑工件：agent 用到写作工具时自动打开右侧编辑器
+import {
+  DOCX_SECTION_TYPE,
+  docxSectionKey,
+  isDocxLiveMutatingTool,
+  isDocxLiveToolName,
+  pollDocxSessionByThread
+} from '@/utils/docxLivePanel'
+import { docxLiveApi } from '@/apis/docx_live_api'
 
 // ==================== PROPS & EMITS ====================
 const props = defineProps({
@@ -1084,11 +1107,17 @@ const statePanelDockMinChatWidth = 800
 const panelRatio = ref(defaultPanelRatio) // 面板宽度比例 (0-1)
 const filePanelDragWidth = ref(null)
 const agentPanelPreviewTabs = ref([])
+// [pisuan-custom] 同路径内容重写时驱动面板重载（报告全文.md 每节都会重建）
+const agentPanelPreviewReloadToken = ref(0)
 const agentPanelPreviewCache = reactive(new Map())
 const agentPanelActivePreviewPath = ref('')
 const agentPanelViewMode = ref('tree')
 const agentPanelSections = ref([FILE_TREE_SECTION])
 const agentPanelActiveSectionKey = ref(FILE_TREE_SECTION.key)
+// [pisuan-custom] docx 编辑器自动打开的去重状态（按线程）：
+// 同一线程成功打开过就不再重复弹；切换线程时清空，切回来仍能再次自动打开。
+const docxAutoOpenThreads = new Set()
+const docxAutoOpeningThreads = new Set()
 const agentPanelFilesystemRefreshVersion = ref(0)
 const pageVisible = ref(typeof document === 'undefined' || document.visibilityState === 'visible')
 const chatContentContainerRef = ref(null)
@@ -1236,6 +1265,9 @@ const resetAgentPanelState = () => {
   agentPanelViewMode.value = 'tree'
   agentPanelSections.value = [FILE_TREE_SECTION]
   agentPanelActiveSectionKey.value = FILE_TREE_SECTION.key
+  // [pisuan-custom] 换对话后允许新线程再次自动打开 docx 编辑器
+  docxAutoOpenThreads.clear()
+  docxAutoOpeningThreads.clear()
 }
 
 const previewCacheKey = (path, threadId = currentChatId.value) => `${threadId}:${path}`
@@ -1269,6 +1301,91 @@ const activatePanelPreview = (path) => {
   agentPanelActiveSectionKey.value = `file:${path}`
   agentPanelActivePreviewPath.value = path
   showFilePanel('preview')
+}
+
+// [pisuan-custom] 交付物自动在右侧工件区打开预览：
+// 每次 present_artifacts 落地都把面板切到该文件并重载，保证用户看到最新全文
+// （报告全文.md 随每节写入重建：路径不变、内容变，必须失效缓存后重载）。
+//
+// 路径必须原样保留 present_artifacts 给出的 Sandbox runtime 绝对路径
+// （/home/gem/user-data/...），且不能打 workdir 标记：
+//   - Viewer 接口只接受 Workdir 相对路径，传 runtime 路径会被判越权直接 403；
+//   - 写作档案固定在 UserWorkspace 的 template-writing/ 下，未必落在当前 Workdir 内；
+//   - artifact 接口（/thread/{id}/artifacts/{path}）按 UserWorkspace 全域校验，正好匹配。
+const autoOpenArtifactPreview = (path) => {
+  const targetPath = String(path || '').trim()
+  if (!targetPath) return
+
+  invalidatePreviewCachePath(targetPath)
+
+  const previousActivePath = agentPanelActivePreviewPath.value
+  const isSamePath = previousActivePath === targetPath
+
+  // workdir=false -> 走 artifact 预览接口（UserWorkspace 全域校验）。
+  // keepTreeOpen 恒为 false：自动打开的目的就是让用户立刻看到全文，
+  // 若传 true 会把 activeSectionKey 打成 file-tree，预览 pane 被 v-show 隐藏，
+  // 面板反而显示文件树 —— 第二节起每次重建都会退化成树视图。
+  openPanelPreview({ path: targetPath, workdir: false }, false)
+
+  // 同路径内容已重建：路径没变 watch 不会触发，令牌自增驱动重新拉取。
+  // 路径变了的情况 watch 已覆盖，不再自增，避免同一次打开发两次请求。
+  if (isSamePath) agentPanelPreviewReloadToken.value += 1
+}
+
+// [pisuan-custom] docx 编辑器自动打开。
+// 触发条件只有一个：agent 本次运行用到了写作类 docx 工具（配置里勾了工具或 Skill 依赖它）。
+// 面板一旦打开就长期驻留，后续每次写入由组件自己的 SSE 增量渲染，不需要重复打开。
+const openDocxEditorPanel = (state) => {
+  const sessionId = String(state?.session_id || '')
+  if (!sessionId) return
+  const key = docxSectionKey(sessionId)
+  agentPanelSections.value = upsertAgentPanelSection(agentPanelSections.value, {
+    key,
+    type: DOCX_SECTION_TYPE,
+    title: state.title || '文档编辑',
+    path: state.doc_path || '',
+    sessionId
+  })
+  agentPanelActiveSectionKey.value = key
+  showFilePanel('preview')
+}
+
+const autoOpenDocxEditor = async (threadId) => {
+  if (!threadId) return
+  if (docxAutoOpenThreads.has(threadId) || docxAutoOpeningThreads.has(threadId)) return
+  docxAutoOpeningThreads.add(threadId)
+  try {
+    const state = await pollDocxSessionByThread(threadId)
+    // 用户可能已经切了线程，回来的结果不能打到别的对话上
+    if (!state || currentChatId.value !== threadId) return
+    docxAutoOpenThreads.add(threadId)
+    openDocxEditorPanel(state)
+  } finally {
+    docxAutoOpeningThreads.delete(threadId)
+  }
+}
+
+// 切回一个「以前写过文档」的对话时把编辑器恢复出来。
+// 与自动打开分开：这里只查一次、不重试，避免切线程时无谓等待；
+// 也不抢占当前激活标签——用户正在看文件预览就不打断，编辑器退化到标签栏里等点击。
+const restoreDocxEditorForThread = async (threadId) => {
+  if (!threadId || docxAutoOpenThreads.has(threadId)) return
+  let state
+  try {
+    state = await docxLiveApi.getByThread(threadId)
+  } catch {
+    return
+  }
+  if (!state?.session_id || currentChatId.value !== threadId) return
+  docxAutoOpenThreads.add(threadId)
+  const key = docxSectionKey(state.session_id)
+  agentPanelSections.value = upsertAgentPanelSection(agentPanelSections.value, {
+    key,
+    type: DOCX_SECTION_TYPE,
+    title: state.title || '文档编辑',
+    path: state.doc_path || '',
+    sessionId: state.session_id
+  })
 }
 
 const openPanelPreview = (file, keepTreeOpen = false) => {
@@ -1916,6 +2033,25 @@ watch(messageDebugEnabled, (enabled) => {
   closeAgentPanelSection(MESSAGE_DEBUG_SECTION.key)
 })
 
+// [pisuan-custom] docx 编辑器保存/异常提示。保存不改变对话状态，只是用户主动落盘。
+const handleDocxSaved = ({ doc_path: docPath } = {}) => {
+  message.success(`文档已保存${docPath ? `：${docPath}` : ''}`)
+  // 落盘后文件大小/修改时间变了，让文件树下次刷新能拿到新状态
+  agentPanelFilesystemRefreshVersion.value += 1
+}
+const handleDocxError = (text) => {
+  if (!text) return
+  message.error(String(text))
+}
+
+// 编辑器里点段落发来的改写/扩写/删除指令：直接作为用户消息发送给 agent。
+const handleParagraphInstruct = (text) => {
+  const value = String(text || '').trim()
+  if (!value) return
+  userInput.value = value
+  void handleSendMessage({ queuePolicy: 'enqueue' })
+}
+
 const isStateSectionExpanded = (key) => !collapsedStateSections[key]
 const toggleStateSection = (key) => {
   collapsedStateSections[key] = !collapsedStateSections[key]
@@ -1998,6 +2134,15 @@ const currentApprovalFormKey = computed(() => {
 const currentToolApprovalVisible = computed(
   () => currentApprovalModalVisible.value && approvalState.kind === 'tool_approval'
 )
+const currentGenericQuestionVisible = computed(
+  () =>
+    currentApprovalModalVisible.value &&
+    approvalState.kind !== 'slot_form' &&
+    approvalState.kind !== 'template_recommendation'
+)
+const currentRecommendationVisible = computed(
+  () => currentApprovalModalVisible.value && approvalState.kind === 'template_recommendation'
+)
 
 const shouldSuppressRefsForApproval = () =>
   currentApprovalModalVisible.value ||
@@ -2036,6 +2181,78 @@ const getThreadOngoingMessages = (threadId) => {
 }
 
 const onGoingConvMessages = computed(() => getThreadOngoingMessages(currentChatId.value))
+
+// [pisuan-custom] 交付物落地即在右侧工件区打开预览。
+// 监听流式消息里的 present_artifacts 调用（按 tool_call_id 去重，避免同一次调用重复触发）。
+// 注意：流式阶段工具结果不下发（只有 tool_call 事件），因此不能用 tool_call_result 判定，
+// 只用 args.filepaths 触发；present_artifacts 总是在文件写完之后才被调用。
+const handledArtifactToolCallIds = new Set()
+watch(
+  [onGoingConvMessages, currentChatId],
+  ([messages, threadId]) => {
+    if (!threadId || !Array.isArray(messages) || !messages.length) return
+
+    let latestPath = ''
+    messages.forEach((message) => {
+      if (message?.type !== 'ai' || !Array.isArray(message.tool_calls)) return
+      message.tool_calls.forEach((toolCall) => {
+        const name = toolCall?.name || toolCall?.function?.name
+        if (name !== 'present_artifacts') return
+
+        const callId = toolCall?.id ? String(toolCall.id) : ''
+        if (callId) {
+          if (handledArtifactToolCallIds.has(callId)) return
+        }
+
+        const args = parseToolCallArgs(toolCall)
+        const filepaths = Array.isArray(args?.filepaths) ? args.filepaths : []
+        const paths = filepaths
+          .map((filepath) => (typeof filepath === 'string' ? filepath.trim() : ''))
+          .filter(Boolean)
+        if (!paths.length) return
+
+        if (callId) handledArtifactToolCallIds.add(callId)
+        latestPath = paths[paths.length - 1]
+      })
+    })
+
+    if (latestPath) autoOpenArtifactPreview(latestPath)
+  },
+  { deep: false }
+)
+
+// [pisuan-custom] agent 用到 docx 写作工具 -> 自动打开右侧 Word 编辑器。
+// 判定依据只有「工具是否出现在本次运行的 tool_calls 里」，不看任何配置字段：
+// 工具能被调用，就说明当前 agent/skill 已经装载了它（配置里勾了工具，或 Skill 声明了依赖）。
+// 只读大纲（docx_read_outline）不触发，避免只是查看结构就把面板顶出来。
+const handledDocxToolCallIds = new Set()
+watch(
+  [onGoingConvMessages, currentChatId],
+  ([messages, threadId]) => {
+    if (!threadId || !Array.isArray(messages) || !messages.length) return
+    if (docxAutoOpenThreads.has(threadId)) return
+
+    let shouldOpen = false
+    messages.forEach((message) => {
+      if (message?.type !== 'ai' || !Array.isArray(message.tool_calls)) return
+      message.tool_calls.forEach((toolCall) => {
+        const name = toolCall?.name || toolCall?.function?.name
+        if (!isDocxLiveToolName(name) || !isDocxLiveMutatingTool(name)) return
+
+        const callId = toolCall?.id ? String(toolCall.id) : ''
+        if (callId) {
+          if (handledDocxToolCallIds.has(callId)) return
+          handledDocxToolCallIds.add(callId)
+        }
+        shouldOpen = true
+      })
+    })
+
+    if (shouldOpen) autoOpenDocxEditor(threadId)
+  },
+  { deep: false }
+)
+
 const currentDebugMessages = computed(() =>
   mergeMessageDebugMessages(
     currentThreadMessages.value,
@@ -3951,6 +4168,8 @@ watch(currentChatId, (threadId, oldThreadId) => {
   }
   if (threadId) {
     restorePendingInterruptForThread(threadId)
+    // [pisuan-custom] 切回写过文档的对话时把 docx 编辑器恢复到标签栏
+    void restoreDocxEditorForThread(threadId)
   }
   emit('thread-change', threadId || '')
 })

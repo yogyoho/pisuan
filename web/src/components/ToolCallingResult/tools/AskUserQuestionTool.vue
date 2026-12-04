@@ -248,6 +248,12 @@ watch(isAnswered, (answered) => {
 
 .ask-question-result {
   padding: 8px 0;
+  // 提问卡（尤其一趟 4~5 题的段落推荐）展开后会高过一屏，把整段对话顶走。
+  // 限制最大高度并自身滚动：min() 兼顾大屏（上限 420px）与矮屏（不超过视口一半）。
+  // overscroll-behavior 防止滚到边界后继续带动外层对话流。
+  max-height: min(420px, 55vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 
   .question-list {
     display: flex;
@@ -350,8 +356,8 @@ watch(isAnswered, (answered) => {
     line-height: 1.4;
     word-break: break-word;
     white-space: pre-line;
-    max-height: 160px;
-    overflow-y: auto;
+    // 外层 .ask-question-result 已统一滚动，这里不再单独截断，
+    // 否则长描述会出现内外双层滚动条、滚动手感错乱。
   }
 
   .answer-row {

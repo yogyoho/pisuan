@@ -64,7 +64,9 @@ router.include_router(workspace_knowledge)  # /api/workspace/knowledge/* 工作�
 from server.routers.domain_factory_router import domain_factory
 from server.routers.domain_entity_builder_router import domain_entity_builder
 from pisuan.extensions.regulation_library.router import regulation_library
+from pisuan.extensions.docx_live.router import docx_live
 
 router.include_router(domain_factory)  # /api/domain-factory/* 领域知识工厂
 router.include_router(domain_entity_builder)  # /api/domain-entity-builder/* 领域实体构建器
 router.include_router(regulation_library)  # /api/regulation-library/* 标准规范库(pisuan扩展)
+router.include_router(docx_live)  # /api/docx-live/* docx 在线编辑会话(pisuan扩展，可整体移除)
