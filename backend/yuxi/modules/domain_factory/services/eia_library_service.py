@@ -13,11 +13,12 @@ import re
 from pathlib import Path
 
 from sqlalchemy.exc import IntegrityError
-from yuxi.modules.knowledge.runtime import knowledge_base
-from yuxi.modules.domain_factory.repositories.eia_library_repository import EiaLibraryRepository
-from yuxi.modules.domain_factory.services.eia_canonical_md import CanonicalMd, docx_bytes_to_canonical_md, extract_front, make_rid
+
 from yuxi.infrastructure.minio.client import get_minio_client
 from yuxi.modules.domain_factory.models.domain_factory import EiaLibraryFile
+from yuxi.modules.domain_factory.repositories.eia_library_repository import EiaLibraryRepository
+from yuxi.modules.domain_factory.services.eia_canonical_md import CanonicalMd, docx_bytes_to_canonical_md, extract_front, make_rid
+from yuxi.modules.knowledge.runtime import knowledge_base
 
 # 上传大小上限。0.7 线取自上游 yuxi/utils/upload_utils.MAX_UPLOAD_SIZE_BYTES；上游 0.8 已删除该模块，
 # 同值常量现在只在 api/routers/knowledge/management.py 内部，不宜跨层引用，故在此自持。

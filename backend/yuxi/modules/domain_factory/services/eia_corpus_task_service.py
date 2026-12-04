@@ -16,19 +16,20 @@ import json
 import tempfile
 from pathlib import Path
 
-from yuxi.modules.system.services.options import invalidate_option_cache, update_option_value
-from yuxi.modules.system.options import system_options
-from yuxi.modules.knowledge.runtime import knowledge_base
-from yuxi.modules.knowledge.utils.kb_utils import calculate_content_hash
+from yuxi.infrastructure.minio.client import get_minio_client
+from yuxi.infrastructure.observability.logging import logger
+from yuxi.infrastructure.postgres.manager import pg_manager
+from yuxi.modules.domain_factory.jobs import enqueue_domain_factory_job
 from yuxi.modules.domain_factory.repositories.eia_library_repository import EiaLibraryRepository
 from yuxi.modules.domain_factory.services.eia_canonical_md import split_canonical_md
 from yuxi.modules.domain_factory.services.eia_data_service import _SKILL_ROOT
 from yuxi.modules.domain_factory.services.eia_library_service import MINIO_BUCKET
-from yuxi.services.task_service import TaskContext
-from yuxi.infrastructure.minio.client import get_minio_client
-from yuxi.infrastructure.postgres.manager import pg_manager
+from yuxi.modules.knowledge.runtime import knowledge_base
+from yuxi.modules.knowledge.utils.kb_utils import calculate_content_hash
+from yuxi.modules.system.options import system_options
+from yuxi.modules.system.services.options import invalidate_option_cache, update_option_value
 from yuxi.shared.datetime import utc_now
-from yuxi.infrastructure.observability.logging import logger
+from yuxi.workers.background_job_context import BackgroundJobContext
 
 _repo = EiaLibraryRepository()
 _SKILL_REFS = _SKILL_ROOT / "references"  # 模块级便于单测打桩
@@ -101,7 +102,7 @@ async def _push_one(row, kb_id: str, operator_id: str | None) -> str:
     return "indexed"
 
 
-async def run_eia_corpus_push(context: TaskContext) -> dict:
+async def run_eia_corpus_push(context: BackgroundJobContext) -> dict:
     """按 file_ids 推送 canonical md 到绑定 KB（逐文件容错，进度/结果入任务中心）。"""
     payload = context.payload
     file_ids: list[int] = payload["file_ids"]
@@ -231,7 +232,7 @@ def _merge_corpus_meta(entries: list[dict], front_by_rid: dict[str, dict]) -> No
     )
 
 
-async def run_eia_corpus_process(context: TaskContext) -> dict:
+async def run_eia_corpus_process(context: BackgroundJobContext) -> dict:
     """P2 加工/重编译：编译输入 = 绑定语料 KB 全量文档（KB 为准）→ bank_compile --prune → corpus_meta 合并 → 台账。
 
     payload: {file_ids?: [int], scope?: "all", operator_id}；file_ids 仅圈定 processed_at 登记
@@ -323,18 +324,16 @@ async def enqueue_full_corpus_recompile(name: str, operator_id: str | None) -> s
 
     payload_match 只取 scope——bank_compile 编译输入运行时读盘，活跃期连环排队（如
     关闸→重开→再导出）收敛为单任务，跑到时读到的必是最新盘面：去重在此是正确性
-    机制（消任务间顺序反转），兼消 DURABLE_TASK_MAX_RUNNING 下两任务并发写同一
+    机制（消任务间顺序反转），兼消 worker 并发上限下两任务并发写同一
     references 树的竞态。任务尾部自行传播 shared，排队方无需等待。
     """
-    from yuxi.services.task_service import tasker  # 局部导入：api/worker 共用，先例 router
-
-    task, _created = await tasker.enqueue_unique_by_payload(
+    job_id, _created = await enqueue_domain_factory_job(
         name=name,
-        task_type="eia_corpus_process",
+        job_type="eia_corpus_process",
         payload={"scope": "all", "operator_id": operator_id},
         payload_match={"scope": "all"},
     )
-    return task.id
+    return job_id
 
 
 async def _repo_log(*, action: str, detail: dict | None, operator: str | None) -> None:

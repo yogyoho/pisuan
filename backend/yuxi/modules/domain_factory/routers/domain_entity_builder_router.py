@@ -6,13 +6,13 @@ import traceback
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
-
 from server.utils.auth_middleware import get_admin_user
+
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.repositories.domain_entity_repository import EntityVersionConflict
 from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
 from yuxi.modules.domain_factory.services.domain_entity_service import get_entity_service
 from yuxi.modules.identity.models import User
-from yuxi.infrastructure.observability.logging import logger
 
 domain_entity_builder = APIRouter(prefix="/domain-entity-builder", tags=["Domain Entity Builder"])
 

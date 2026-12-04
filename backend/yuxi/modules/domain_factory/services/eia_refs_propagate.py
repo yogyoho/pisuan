@@ -34,9 +34,9 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from yuxi.modules.extensions.skills.projection import skill_dirs_equal
-from yuxi.modules.extensions.skills.builtin.sync import _replace_skill_target, list_builtin_skill_specs
 from yuxi.modules.extensions.skills.access import get_skills_root_dir
+from yuxi.modules.extensions.skills.builtin.sync import _replace_skill_target, list_builtin_skill_specs
+from yuxi.modules.extensions.skills.projection import skill_dirs_equal
 
 logger = logging.getLogger(__name__)
 

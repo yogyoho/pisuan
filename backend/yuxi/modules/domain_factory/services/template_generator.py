@@ -14,9 +14,9 @@ import json
 import re
 from typing import Any
 
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.services.template_library import TemplateLibrary
 from yuxi.shared.hashing import hashstr
-from yuxi.infrastructure.observability.logging import logger
 
 
 class TemplateGenerator:

@@ -39,10 +39,10 @@ from typing import Any
 
 from neo4j import GraphDatabase as Neo4jDriver
 
-from yuxi.shared.hashing import hashstr
 from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.chapter_key import normalize_chapter_key
 from yuxi.modules.domain_factory.services.domain_factory_region import attribution_scope_key
+from yuxi.shared.hashing import hashstr
 
 _RELATION_LABEL_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 

@@ -15,8 +15,11 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text as sql_text
-
 from yuxi.extensions.regulation_library.models import ensure_schema
+
+from yuxi.infrastructure.observability.logging import logger
+from yuxi.infrastructure.postgres.manager import pg_manager
+from yuxi.modules.domain_factory.models.domain_factory import EiaLimitExtractRow, EiaLimitTableRegistry
 from yuxi.modules.domain_factory.repositories.eia_limit_extract_repository import EiaLimitExtractRepository
 from yuxi.modules.domain_factory.services.eia_data_service import _SKILL_ROOT
 from yuxi.modules.domain_factory.services.eia_limit_extract_core import (
@@ -31,9 +34,6 @@ from yuxi.modules.domain_factory.services.eia_limit_extract_core import (
 from yuxi.modules.domain_factory.services.eia_limit_llm_classifier import EiaLimitLLMClassifier, GateStats, JudgeResult, gate_report
 from yuxi.modules.domain_factory.services.eia_limit_row_mapping import page_row_id_for
 from yuxi.modules.domain_factory.services.eia_standard_service import LIMIT_TABLE_SCHEMAS, _load_standards_index, get_eia_standard_service
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.modules.domain_factory.models.domain_factory import EiaLimitExtractRow, EiaLimitTableRegistry
-from yuxi.infrastructure.observability.logging import logger
 from yuxi.shared.datetime import utc_now
 
 _BANK_ROOT = _SKILL_ROOT / "references" / "samples_bank"

@@ -16,11 +16,11 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
+from yuxi.infrastructure.observability.logging import logger
+from yuxi.modules.domain_factory.models.domain_factory import EiaMetaAnnotation
 from yuxi.modules.domain_factory.repositories.eia_meta_repository import EiaMetaRepository
 from yuxi.modules.domain_factory.services.eia_data_service import _SKILL_ROOT
 from yuxi.modules.domain_factory.services.eia_refs_git import commit_refs_export
-from yuxi.modules.domain_factory.models.domain_factory import EiaMetaAnnotation
-from yuxi.infrastructure.observability.logging import logger
 from yuxi.shared.datetime import format_utc_datetime, utc_now
 
 CORPUS_META_PATH = _SKILL_ROOT / "references" / "samples_bank" / "corpus_meta.json"

@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import case, func, select, text, update
 
-from yuxi.modules.domain_factory.services.domain_factory_region import attribution_scope_key, normalize_attribution
 from yuxi.infrastructure.postgres.manager import pg_manager
+from yuxi.modules.domain_factory.chapter_key import normalize_chapter_key
 from yuxi.modules.domain_factory.models.domain_factory import (
     DomainFactoryDomain,
     DomainFactoryKnowledgeBaseAttribution,
@@ -19,9 +19,9 @@ from yuxi.modules.domain_factory.models.domain_factory import (
     DomainFactoryTask,
     DomainFactoryToolUsage,
 )
-from yuxi.shared.hashing import hashstr
-from yuxi.modules.domain_factory.chapter_key import normalize_chapter_key
+from yuxi.modules.domain_factory.services.domain_factory_region import attribution_scope_key, normalize_attribution
 from yuxi.shared.datetime import utc_now
+from yuxi.shared.hashing import hashstr
 
 # 去领域化（2026-10-29）：通用域唯一常量。领域维度废弃后，所有写入与查询固定使用此值；
 # domains 表冻结保留（历史外键兼容），不再暴露增删改接口。
@@ -270,6 +270,26 @@ class DomainFactoryRepository:
             result = await session.execute(query)
             tasks = result.unique().scalars().all()
             return [t.to_history_dict() for t in tasks]
+
+    async def list_etl_jobs_with_domain_status(self, limit: int = 100) -> list[tuple[dict[str, Any], str | None]]:
+        """任务中心用：领域工厂 ETL 后台作业 + 其对应领域任务的当前状态。
+
+        返回 [(作业摘要字典, 领域任务状态或 None)]，活跃作业优先、其余按创建时间倒序，与上游
+        后台作业列表的排序一致。作业摘要不含 payload（上游 JobTracker 的列表接口出于安全
+        不返回它），故在此用 payload.task_id 关联领域任务并一并带出其状态。
+        """
+        from yuxi.modules.background_jobs.models import BackgroundJobRecord
+
+        active_first = case((BackgroundJobRecord.status.in_(["pending", "running"]), 0), else_=1)
+        async with pg_manager.get_async_session_context() as session:
+            result = await session.execute(
+                select(BackgroundJobRecord, DomainFactoryTask.status)
+                .outerjoin(DomainFactoryTask, DomainFactoryTask.id == BackgroundJobRecord.payload["task_id"].as_string())
+                .where(BackgroundJobRecord.type == "domain_factory")
+                .order_by(active_first, BackgroundJobRecord.created_at.desc())
+                .limit(max(limit, 0))
+            )
+            return [(job.to_summary_dict(), domain_status) for job, domain_status in result.all()]
 
     async def create_task(
         self,

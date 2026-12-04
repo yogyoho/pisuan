@@ -6,8 +6,8 @@
 断言 0 命中（子串匹配）。
 """
 
-from functools import lru_cache
 import json
+from functools import lru_cache
 from pathlib import Path
 
 from yuxi.modules.domain_factory.services.eia_data_service import _SKILL_ROOT

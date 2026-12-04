@@ -17,10 +17,10 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
-from yuxi.modules.domain_factory.repositories.eia_stage_repository import EiaStageRepository
-from yuxi.modules.domain_factory.services.eia_data_service import STAGES, _SKILL_ROOT
-from yuxi.modules.domain_factory.services.eia_refs_git import commit_refs_export
 from yuxi.infrastructure.observability.logging import logger
+from yuxi.modules.domain_factory.repositories.eia_stage_repository import EiaStageRepository
+from yuxi.modules.domain_factory.services.eia_data_service import _SKILL_ROOT, STAGES
+from yuxi.modules.domain_factory.services.eia_refs_git import commit_refs_export
 
 STAGES_DIR = _SKILL_ROOT / "references" / "stages"
 

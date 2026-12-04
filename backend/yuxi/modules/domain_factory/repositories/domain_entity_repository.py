@@ -5,7 +5,6 @@ from typing import Any
 
 from sqlalchemy import func, select
 
-from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
 from yuxi.infrastructure.postgres.manager import pg_manager
 from yuxi.modules.domain_factory.models.domain_entity import DomainEntitySchema, ReportType
 from yuxi.modules.domain_factory.models.domain_factory import (
@@ -16,6 +15,7 @@ from yuxi.modules.domain_factory.models.domain_factory import (
     DomainFactoryReportPps,
     DomainFactoryTask,
 )
+from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
 from yuxi.shared.datetime import format_utc_datetime, utc_now
 
 

@@ -55,7 +55,7 @@ async def _run_steps() -> None:
         )
         try:
             await asyncio.wait_for(proc.wait(), timeout=SYNC_STEP_TIMEOUT_SECONDS)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             proc.kill()
             raise RuntimeError(f"步骤超时: {' '.join(cmd)}")
         if proc.returncode != 0:

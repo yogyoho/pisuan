@@ -20,11 +20,11 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.repositories.eia_paradigm_repository import EiaParadigmRepository
 from yuxi.modules.domain_factory.services import eia_paradigm_scan
 from yuxi.modules.domain_factory.services.eia_data_service import _SKILL_ROOT
 from yuxi.modules.domain_factory.services.eia_refs_git import commit_refs_export
-from yuxi.infrastructure.observability.logging import logger
 
 _PARADIGM_DIR = _SKILL_ROOT / "references" / "paradigms"
 KIND_MD = "paradigm_md"

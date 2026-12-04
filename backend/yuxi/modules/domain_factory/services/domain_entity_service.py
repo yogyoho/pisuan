@@ -6,10 +6,10 @@ import re
 import uuid
 from typing import Any
 
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.repositories.domain_entity_category_repository import DomainEntityCategoryRepository
 from yuxi.modules.domain_factory.repositories.domain_entity_repository import DomainEntityRepository
 from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
-from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.services.normalization_inventory_sync import schedule_sync
 from yuxi.shared.datetime import format_utc_datetime, utc_now
 
@@ -293,9 +293,9 @@ class DomainEntityService:
 
         from sqlalchemy import select
 
-        from yuxi.modules.domain_factory.repositories.domain_factory_repository import DomainFactoryRepository
         from yuxi.infrastructure.postgres.manager import pg_manager
         from yuxi.modules.domain_factory.models.domain_factory import DomainFactoryReportPps
+        from yuxi.modules.domain_factory.repositories.domain_factory_repository import DomainFactoryRepository
 
         factory_repo = DomainFactoryRepository()
 

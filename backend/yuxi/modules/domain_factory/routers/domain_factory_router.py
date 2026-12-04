@@ -9,7 +9,11 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, 
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
+from server.utils.auth_middleware import get_admin_user, get_required_user
+
 from yuxi.api.uploads import read_upload_with_limit
+from yuxi.infrastructure.observability.logging import logger
+from yuxi.modules.domain_factory.jobs import enqueue_domain_factory_job
 from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
 from yuxi.modules.domain_factory.services import eia_corpus_task_service as eia_corpus_tasks
 from yuxi.modules.domain_factory.services.domain_factory_service import get_domain_factory_service
@@ -29,11 +33,7 @@ from yuxi.modules.domain_factory.services.eia_meta_service import get_eia_meta_s
 from yuxi.modules.domain_factory.services.eia_paradigm_service import get_eia_paradigm_service
 from yuxi.modules.domain_factory.services.eia_stage_service import get_eia_stage_service
 from yuxi.modules.domain_factory.services.eia_standard_service import get_eia_standard_service
-from yuxi.services.task_service import tasker
 from yuxi.modules.identity.models import User
-from yuxi.infrastructure.observability.logging import logger
-
-from server.utils.auth_middleware import get_admin_user, get_required_user
 
 domain_factory = APIRouter(prefix="/domain-factory", tags=["Domain Factory"])
 
@@ -572,46 +572,18 @@ async def get_tasks_for_task_center(
 ) -> dict[str, Any]:
     """获取知识工厂任务列表（用于任务中心展示）
 
-    直接从任务中心获取 domain_factory 类型任务，并关联知识工厂的详细状态
+    取领域工厂 ETL 对应的后台作业，并关联知识工厂的详细状态。
+
+    0.7 线用 tasker.list_tasks() 取全部任务再按 type 过滤、读 payload.task_id。上游 0.8 的
+    JobTracker 列表接口出于安全不返回 payload，故改由 DomainFactoryRepository
+    .list_etl_jobs_with_domain_status 一次关联查询带出领域任务状态——合并规则不变。
     """
     try:
-        from yuxi.services.task_service import tasker as global_tasker
-
-        # 从任务中心获取所有任务
-        all_tasks = await global_tasker.list_tasks(limit=limit)
-        tasker_tasks = all_tasks.get("tasks", [])
-
-        # 过滤 domain_factory 类型任务
-        df_tasks = [t for t in tasker_tasks if t.get("type") == "domain_factory"]
-
-        # 获取知识工厂任务状态
         service = get_domain_factory_service()
-
-        # 合并知识工厂任务状态
-        result_tasks = []
-        for task in df_tasks:
-            payload = task.get("payload", {})
-            df_task_id = payload.get("task_id")
-
-            if df_task_id:
-                # 从知识工厂获取最新状态
-                df_task = await service.repo.get_task(df_task_id)
-                if df_task:
-                    durable_status = str(task.get("status") or "")
-                    # durable 终态证明 worker 已停止，不能被领域行的滞留执行态覆盖
-                    if durable_status not in {"cancelled", "failed"}:
-                        if task.get("cancel_requested"):
-                            task["message"] = "取消中，等待 worker 停止"
-                        else:
-                            # 领域行拥有 ETL 审核/入库阶段语义，仅在 durable 仍活跃时覆盖进度
-                            df_status = df_task.status
-                            mapped = DOMAIN_FACTORY_STATUS_MAP.get(df_status, {})
-                            task["status"] = mapped.get("status", task.get("status"))
-                            task["progress"] = mapped.get("progress", task.get("progress"))
-                            task["message"] = mapped.get("message", task.get("message"))
-
-            result_tasks.append(task)
-
+        result_tasks = [
+            merge_domain_status_into_job(task, domain_status)
+            for task, domain_status in await service.repo.list_etl_jobs_with_domain_status(limit)
+        ]
         return {"tasks": result_tasks}
     except Exception as e:
         logger.error(f"Failed to get tasks for task center: {e}\n{traceback.format_exc()}")
@@ -635,65 +607,29 @@ DOMAIN_FACTORY_STATUS_MAP = {
 }
 
 
-@domain_factory.post("/tasks/{task_id}/sync-task-center")
-async def sync_task_to_task_center(
-    task_id: str,
-    current_user: User = Depends(get_admin_user),
-) -> dict[str, Any]:
-    """同步任务状态到任务中心"""
-    try:
-        service = get_domain_factory_service()
-        detail = await service.get_task_detail(task_id)
-        if not detail:
-            raise HTTPException(status_code=404, detail="任务不存在")
+def merge_domain_status_into_job(task: dict[str, Any], domain_status: str | None) -> dict[str, Any]:
+    """把领域工厂任务的当前状态合并进后台作业摘要（就地修改并返回 task）。
 
-        from yuxi.services.task_service import tasker as global_tasker
-
-        tasks_data = await global_tasker.list_tasks(limit=200)
-
-        # 查找并更新对应任务
-        for task in tasks_data.get("tasks", []):
-            payload = task.get("payload", {})
-            if payload.get("task_id") == task_id:
-                df_status = detail.get("status", "UPLOADED")
-                await global_tasker._update_task(
-                    task["id"],
-                    status=_map_df_status_to_tasker(df_status),
-                    progress=_calculate_progress(df_status),
-                    message=_get_status_message(df_status),
-                    result={"domain_factory_task_id": task_id, "detail": detail},
-                )
-                return {"success": True, "synced_task_id": task["id"]}
-
-        return {"success": False, "message": "未在任务中心找到对应任务"}
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to sync task to task center: {e}\n{traceback.format_exc()}")
-        raise HTTPException(status_code=500, detail=f"同步失败: {str(e)}")
+    规则（与 0.7 线一致）：
+    - 没有对应的领域任务（domain_status 为 None）：保持作业摘要原样
+    - 作业已是终态 cancelled / failed：durable 终态证明 worker 已停止，不被领域行的滞留执行态覆盖
+    - 作业被请求取消：提示「取消中」，同样不覆盖
+    - 其余：领域行拥有 ETL 审核/入库阶段语义，用它覆盖状态、进度与消息
+    """
+    if domain_status and str(task.get("status") or "") not in {"cancelled", "failed"}:
+        if task.get("cancel_requested"):
+            task["message"] = "取消中，等待 worker 停止"
+        else:
+            mapped = DOMAIN_FACTORY_STATUS_MAP.get(domain_status, {})
+            task["status"] = mapped.get("status", task.get("status"))
+            task["progress"] = mapped.get("progress", task.get("progress"))
+            task["message"] = mapped.get("message", task.get("message"))
+    return task
 
 
-def _get_status_message(df_status: str) -> str:
-    """获取状态描述消息"""
-    message_map = {
-        "UPLOADED": "文件已上传，等待处理...",
-        "PARSING": "正在解析文档...",
-        "EXTRACTING": "正在提取信息...",
-        "WAITING_REVIEW": "信息提取完成，等待人工审核...",
-        "COMMITTED": "报告已入库完成",
-        "FAILED": "执行失败",
-    }
-    return message_map.get(df_status, "处理中...")
-
-
-def _map_df_status_to_tasker(df_status: str) -> str:
-    """将领域工厂状态映射到任务中心状态（兼容旧代码）"""
-    return DOMAIN_FACTORY_STATUS_MAP.get(df_status, {}).get("status", "pending")
-
-
-def _calculate_progress(df_status: str) -> float:
-    """根据状态计算进度（兼容旧代码）"""
-    return DOMAIN_FACTORY_STATUS_MAP.get(df_status, {}).get("progress", 0.0)
+# [pisuan-custom] 0.7 线此处有 POST /tasks/{task_id}/sync-task-center：用 tasker 的私有方法把领域状态强写进
+# 任务中心记录。上游 0.8 的后台作业只允许持有租约的 worker 修改状态，公开 API 无此入口，该端点无法
+# 在新架构下成立，已移除（任务中心的领域状态改由上方 GET /tasks-center 读时合并）。
 
 
 # ========== 大纲模板管理 ==========
@@ -777,7 +713,6 @@ async def seed_outline_templates(
     import os
 
     from neo4j import GraphDatabase
-
     from scripts.seed_outline_content import seed as seed_content
     from scripts.seed_standard_chapters import seed as seed_chapters
     from scripts.seed_standard_subchapters import seed as seed_subchapters
@@ -1353,12 +1288,12 @@ async def push_eia_library_to_kb(
     file_ids = body.get("file_ids")
     if not isinstance(file_ids, list) or not file_ids:
         raise HTTPException(status_code=400, detail="file_ids 不能为空")
-    task = await tasker.enqueue(
+    job_id, _created = await enqueue_domain_factory_job(
         name="环评语料推送知识库",
-        task_type="eia_corpus_push",
+        job_type="eia_corpus_push",
         payload={"file_ids": file_ids, "operator_id": current_user.uid},
     )
-    return {"status": "queued", "task_id": task.id}
+    return {"status": "queued", "task_id": job_id}
 
 
 @domain_factory.post("/eia/library/process")
@@ -1374,8 +1309,8 @@ async def process_eia_library(
         payload["file_ids"] = body["file_ids"]
     else:
         raise HTTPException(status_code=400, detail="须提供 file_ids 或 scope=all")
-    task = await tasker.enqueue(name="环评语料加工", task_type="eia_corpus_process", payload=payload)
-    return {"status": "queued", "task_id": task.id}
+    job_id, _created = await enqueue_domain_factory_job(name="环评语料加工", job_type="eia_corpus_process", payload=payload)
+    return {"status": "queued", "task_id": job_id}
 
 
 @domain_factory.post("/eia/library/admin/bootstrap-manifest")

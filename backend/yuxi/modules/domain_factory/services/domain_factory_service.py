@@ -13,10 +13,12 @@ from typing import Any, ClassVar, Literal
 
 import aiofiles
 from pydantic import BaseModel, Field
+
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.infrastructure.runtime_settings import get_user_data_dir
+from yuxi.modules.domain_factory.chapter_key import normalize_chapter_key
+from yuxi.modules.domain_factory.jobs import enqueue_domain_factory_job
 from yuxi.modules.domain_factory.options import domain_factory_llm_opts
-from yuxi.modules.system.options import system_options
-from yuxi.modules.models.chat import select_model
 from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE, DomainFactoryRepository
 from yuxi.modules.domain_factory.services.domain_factory_region import (
     VALID_SCOPES,
@@ -33,11 +35,11 @@ from yuxi.modules.domain_factory.services.domain_factory_region import (
     region_label_for_key,
 )
 from yuxi.modules.domain_factory.services.entity_meta_service import EntityMetaAdapter, EntityMetaMatcher, SlotEntityMapper
-from yuxi.services.task_service import TaskContext, tasker
-from yuxi.shared.hashing import hashstr
-from yuxi.modules.domain_factory.chapter_key import normalize_chapter_key
+from yuxi.modules.models.chat import select_model
+from yuxi.modules.system.options import system_options
 from yuxi.shared.datetime import utc_isoformat, utc_now
-from yuxi.infrastructure.observability.logging import logger
+from yuxi.shared.hashing import hashstr
+from yuxi.workers.background_job_context import BackgroundJobContext
 
 
 # [pisuan-custom] spec-W1 P1-1a：泛化结构化输出 schema（type 词表与 VALID_SLOT_TYPES 同步维护）
@@ -589,9 +591,9 @@ class DomainFactoryService:
 
         # 注册到任务中心
         try:
-            await tasker.enqueue(
+            await enqueue_domain_factory_job(
                 name=f"知识工厂: {file_name}",
-                task_type="domain_factory",
+                job_type="domain_factory",
                 payload={
                     "task_id": task_id,
                     "domain_factory_task_id": task_id,  # 知识工厂原始任务ID
@@ -3333,7 +3335,7 @@ class DomainFactoryService:
         schema_variables: list[dict[str, Any]],
         domain_label: str = "通用",
         max_concurrency: int = 2,  # 兜底默认：串行端点安全值；流水线运行时从 domain_factory_llm 配置读取
-        context: TaskContext | None = None,
+        context: BackgroundJobContext | None = None,
         entity_variable_pool: list[list[dict[str, Any]]] | None = None,
         entity_synonyms: dict[str, list[str]] | None = None,
     ) -> dict[str, Any]:
@@ -4464,11 +4466,9 @@ class DomainFactoryService:
 
         # 注册入库流水线到任务中心，异步执行
         try:
-            from yuxi.services.task_service import tasker as global_tasker
-
-            await global_tasker.enqueue(
+            await enqueue_domain_factory_job(
                 name=f"知识工厂入库: {task.file_name}",
-                task_type="domain_factory_ingest",
+                job_type="domain_factory_ingest",
                 payload={
                     "task_id": task_id,
                     "domain_factory_task_id": task_id,
@@ -4494,8 +4494,7 @@ class DomainFactoryService:
     async def _upload_original_to_minio(self, kb_id: str, file_id: str, storage_path: str, file_name: str) -> tuple[str, int]:
         """上传原文件到 MinIO(documents 桶),供 KB 预览/下载。返回 (url, size_bytes);失败返回 ("", 0)。"""
         try:
-            from yuxi.infrastructure.minio.client import get_minio_client
-            from yuxi.infrastructure.minio.client import aupload_file_to_minio
+            from yuxi.infrastructure.minio.client import aupload_file_to_minio, get_minio_client
 
             p = Path(storage_path)
             if not storage_path or not p.exists():
@@ -5892,11 +5891,9 @@ class DomainFactoryService:
 
         # 注册到任务中心进行重新入库
         try:
-            from yuxi.services.task_service import tasker as global_tasker
-
-            await global_tasker.enqueue(
+            await enqueue_domain_factory_job(
                 name=f"知识工厂再入库: {task.file_name}",
-                task_type="domain_factory_reingest",
+                job_type="domain_factory_reingest",
                 payload={
                     "task_id": task_id,
                     "domain_factory_task_id": task_id,
@@ -6133,9 +6130,9 @@ class DomainFactoryService:
         domain = await self.repo.get_domain_by_id(updated_task.domain_id)
         domain_code = domain.code if domain else "unknown"
         try:
-            await tasker.enqueue(
+            await enqueue_domain_factory_job(
                 name=f"知识工厂: {updated_task.file_name}",
-                task_type="domain_factory",
+                job_type="domain_factory",
                 payload={
                     "task_id": task_id,
                     "domain_factory_task_id": task_id,
@@ -6145,7 +6142,7 @@ class DomainFactoryService:
                     "resume": resume,
                 },
             )
-            logger.info(f"重试任务已注册到 Tasker: {task_id}")
+            logger.info(f"重试任务已注册到任务中心: {task_id}")
         except Exception as e:
             logger.warning(f"重试任务注册 Tasker 失败: {e}")
             # C-3 兜底：任务已置 UPLOADED 但无人执行，恢复重试前状态原值
@@ -7265,18 +7262,18 @@ def get_domain_factory_service() -> DomainFactoryService:
 
 
 # [pisuan-custom] 任务中心持久 Handler：worker 进程按 task_type 从注册表导入这些模块级函数，
-# 从 TaskContext.payload 重建参数后委托给服务方法（旧栈 per-call coroutine 传递已废弃）。
-async def run_domain_factory_etl(context: TaskContext) -> dict[str, Any]:
+# 从 BackgroundJobContext.payload 重建参数后委托给服务方法（旧栈 per-call coroutine 传递已废弃）。
+async def run_domain_factory_etl(context: BackgroundJobContext) -> dict[str, Any]:
     """任务中心 Handler：知识工厂数据源 ETL（解析/切分/提取/泛化）。"""
     return await get_domain_factory_service()._etl_pipeline_async(context)
 
 
-async def run_domain_factory_ingest(context: TaskContext) -> dict[str, Any]:
+async def run_domain_factory_ingest(context: BackgroundJobContext) -> dict[str, Any]:
     """任务中心 Handler：知识工厂审核通过后入库。"""
     return await get_domain_factory_service()._commit_pipeline_async(context)
 
 
-async def run_domain_factory_reingest(context: TaskContext) -> dict[str, Any]:
+async def run_domain_factory_reingest(context: BackgroundJobContext) -> dict[str, Any]:
     """任务中心 Handler：知识工厂重新入库。"""
     return await get_domain_factory_service()._reingest_pipeline_async(context)
 
@@ -7288,6 +7285,7 @@ async def fail_domain_factory_etl(session, task_record, error: str) -> None:
     domain 行会永久停留在 GENERALIZING（僵尸态），用户既看不到失败也无法重试。
     """
     from sqlalchemy import select
+
     from yuxi.modules.domain_factory.models.domain_factory import DomainFactoryTask
 
     task_id = (task_record.payload or {}).get("task_id")
@@ -7308,6 +7306,7 @@ async def fail_domain_factory_ingest(session, task_record, error: str) -> None:
     worker lease 过期等异常终止会让任务滞留 INGESTING（或 COMMITTED 假象），用户不可见也无法重试。
     """
     from sqlalchemy import select
+
     from yuxi.modules.domain_factory.models.domain_factory import DomainFactoryTask
 
     task_id = (task_record.payload or {}).get("task_id")

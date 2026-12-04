@@ -22,9 +22,9 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field, ValidationError
 
-from yuxi.modules.system.options import system_options
-from yuxi.modules.models.chat import select_model
 from yuxi.infrastructure.observability.logging import logger
+from yuxi.modules.models.chat import select_model
+from yuxi.modules.system.options import system_options
 
 _JSON_OBJ_RE = re.compile(r"\{[\s\S]*\}")
 _PROMPT_TEXT_CAP = 4000  # 区块窗口已被 locate 限至 30 行，此处再设字符上限双保险

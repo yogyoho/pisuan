@@ -22,11 +22,11 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
+from yuxi.infrastructure.observability.logging import logger
+from yuxi.modules.domain_factory.models.domain_factory import _LEXICON_BLOCKLIST_SEED, EiaLexiconEntry
 from yuxi.modules.domain_factory.repositories.eia_lexicon_repository import EiaLexiconRepository
 from yuxi.modules.domain_factory.services.eia_data_service import _SKILL_ROOT, _iter_mentions, _scan_all, collect_mention_details
 from yuxi.modules.domain_factory.services.eia_refs_git import commit_refs_export
-from yuxi.modules.domain_factory.models.domain_factory import EiaLexiconEntry, _LEXICON_BLOCKLIST_SEED
-from yuxi.infrastructure.observability.logging import logger
 from yuxi.shared.datetime import format_utc_datetime, utc_now
 
 OVERRIDES_PATH = _SKILL_ROOT / "references" / "overrides" / "curated_lexicon.json"
