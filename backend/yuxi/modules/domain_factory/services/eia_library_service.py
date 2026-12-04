@@ -10,17 +10,18 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import uuid
 from pathlib import Path
 
-from fastapi import UploadFile
 from sqlalchemy.exc import IntegrityError
 from yuxi.modules.knowledge.runtime import knowledge_base
 from yuxi.modules.domain_factory.repositories.eia_library_repository import EiaLibraryRepository
 from yuxi.modules.domain_factory.services.eia_canonical_md import CanonicalMd, docx_bytes_to_canonical_md, extract_front, make_rid
 from yuxi.infrastructure.minio.client import get_minio_client
 from yuxi.modules.domain_factory.models.domain_factory import EiaLibraryFile
-from yuxi.utils.upload_utils import MAX_UPLOAD_SIZE_BYTES, write_upload_to_path
+
+# 上传大小上限。0.7 线取自上游 yuxi/utils/upload_utils.MAX_UPLOAD_SIZE_BYTES；上游 0.8 已删除该模块，
+# 同值常量现在只在 api/routers/knowledge/management.py 内部，不宜跨层引用，故在此自持。
+MAX_UPLOAD_SIZE_BYTES = 100 * 1024 * 1024
 
 MINIO_BUCKET = "knowledgebases"  # is_minio_url 白名单桶（kb_utils）；库对象统一 eia-library/ 前缀
 
@@ -51,68 +52,57 @@ class EiaLibraryService:
     async def list_files(self, folder_id: int | None = None, q: str | None = None, uncategorized: bool = False) -> list[dict]:
         return await self.repo.list_files(folder_id=folder_id, q=q, uncategorized=uncategorized)
 
-    async def upload(self, file: UploadFile, folder_id: int | None, uploaded_by: str | None) -> dict:
-        original = file.filename or ""
+    async def upload(self, data: bytes, *, filename: str, content_type: str | None, folder_id: int | None, uploaded_by: str | None) -> dict:
+        """登记一个上传文件。data 为文件内容——上游 0.8 约定 UploadFile 的消费限定在 API 层，
+        业务服务使用字节。大小上限仍在此校验并抛 LibraryFileTooLarge（路由层映射 HTTP 413）。"""
+        original = filename or ""
         if not original:
             raise ValueError("文件名不能为空")
+        if len(data) > self.max_size_bytes:
+            raise LibraryFileTooLarge(f"文件超过大小上限（{self.max_size_bytes // (1024 * 1024)}MB）")
         folder = None
         if folder_id is not None:
             folder = await self.repo.get_folder(folder_id)
             if folder is None:
                 raise ValueError(f"目标文件夹不存在: {folder_id}")
-        self.storage_root.mkdir(parents=True, exist_ok=True)
-        tmp_path = self.storage_root / f".tmp-{os.getpid()}-{uuid.uuid4().hex}"
+        sha1 = hashlib.sha1(data).hexdigest()
+        existing = await self.repo.get_file_by_sha1(sha1)
+        if existing is not None:
+            existing_folder = await self.repo.get_folder(existing.folder_id) if existing.folder_id is not None else None
+            where = existing_folder.name if existing_folder else "未归类"
+            raise FileExistsError(f"{existing.original_filename}（位于〈{where}〉）")
+        stem = Path(original).stem
+        for f in await self.repo.list_files():
+            if Path(f["original_filename"]).stem == stem:
+                # 同名 stem 会让编译期 rows_by_stem 无法唯一定位（KB 文档名 = <stem>.md）——上传即拦（bug-4013）
+                raise FileExistsError(f"文件库已存在同名报告《{f['original_filename']}》，文件名主名须全库唯一")
+        stored_name = f"{sha1[:12]}__{_safe_filename(original)}"
+        object_key = f"eia-library/{stored_name}"
+        await get_minio_client().aupload_file(MINIO_BUCKET, object_key, data, content_type)
+        md_fields = self._produce_md_fields(data, stored_name)
+        md_bytes = md_fields.pop("_md_bytes", None)
+        if md_bytes is not None:
+            await self._put_md(md_fields["md_object_key"], md_bytes)
+        row = EiaLibraryFile(
+            folder_id=folder_id,
+            original_filename=original,
+            stored_path=stored_name,  # [遗留] 展示安全名；正源为 object_key
+            content_sha1=sha1,
+            size_bytes=len(data),
+            content_type=content_type,
+            status="stored",
+            uploaded_by=uploaded_by,
+            object_key=object_key,
+            stage=folder.stage_key if folder is not None else None,  # 文件夹 stage_key 作加工默认
+            mineral="coal",
+            **md_fields,
+        )
         try:
-            try:
-                await write_upload_to_path(
-                    file,
-                    tmp_path,
-                    max_size_bytes=self.max_size_bytes,
-                    too_large_message=f"文件超过大小上限（{self.max_size_bytes // (1024 * 1024)}MB）",
-                )
-            except ValueError as e:
-                raise LibraryFileTooLarge(str(e)) from e
-            sha1 = _sha1_of(tmp_path)
-            existing = await self.repo.get_file_by_sha1(sha1)
-            if existing is not None:
-                existing_folder = await self.repo.get_folder(existing.folder_id) if existing.folder_id is not None else None
-                where = existing_folder.name if existing_folder else "未归类"
-                raise FileExistsError(f"{existing.original_filename}（位于〈{where}〉）")
-            stem = Path(original).stem
-            for f in await self.repo.list_files():
-                if Path(f["original_filename"]).stem == stem:
-                    # 同名 stem 会让编译期 rows_by_stem 无法唯一定位（KB 文档名 = <stem>.md）——上传即拦（bug-4013）
-                    raise FileExistsError(f"文件库已存在同名报告《{f['original_filename']}》，文件名主名须全库唯一")
-            data = tmp_path.read_bytes()
-            stored_name = f"{sha1[:12]}__{_safe_filename(original)}"
-            object_key = f"eia-library/{stored_name}"
-            await get_minio_client().aupload_file(MINIO_BUCKET, object_key, data, file.content_type)
-            md_fields = self._produce_md_fields(data, stored_name)
-            md_bytes = md_fields.pop("_md_bytes", None)
-            if md_bytes is not None:
-                await self._put_md(md_fields["md_object_key"], md_bytes)
-            row = EiaLibraryFile(
-                folder_id=folder_id,
-                original_filename=original,
-                stored_path=stored_name,  # [遗留] 展示安全名；正源为 object_key
-                content_sha1=sha1,
-                size_bytes=len(data),
-                content_type=file.content_type,
-                status="stored",
-                uploaded_by=uploaded_by,
-                object_key=object_key,
-                stage=folder.stage_key if folder is not None else None,  # 文件夹 stage_key 作加工默认
-                mineral="coal",
-                **md_fields,
-            )
-            try:
-                await self.repo.insert_file(row)
-            except IntegrityError:
-                raise FileExistsError(original) from None  # 并发兜底：唯一约束再拦
-            await self.repo.update_file(row.id, {"report_id": make_rid(row.id, Path(original).stem)})
-            return (await self.repo.get_file(row.id)).to_dict()
-        finally:
-            tmp_path.unlink(missing_ok=True)
+            await self.repo.insert_file(row)
+        except IntegrityError:
+            raise FileExistsError(original) from None  # 并发兜底：唯一约束再拦
+        await self.repo.update_file(row.id, {"report_id": make_rid(row.id, Path(original).stem)})
+        return (await self.repo.get_file(row.id)).to_dict()
 
     def _produce_md_fields(self, data: bytes, stored_name: str) -> dict:
         """docx → canonical md 各字段（同步秒级；失败不阻断登记）。

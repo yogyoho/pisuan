@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, 
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
+from yuxi.api.uploads import read_upload_with_limit
 from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
 from yuxi.modules.domain_factory.services import eia_corpus_task_service as eia_corpus_tasks
 from yuxi.modules.domain_factory.services.domain_factory_service import get_domain_factory_service
@@ -1189,8 +1190,21 @@ async def upload_eia_library_file(
     current_user: User = Depends(get_admin_user),
 ) -> dict[str, Any]:
     """上传即登记：sha1 全库去重 + 文件名主名唯一（均 409 携结构化 detail），超限 413。"""
+    service = get_eia_library_service()
     try:
-        return await get_eia_library_service().upload(file, folder_id, current_user.username if current_user else None)
+        # 上游 0.8 约定 UploadFile 的消费限定在 API 层：这里流式读入并校验大小，业务服务只收字节
+        data = await read_upload_with_limit(
+            file,
+            max_size_bytes=service.max_size_bytes,
+            too_large_message=f"文件超过大小上限（{service.max_size_bytes // (1024 * 1024)}MB）",
+        )
+        return await service.upload(
+            data,
+            filename=file.filename or "",
+            content_type=file.content_type,
+            folder_id=folder_id,
+            uploaded_by=current_user.username if current_user else None,
+        )
     except FileExistsError as e:
         # 结构化 detail（base.js extractBusinessErrorDetail 契约）：字符串 detail 会被公共文案覆盖
         raise HTTPException(status_code=409, detail={"code": "eia_library_file_exists", "message": str(e)})
