@@ -141,7 +141,8 @@ def guard_docx_bytes(data: bytes, label: str = "") -> bytes:
 
 async def _fetch_file_bytes(file_path: str) -> bytes:
     """取任务文件 bytes：MinIO URL 走 adownload_file，本地路径走 aiofiles。"""
-    from yuxi.modules.knowledge.utils.kb_utils import is_minio_url, parse_minio_url
+    from yuxi.infrastructure.minio.object_urls import is_minio_url
+    from yuxi.modules.knowledge.utils.kb_utils import parse_minio_url
 
     if is_minio_url(file_path):
         from yuxi.infrastructure.minio.client import get_minio_client

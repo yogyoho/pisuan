@@ -41,7 +41,7 @@ from neo4j import GraphDatabase as Neo4jDriver
 
 from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.chapter_key import normalize_chapter_key
-from yuxi.modules.domain_factory.services.domain_factory_region import attribution_scope_key
+from yuxi.modules.domain_factory.services.domain_factory_region import attribution_scope_key, effective_attribution
 from yuxi.shared.hashing import hashstr
 
 _RELATION_LABEL_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
@@ -193,6 +193,7 @@ class GraphBuilder:
         region_key: str | None = None,
         scope: str | None = None,
         entity_rules: dict[str, dict[str, Any]] | None = None,
+        kb_attribution_mode: str | None = None,
     ) -> dict[str, Any]:
         """构建知识图谱
 
@@ -210,6 +211,7 @@ class GraphBuilder:
             region_key: 区域归属键
             scope: universal|regional|project
             entity_rules: 实体关系推理规则，{entity_key: {name, category, rules}}
+            kb_attribution_mode: 知识库归属模式；`shared` 时归属收敛为空（跨区共用模板）
 
         Returns:
             构建结果统计
@@ -221,6 +223,9 @@ class GraphBuilder:
 
         stats = {"nodes_created": 0, "relationships_created": 0, "skipped": False}
         document_key = document_key or document_content_key(source_paragraphs)
+        # 共享模板库（attribution_mode=shared）的归属在入库侧已收敛为空三元组；
+        # 这里再做一次防御，避免调用方直接传 region/scope 时把共享库的模板分裂成多份。
+        region_key, scope, project_name = effective_attribution(region_key, scope, project_name, kb_attribution_mode=kb_attribution_mode)
         attribution = attribution_scope_key(kb_id, region_key, scope, project_name)
 
         try:
@@ -242,6 +247,14 @@ class GraphBuilder:
                 )
                 stats["nodes_created"] += doc_result.get("nodes", 0)
                 stats["relationships_created"] += doc_result.get("relationships", 0)
+
+                # 步骤1.5: 清理上一版文档结构，避免重入库残留旧 Section/模板/层级边
+                cleanup_result = session.execute_write(
+                    self._reset_document_structure,
+                    doc_id,
+                )
+                stats["nodes_deleted"] = cleanup_result.get("nodes_deleted", 0)
+                stats["stale_relationships_deleted"] = cleanup_result.get("relationships_deleted", 0)
 
                 # 步骤2: 构建 Section、ParagraphTemplate、Slot 节点和关系
                 structure_result = session.execute_write(
@@ -407,6 +420,341 @@ class GraphBuilder:
             attribution,
         )
 
+    def delete_document_graph(self, doc_id: str) -> dict[str, Any]:
+        """删除文档在图谱中的全部派生数据，并重算受影响的骨架与法规频率。
+
+        只删除该文档的 Section；共享 ParagraphTemplate 在失去全部 COMPOSED_OF
+        来源后才删除。调用方在删除 PostgreSQL task 前调用；返回 error 或
+        Neo4j 不可用时由调用方保留 task 并重试，避免留下无法追踪的孤儿图。
+        """
+        driver = self._get_driver()
+        if not driver:
+            return {"skipped": True}
+        try:
+            with driver.session() as session:
+                return session.execute_write(self._delete_document_graph, doc_id)
+        except Exception as exc:
+            logger.warning(f"删除文档图谱失败: {doc_id}: {exc}", exc_info=True)
+            return {"error": str(exc)}
+
+    @staticmethod
+    def _delete_document_graph(tx, doc_id: str) -> dict[str, Any]:
+        """在单个写事务内删除文档派生图，并重算旧 outline 与法规频率。"""
+        row = tx.run(
+            """
+            MATCH (d:Document {id: $doc_id})
+            OPTIONAL MATCH (d)-[:CONTAINS_CHAPTER]->(ch:ChapterTemplate)
+            OPTIONAL MATCH (d)-[:CONTRIBUTES_TO]->(dol:DomainOutline)
+            RETURN collect(DISTINCT ch.id) AS chapter_ids,
+                   collect(DISTINCT dol.id) AS outline_ids,
+                   d.domain_code AS domain_code,
+                   d.report_type_code AS report_type_code
+            """,
+            doc_id=doc_id,
+        ).single()
+        if row is None:
+            return {"skipped": True, "reason": "document_not_found"}
+
+        chapter_ids = [item for item in (row["chapter_ids"] or []) if item]
+        outline_ids = [item for item in (row["outline_ids"] or []) if item]
+        domain_code = row["domain_code"] or ""
+        report_type_code = row["report_type_code"] or ""
+
+        # std 前缀优先从章节自身 id 收集；旧版文档节点可能缺 domain/report_type
+        # 属性，用文档属性拼前缀会匹配不到真实 std id，导致 std 种子被误删。
+        std_prefixes = sorted(
+            {chapter_id[: chapter_id.index("_std_") + len("_std_")] for chapter_id in chapter_ids if "_std_" in chapter_id}
+        )
+        if not std_prefixes:
+            std_prefixes = [f"CH_{domain_code}_{report_type_code}_std_"]
+
+        cleanup = GraphBuilder._reset_document_structure(tx, doc_id)
+        tx.run("MATCH (d:Document {id: $doc_id}) DETACH DELETE d", doc_id=doc_id)
+
+        prune = GraphBuilder._prune_chapters_and_roles(tx, chapter_ids, std_prefixes)
+        for outline_id in outline_ids:
+            GraphBuilder._recompute_outline(tx, outline_id, std_prefixes)
+        GraphBuilder._recompute_legal_reference_frequency(tx)
+        return {
+            "skipped": False,
+            "nodes_deleted": cleanup["nodes_deleted"] + prune["chapters_deleted"] + prune["roles_deleted"] + 1,
+            "relationships_deleted": cleanup["relationships_deleted"],
+            "outlines_recomputed": len(outline_ids),
+        }
+
+    @staticmethod
+    def _reset_document_structure(tx, doc_id: str) -> dict[str, int]:
+        """删除文档上一版结构派生节点，保留仍被其他文档引用的共享模板。
+
+        先从旧 Section 收集模板、Slot、表格、公式和流程图，删除 Section 后只
+        清理失去全部来源的节点；共享模板由其他文档的 COMPOSED_OF 维持。
+        """
+        row = tx.run(
+            """
+            MATCH (d:Document {id: $doc_id})
+            OPTIONAL MATCH (d)-[:HAS_SECTION]->(s:Section)
+            OPTIONAL MATCH (s)-[:COMPOSED_OF]->(pt:ParagraphTemplate)
+            OPTIONAL MATCH (pt)-[:HAS_SLOT]->(slot:Slot)
+            OPTIONAL MATCH (s)-[:HAS_TABLE_SCHEMA]->(ts1:TableSchema)
+            OPTIONAL MATCH (pt)-[:HAS_TABLE_SCHEMA]->(ts2:TableSchema)
+            OPTIONAL MATCH (s)-[:HAS_FORMULA]->(f1:FormulaTemplate)
+            OPTIONAL MATCH (pt)-[:HAS_FORMULA]->(f2:FormulaTemplate)
+            OPTIONAL MATCH (s)-[:HAS_PROCESS_FLOW]->(pf:ProcessFlow)
+            OPTIONAL MATCH (pf)-[:STEP]->(ps:ProcessStep)
+            RETURN collect(DISTINCT s.id) AS section_ids,
+                   collect(DISTINCT pt.id) AS template_ids,
+                   collect(DISTINCT slot.id) AS slot_ids,
+                   collect(DISTINCT ts1.id) + collect(DISTINCT ts2.id) AS table_ids,
+                   collect(DISTINCT f1.id) + collect(DISTINCT f2.id) AS formula_ids,
+                   collect(DISTINCT pf.id) AS flow_ids,
+                   collect(DISTINCT ps.id) AS step_ids
+            """,
+            doc_id=doc_id,
+        ).single()
+        collected = dict(row) if row else {}
+
+        def collected_ids(name: str) -> list[str]:
+            return [item for item in (collected.get(name) or []) if item]
+
+        section_ids = collected_ids("section_ids")
+        template_ids = collected_ids("template_ids")
+        slot_ids = collected_ids("slot_ids")
+        table_ids = collected_ids("table_ids")
+        formula_ids = collected_ids("formula_ids")
+        flow_ids = collected_ids("flow_ids")
+        step_ids = collected_ids("step_ids")
+
+        stats = {"nodes_deleted": 0, "relationships_deleted": 0}
+
+        def apply(result) -> None:
+            counters = result.consume().counters
+            stats["nodes_deleted"] += counters.nodes_deleted
+            stats["relationships_deleted"] += counters.relationships_deleted
+
+        if section_ids:
+            apply(
+                tx.run(
+                    """
+                    MATCH (d:Document {id: $doc_id})-[:HAS_SECTION]->(s:Section)
+                    DETACH DELETE s
+                    """,
+                    doc_id=doc_id,
+                )
+            )
+        if template_ids:
+            apply(
+                tx.run(
+                    """
+                    UNWIND $ids AS id
+                    MATCH (pt:ParagraphTemplate {id: id})
+                    WHERE NOT (pt)<-[:COMPOSED_OF]-()
+                    DETACH DELETE pt
+                    """,
+                    ids=template_ids,
+                )
+            )
+        if slot_ids:
+            apply(
+                tx.run(
+                    """
+                    UNWIND $ids AS id
+                    MATCH (s:Slot {id: id})
+                    WHERE NOT (s)<-[:HAS_SLOT]-() AND NOT (s)<-[:USES_VARIABLE]-()
+                    DETACH DELETE s
+                    """,
+                    ids=slot_ids,
+                )
+            )
+        if table_ids:
+            apply(
+                tx.run(
+                    """
+                    UNWIND $ids AS id
+                    MATCH (ts:TableSchema {id: id})
+                    WHERE NOT (ts)<-[:HAS_TABLE_SCHEMA]-()
+                    DETACH DELETE ts
+                    """,
+                    ids=table_ids,
+                )
+            )
+        if formula_ids:
+            apply(
+                tx.run(
+                    """
+                    UNWIND $ids AS id
+                    MATCH (f:FormulaTemplate {id: id})
+                    WHERE NOT (f)<-[:HAS_FORMULA]-()
+                    DETACH DELETE f
+                    """,
+                    ids=formula_ids,
+                )
+            )
+        if flow_ids:
+            apply(
+                tx.run(
+                    """
+                    UNWIND $ids AS id
+                    MATCH (pf:ProcessFlow {id: id})
+                    WHERE NOT (pf)<-[:HAS_PROCESS_FLOW]-()
+                    DETACH DELETE pf
+                    """,
+                    ids=flow_ids,
+                )
+            )
+        if step_ids:
+            apply(
+                tx.run(
+                    """
+                    UNWIND $ids AS id
+                    MATCH (ps:ProcessStep {id: id})
+                    WHERE NOT (ps)<-[:STEP]-()
+                    DETACH DELETE ps
+                    """,
+                    ids=step_ids,
+                )
+            )
+        apply(
+            tx.run(
+                "MATCH (d:Document {id: $doc_id})-[r:CITES_REF]->() DELETE r",
+                doc_id=doc_id,
+            )
+        )
+        return stats
+
+    @staticmethod
+    def _prune_chapters_and_roles(tx, chapter_ids: list[str], std_prefixes: list[str]) -> dict[str, int]:
+        """删除不再被任何文档包含的非 std 章节，以及失去实现的段落角色。"""
+        if not chapter_ids:
+            return {"chapters_deleted": 0, "roles_deleted": 0}
+
+        role_ids = [
+            record["role_id"]
+            for record in tx.run(
+                """
+                UNWIND $ids AS id
+                MATCH (:ChapterTemplate {id: id})-[:REQUIRES_PARAGRAPH_ROLE]->(pr:ParagraphRole)
+                RETURN DISTINCT pr.id AS role_id
+                """,
+                ids=chapter_ids,
+            )
+            if record["role_id"]
+        ]
+        chapters_deleted = (
+            tx.run(
+                """
+                UNWIND $ids AS id
+                MATCH (ch:ChapterTemplate {id: id})
+                WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
+                  AND NOT (ch)<-[:CONTAINS_CHAPTER]-()
+                DETACH DELETE ch
+                """,
+                ids=chapter_ids,
+                std_prefixes=std_prefixes,
+            )
+            .consume()
+            .counters.nodes_deleted
+        )
+
+        roles_deleted = 0
+        if role_ids:
+            roles_deleted = (
+                tx.run(
+                    """
+                    UNWIND $ids AS id
+                    MATCH (pr:ParagraphRole {id: id})
+                    WHERE NOT (pr)<-[:REQUIRES_PARAGRAPH_ROLE]-()
+                    DETACH DELETE pr
+                    """,
+                    ids=role_ids,
+                )
+                .consume()
+                .counters.nodes_deleted
+            )
+        return {"chapters_deleted": chapters_deleted, "roles_deleted": roles_deleted}
+
+    @staticmethod
+    def _recompute_outline(tx, outline_id: str, std_prefixes: list[str]) -> None:
+        """重算 outline 的 source_count、章节 frequency/rigidity，并清理空骨架。"""
+        tx.run(
+            """
+            MATCH (dol:DomainOutline {id: $outline_id})
+            OPTIONAL MATCH (dol)<-[:CONTRIBUTES_TO]-(d:Document)
+            WITH dol, count(DISTINCT COALESCE(d.document_key, d.id)) AS source_count
+            SET dol.source_count = source_count
+            """,
+            outline_id=outline_id,
+        )
+        tx.run(
+            """
+            MATCH (dol:DomainOutline {id: $outline_id})-[:HAS_CHAPTER]->(ch:ChapterTemplate)
+            WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
+              AND NOT (ch)<-[:CONTAINS_CHAPTER]-()
+            DETACH DELETE ch
+            """,
+            outline_id=outline_id,
+            std_prefixes=std_prefixes,
+        )
+        tx.run(
+            """
+            MATCH (dol:DomainOutline {id: $outline_id})-[:HAS_CHAPTER]->(ch:ChapterTemplate)
+                  -[:REQUIRES_PARAGRAPH_ROLE]->(pr:ParagraphRole)
+            WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
+              AND NOT (pr)-[:REALIZED_BY]->()
+            DETACH DELETE pr
+            """,
+            outline_id=outline_id,
+            std_prefixes=std_prefixes,
+        )
+        tx.run(
+            """
+            MATCH (dol:DomainOutline {id: $outline_id})-[:HAS_CHAPTER]->(ch:ChapterTemplate)
+            WHERE NOT any(p IN $std_prefixes WHERE ch.id STARTS WITH p)
+            OPTIONAL MATCH (d:Document)-[:CONTAINS_CHAPTER]->(ch)
+            WITH dol, ch, count(DISTINCT COALESCE(d.document_key, d.id)) AS covered
+            SET ch.frequency = CASE
+                    WHEN COALESCE(dol.source_count, 0) = 0 THEN 0.0
+                    ELSE toFloat(covered) / dol.source_count
+                END,
+                ch.rigidity = CASE
+                    WHEN COALESCE(dol.source_count, 0) = 0 THEN 'conditional'
+                    WHEN toFloat(covered) / dol.source_count >= 0.9 THEN 'rigid'
+                    WHEN toFloat(covered) / dol.source_count >= 0.5 THEN 'flexible'
+                    ELSE 'conditional'
+                END
+            """,
+            outline_id=outline_id,
+            std_prefixes=std_prefixes,
+        )
+        tx.run(
+            """
+            MATCH (dol:DomainOutline {id: $outline_id})
+            WHERE COALESCE(dol.source_count, 0) = 0
+              AND NOT (dol)<-[:CONTRIBUTES_TO]-()
+              AND NOT (dol)-[:HAS_CHAPTER]->()
+            DETACH DELETE dol
+            """,
+            outline_id=outline_id,
+        )
+
+    @staticmethod
+    def _recompute_legal_reference_frequency(tx) -> None:
+        """回填文档级引用来源，并按 distinct 文档重算 LegalReference.frequency。"""
+        tx.run(
+            """
+            MATCH (d:Document)-[:HAS_SECTION]->(:Section)-[:COMPOSED_OF]->
+                  (:ParagraphTemplate)-[:CITES]->(lr:LegalReference)
+            MERGE (d)-[:CITES_REF]->(lr)
+            """
+        )
+        tx.run(
+            """
+            MATCH (lr:LegalReference)
+            OPTIONAL MATCH (d:Document)-[:CITES_REF]->(lr)
+            WITH lr, count(DISTINCT d) AS freq
+            SET lr.frequency = freq
+            """
+        )
+
     # ------------------------------------------------------------------
     # 步骤1: Document 节点
     # ------------------------------------------------------------------
@@ -453,7 +801,7 @@ class GraphBuilder:
                     WHEN $report_type_code <> '' THEN $report_type_code
                     ELSE COALESCE(d.report_type_code, '')
                 END,
-                d.document_key = COALESCE(d.document_key, $document_key, $doc_id),
+                d.document_key = COALESCE($document_key, d.document_key, $doc_id),
                 d.kb_id = COALESCE($kb_id, d.kb_id),
                 d.project_name = CASE WHEN $project_name <> '' THEN $project_name ELSE d.project_name END,
                 d.region_key = CASE WHEN $region_key <> '' THEN $region_key ELSE d.region_key END,
@@ -1012,6 +1360,11 @@ class GraphBuilder:
         citations_created = 0
         source_templates_created = 0
 
+        tx.run(
+            "MATCH (d:Document {id: $doc_id})-[old:CITES_REF]->() DELETE old",
+            doc_id=doc_id,
+        )
+
         for template_id, source in plan["templates"].items():
             result = tx.run(
                 """
@@ -1078,7 +1431,6 @@ class GraphBuilder:
                     lr.status = 'effective',
                     lr.superseded_by = null,
                     lr.kb_id = $kb_id,
-                    lr.frequency = 1,
                     lr.created_at = datetime()
                 ON MATCH SET
                     lr.name = COALESCE($name, lr.name),
@@ -1086,8 +1438,7 @@ class GraphBuilder:
                     lr.type = COALESCE($type, lr.type),
                     lr.scope = COALESCE($scope, lr.scope),
                     lr.authority = COALESCE($authority, lr.authority),
-                    lr.effective_date = COALESCE($effective_date, lr.effective_date),
-                    lr.frequency = lr.frequency + 1
+                    lr.effective_date = COALESCE($effective_date, lr.effective_date)
                 // 时效性检测：同 code 但更新 effective_date → 标记旧版本 superseded
                 WITH lr
                 OPTIONAL MATCH (old:LegalReference {code: $code, status: 'effective'})
@@ -1105,6 +1456,18 @@ class GraphBuilder:
             )
             nodes_created += result.consume().counters.nodes_created
 
+        if created_refs:
+            tx.run(
+                """
+                MATCH (d:Document {id: $doc_id})
+                UNWIND $ref_ids AS ref_id
+                MATCH (lr:LegalReference {id: ref_id})
+                MERGE (d)-[:CITES_REF]->(lr)
+                """,
+                doc_id=doc_id,
+                ref_ids=list(created_refs),
+            )
+
         for citation in plan["citations"]:
             result = tx.run(
                 """
@@ -1118,6 +1481,8 @@ class GraphBuilder:
             created = result.consume().counters.relationships_created
             citations_created += created
             relationships_created += created
+
+        GraphBuilder._recompute_legal_reference_frequency(tx)
 
         return {
             "nodes": nodes_created,
@@ -1265,10 +1630,23 @@ class GraphBuilder:
         relationships_created = 0
         document_key = document_key or doc_id
 
+        previous = tx.run(
+            """
+            MATCH (d:Document {id: $doc_id})
+            OPTIONAL MATCH (d)-[:CONTAINS_CHAPTER]->(ch:ChapterTemplate)
+            OPTIONAL MATCH (d)-[:CONTRIBUTES_TO]->(dol:DomainOutline)
+            RETURN collect(DISTINCT ch.id) AS chapter_ids,
+                   collect(DISTINCT dol.id) AS outline_ids
+            """,
+            doc_id=doc_id,
+        ).single()
+        previous_chapter_ids = [item for item in (previous["chapter_ids"] or []) if item] if previous else []
+        previous_outline_ids = [item for item in (previous["outline_ids"] or []) if item] if previous else []
+
         tx.run(
             """
             MATCH (d:Document {id: $doc_id})
-            SET d.document_key = COALESCE(d.document_key, $document_key)
+            SET d.document_key = COALESCE($document_key, d.document_key)
             """,
             doc_id=doc_id,
             document_key=document_key,
@@ -1489,26 +1867,6 @@ class GraphBuilder:
                 relationships_created += 1
 
         std_prefix = f"CH_{domain_code}_{report_type_code}_std_"
-        tx.run(
-            """
-            MATCH (dol:DomainOutline {id: $outline_id})-[:HAS_CHAPTER]->(ch:ChapterTemplate)
-            WHERE NOT ch.id STARTS WITH $std_prefix
-            OPTIONAL MATCH (d:Document)-[:CONTAINS_CHAPTER]->(ch)
-            WITH dol, ch, count(DISTINCT COALESCE(d.document_key, d.id)) AS covered
-            SET ch.frequency = CASE
-                    WHEN COALESCE(dol.source_count, 0) = 0 THEN 0.0
-                    ELSE toFloat(covered) / dol.source_count
-                END,
-                ch.rigidity = CASE
-                    WHEN COALESCE(dol.source_count, 0) = 0 THEN 'conditional'
-                    WHEN toFloat(covered) / dol.source_count >= 0.9 THEN 'rigid'
-                    WHEN toFloat(covered) / dol.source_count >= 0.5 THEN 'flexible'
-                    ELSE 'conditional'
-                END
-            """,
-            outline_id=outline_id,
-            std_prefix=std_prefix,
-        )
 
         # 3. ParagraphRole 节点（从散文段落提取段落角色，spec-W1 三值）
         para_order = 0
@@ -1629,7 +1987,16 @@ class GraphBuilder:
             outline_id=outline_id,
         )
 
-        return {"nodes": nodes_created, "relationships": relationships_created}
+        prune = GraphBuilder._prune_chapters_and_roles(tx, previous_chapter_ids, [std_prefix])
+        for affected_outline in dict.fromkeys([*previous_outline_ids, outline_id]):
+            GraphBuilder._recompute_outline(tx, affected_outline, [std_prefix])
+
+        return {
+            "nodes": nodes_created,
+            "relationships": relationships_created,
+            "chapters_deleted": prune["chapters_deleted"],
+            "roles_deleted": prune["roles_deleted"],
+        }
 
     # ------------------------------------------------------------------
     # 步骤9: 逻辑关系节点（CausalChain / ConditionRule / DataFlow）

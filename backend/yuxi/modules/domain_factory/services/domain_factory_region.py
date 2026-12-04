@@ -185,6 +185,21 @@ def apply_min_permissive(current: str | None, evidences: list[str | None]) -> st
     return target if _SCOPE_ORDER[target] < _SCOPE_ORDER[current] else current
 
 
+def template_effective_scope(scope: str | None, attribution: str | None) -> str | None:
+    """模板在「归属层级」统计里的实际口径（与 `scope` 列的证据层级分离）。
+
+    `scope` 列是 min-permissive 聚合出的**样例证据层级**：归因集里只要有一条区域级任务，
+    模板就会被判 regional。但共享模板库（`shared`）与存量模板的归属键为空，检索时不按区域
+    过滤，实际是跨区域共用——按 regional 计数会虚增「区域级」并暗示模板被区域隔离。
+
+    因此统计口径以归属隔离键为准：归属键为空 → 通用级（跨区域共用）；有归属键才按证据层级
+    计；有归属键却无层级证据 → None（未判定）。
+    """
+    if not (attribution or "").strip():
+        return "universal"
+    return scope if scope in VALID_SCOPES else None
+
+
 def derive_template_region(contributing_task_ids: list[str] | None, task_regions: dict[str, str | None]) -> str | None:
     """[pisuan-custom] W4：模板 region 派生（LearnedTemplate 无 region 列，由归因集推出）。
 
@@ -228,6 +243,31 @@ def attribution_scope_key(
         return ""
     payload = "|".join((str(kb_id or "").strip(), region or "", scope_value or "", project or ""))
     return hashstr(payload, 12)
+
+
+# 知识库归属模式：bound=一库一归属（默认）；shared=共享模板库，跨矿区收样例并共用一套模板
+KB_ATTRIBUTION_MODE_BOUND = "bound"
+KB_ATTRIBUTION_MODE_SHARED = "shared"
+KB_ATTRIBUTION_MODES: tuple[str, ...] = (KB_ATTRIBUTION_MODE_BOUND, KB_ATTRIBUTION_MODE_SHARED)
+
+
+def effective_attribution(
+    region_key: str | None,
+    scope: str | None,
+    project_name: str | None,
+    *,
+    kb_attribution_mode: str | None = None,
+) -> tuple[str | None, str | None, str | None]:
+    """按知识库归属模式收敛任务归属三元组。
+
+    共享模板库（`shared`）的语义是「跨矿区共用一套章节/段落模板」，因此入库时归属必须
+    固定为空——否则不同矿区的样例各自成键，既查不到存量模板，也会让同一套模板分裂成
+    多份。这里在归属源头收敛，下游 `attribution_scope_key` 自然得到空串，与存量
+    211 条模板 / 632 条大纲的空归属一致。
+    """
+    if (kb_attribution_mode or "").strip() == KB_ATTRIBUTION_MODE_SHARED:
+        return (None, None, None)
+    return normalize_attribution(region_key, scope, project_name)
 
 
 def domain_factory_file_ids(task_id: str, kb_id: str) -> list[str]:

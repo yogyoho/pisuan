@@ -21,10 +21,12 @@ from yuxi.modules.domain_factory.jobs import enqueue_domain_factory_job
 from yuxi.modules.domain_factory.options import domain_factory_llm_opts
 from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE, DomainFactoryRepository
 from yuxi.modules.domain_factory.services.domain_factory_region import (
+    KB_ATTRIBUTION_MODES,
     VALID_SCOPES,
     apply_min_permissive,
     attribution_scope_key,
     derive_template_region,
+    domain_factory_file_ids,
     extract_fact_signal,
     extract_region_signal,
     extract_year,
@@ -33,6 +35,7 @@ from yuxi.modules.domain_factory.services.domain_factory_region import (
     normalize_attribution,
     region_key_for_label,
     region_label_for_key,
+    template_effective_scope,
 )
 from yuxi.modules.domain_factory.services.entity_meta_service import EntityMetaAdapter, EntityMetaMatcher, SlotEntityMapper
 from yuxi.modules.models.chat import select_model
@@ -651,13 +654,18 @@ class DomainFactoryService:
         from yuxi.knowledge.parser.unified import _markdown_to_html
         from yuxi.services.ocr_service import parse_document
 
+        parse_params = {"image_proxy_route": "domain_factory"}
         try:
-            raw_markdown = await parse_document(file_path)
+            raw_markdown = await parse_document(file_path, params=parse_params)
         except Exception as parse_error:  # noqa: BLE001
             # [pisuan-custom] bug-355 守卫：docx 病态文件诊断 + 悬空关系项修复重试（恰一次）
             from yuxi.modules.domain_factory.services.docx_guard import guarded_reparse
 
-            raw_markdown = await guarded_reparse(file_path, parse_error, parse_document)
+            raw_markdown = await guarded_reparse(
+                file_path,
+                parse_error,
+                lambda path: parse_document(path, params=parse_params),
+            )
         raw_html = None  # HTML 格式，表格以 HTML 保存
         try:
             raw_html = _markdown_to_html(raw_markdown)
@@ -873,7 +881,7 @@ class DomainFactoryService:
             # 空壳 payload 不落库（C-5），template_payload 列留 NULL，读取侧 `or {}` 兜底
 
             # ========== 段落级泛化（参考源系统 pipeline.py）==========
-            # 只对散文三值段落（prose/parameter/narrative）调用 LLM 泛化；断点续跑时仅补「无模板或上一轮兜底」的段落
+            # 只对散文三值段落（prose/parameter/narrative）调用 LLM 泛化；断点续跑时仅补「无模板、模板无 generalized、或上一轮兜底」的段落
             step_ledger: dict[str, Any] = {
                 "success": 0,
                 "fallback": 0,
@@ -884,12 +892,7 @@ class DomainFactoryService:
                 "breaker_position": None,
             }
             try:
-                todo_paragraphs = [
-                    p
-                    for p in paragraphs
-                    if p.get("classify_type") in DomainFactoryService._PROSE_TYPES
-                    and (not isinstance(p.get("template"), dict) or p["template"].get("metadata", {}).get("fallback"))
-                ]
+                todo_paragraphs = self._select_generalize_todo(paragraphs)
                 skipped_count = len(paragraphs) - len(todo_paragraphs)
                 logger.info(f"泛化过滤: {len(todo_paragraphs)} 个散文段落待泛化, {skipped_count} 个段落跳过")
 
@@ -1696,6 +1699,24 @@ class DomainFactoryService:
     # [pisuan-custom] spec-W1 P1-1a 闭式槽位类型词表（prompt 枚举与 GeneralizedSlot 结构化 schema 已对齐）
     VALID_SLOT_TYPES: ClassVar[tuple[str, ...]] = ("parameter", "enum", "descriptive", "reference")
 
+    @staticmethod
+    def _select_generalize_todo(paragraphs: list[dict]) -> list[dict]:
+        """选出待泛化的散文段落：无模板、模板无 generalized、或上一轮兜底的段落。
+
+        「模板存在但 generalized 为空」是上一轮泛化失败的落库形态，必须纳入重试，
+        否则断点续跑会漏掉协议漂移时代留下的空模板段落。
+        """
+        return [
+            p
+            for p in paragraphs
+            if p.get("classify_type") in DomainFactoryService._PROSE_TYPES
+            and (
+                not isinstance(p.get("template"), dict)
+                or not (p["template"].get("generalized") or "").strip()
+                or p["template"].get("metadata", {}).get("fallback")
+            )
+        ]
+
     # [pisuan-custom] spec-W1 P1-1a：结构化输出支持探测缓存（model_name -> bool；False=已降级 prompt 通道）
     _structured_support: ClassVar[dict[str, bool]] = {}
 
@@ -1833,7 +1854,9 @@ class DomainFactoryService:
             return True
         if _re.search(r"\$\$.+?\$\$", content, _re.DOTALL):
             return True
-        if "=" in content and _re.search(r"[×÷·∑∫√π]", content):
+        # 长段散文里的水化学类型（如 Cl·SO4-Na）和行内 K=、PH= 不是公式块；
+        # 中间点号不能单独作为公式信号，且长段落一律不按公式处理。
+        if "=" in content and _re.search(r"[×÷∑∫√π]", content) and len(content) <= 200:
             return True
         # 简单公式表达式: "P=Ci/Co", "v=q/A", "Q=C×V"
         if "=" in content and _re.search(r"[/×÷^*]", content):
@@ -3447,6 +3470,18 @@ class DomainFactoryService:
 
             # 普通段落：文本长度至少 20 字符才处理（不消耗 LLM 调用，不计台账）
             if not text or len(text) < 20:
+                # 表格题注/表号等短散文段：与上方 HTML 短表格同款占位模板。
+                # 不落占位会与预提交校验互锁（generalized 为空 → COMMIT_FAILED），任务永远无法入库。
+                results[str(para.get("id") or f"p{idx + 1}")] = {
+                    "generalized": text or "[短段落，内容见 structured_blocks]",
+                    "slots": [],
+                    "metadata": {
+                        "chapter": "",
+                        "tags": [domain_label],
+                        "fallback": True,
+                        "short_paragraph": True,
+                    },
+                }
                 return
 
             raw_path = para.get("section_path") or para.get("path") or []
@@ -4554,7 +4589,7 @@ class DomainFactoryService:
 
         domain = GENERAL_DOMAIN_CODE  # 去领域化：历史任务行 domain 不再透传入图谱
         report_type = self._normalize_report_type_for_graph(task_detail.get("report_type_code") or "eia_report")
-        attribution = attribution_scope_key(
+        attribution = await self.repo.resolve_attribution_key(
             task_detail.get("knowledge_base_id"),
             task_detail.get("region_key"),
             task_detail.get("scope"),
@@ -4918,6 +4953,7 @@ class DomainFactoryService:
                         region_key=task_detail.get("region_key") or "",
                         scope=task_detail.get("scope") or "",
                         entity_rules=entity_rules,
+                        kb_attribution_mode=await self.repo.get_kb_attribution_mode(knowledge_base_id),
                     )
                     # [pisuan-custom] D2: GraphBuilder degrades internally — Neo4j
                     # connection failure returns {"skipped": True} and write errors are
@@ -5293,7 +5329,9 @@ class DomainFactoryService:
         fallback_key = normalize_chapter_key(chapter_title) or chapter_title
         try:
             model = select_model(model_spec=(await system_options.get())["default_model"])
-            response = await model.call(prompt)
+            # commit 阶段必须可结束：provider 挂起时无超时会卡死整个入库流水线，
+            # 超时后走下方 except 的确定性 fallback（canonical 用归一化标题），不阻断入库
+            response = await asyncio.wait_for(model.call(prompt), timeout=180)
             text = response.content if hasattr(response, "content") else str(response)
             m = _re.search(r"\{[\s\S]*\}", text)
             if not m:
@@ -5318,7 +5356,7 @@ class DomainFactoryService:
     async def _produce_outlines_async(self, task_id: str, domain_code: str, report_type_code: str) -> int:
         """commit 阶段：逐章组装大纲 + LLM 归一/散文 → upsert。非阻断由调用方保证。"""
         task_detail = await self.get_task_detail(task_id)
-        attribution = attribution_scope_key(
+        attribution = await self.repo.resolve_attribution_key(
             task_detail.get("knowledge_base_id"),
             task_detail.get("region_key"),
             task_detail.get("scope"),
@@ -5817,7 +5855,7 @@ class DomainFactoryService:
         """从已提交任务中提取高质量模板，回流到学习模板库"""
         domain_code = GENERAL_DOMAIN_CODE  # 去领域化：模板回流恒通用域
         report_type_code = task_detail.get("report_type_code")
-        attribution = attribution_scope_key(
+        attribution = await self.repo.resolve_attribution_key(
             task_detail.get("knowledge_base_id"),
             task_detail.get("region_key"),
             task_detail.get("scope"),
@@ -6055,6 +6093,7 @@ class DomainFactoryService:
                         region_key=task_detail.get("region_key") or "",
                         scope=task_detail.get("scope") or "",
                         entity_rules=entity_rules,
+                        kb_attribution_mode=await self.repo.get_kb_attribution_mode(knowledge_base_id),
                     )
                     logger.info(f"知识图谱构建完成: {graph_stats}")
                     graph_builder.close()
@@ -6103,15 +6142,62 @@ class DomainFactoryService:
             return {"error": str(e)}
 
     async def delete_task(self, task_id: str) -> bool:
+        """删除任务及其可检索的派生数据。
+
+        先清理知识库文件/向量和 Neo4j 文档图，任一失败保留 PostgreSQL task 行，
+        让用户重试；最后删除 task 行和本地源文件，避免删除成功后仍被检索命中。
+        """
         task = await self.repo.get_task(task_id)
-        if task and task.storage_path:
+        if not task:
+            return False
+        if task.status in ("PARSING", "EXTRACTING", "GENERALIZING", "INGESTING"):
+            raise ValueError(f"任务正在执行中（{task.status}），请稍后再删除")
+
+        await self._delete_task_kb_copies(task)
+        self._delete_task_graph(task_id)
+
+        deleted = await self.repo.delete_task(task_id)
+        if not deleted:
+            return False
+
+        if task.storage_path:
             try:
                 path = Path(task.storage_path)
                 if path.exists():
                     path.unlink()
             except Exception as e:
                 logger.warning(f"Failed to delete task file {task.storage_path}: {e}")
-        return await self.repo.delete_task(task_id)
+        return True
+
+    async def _delete_task_kb_copies(self, task: Any) -> None:
+        """删除任务在当前知识库中的首次入库与再入库文件副本。"""
+        kb_id = getattr(task, "knowledge_base_id", "") or ""
+        if not kb_id:
+            return
+
+        from yuxi.modules.knowledge.base import KBNotFoundError
+        from yuxi.modules.knowledge.runtime import knowledge_base as kb_manager
+
+        for file_id in domain_factory_file_ids(task.id, kb_id):
+            try:
+                await kb_manager.delete_file(kb_id, file_id)
+            except KBNotFoundError:
+                logger.warning(f"删除任务 {task.id} 的知识库副本跳过：知识库 {kb_id} 不存在")
+                return
+
+    def _delete_task_graph(self, task_id: str) -> None:
+        """删除任务的 Neo4j 文档图；Neo4j 不可用时抛错以保留 task 供重试。"""
+        from yuxi.modules.domain_factory.services.graph_builder import GraphBuilder
+
+        builder = GraphBuilder()
+        try:
+            result = builder.delete_document_graph(f"doc_{task_id}")
+        finally:
+            builder.close()
+        if result.get("error"):
+            raise RuntimeError(f"删除任务 {task_id} 的图谱失败: {result['error']}")
+        if result.get("skipped") and result.get("reason") != "document_not_found":
+            raise RuntimeError(f"删除任务 {task_id} 的图谱跳过：Neo4j 不可用")
 
     async def retry_task(self, task_id: str) -> dict[str, Any] | None:
         task = await self.repo.get_task_with_domain(task_id)
@@ -6145,7 +6231,7 @@ class DomainFactoryService:
             )
             logger.info(f"重试任务已注册到任务中心: {task_id}")
         except Exception as e:
-            logger.warning(f"重试任务注册 Tasker 失败: {e}")
+            logger.warning(f"重试任务注册任务中心失败: {e}")
             # C-3 兜底：任务已置 UPLOADED 但无人执行，恢复重试前状态原值
             # （原状态 FAILED 且已存段落时，续跑资格由数据保留，不受影响）
             restored = await self.repo.update_task(
@@ -6843,27 +6929,73 @@ class DomainFactoryService:
             year=extract_year(f"{name_cn} {description}"),
             source_ref=str(entity_data.get("source_ref") or ""),
             kb_id=kb_id,
-            attribution=attribution_scope_key(kb_id, region_key, scope, project_name),
+            attribution=await self.repo.resolve_attribution_key(kb_id, region_key, scope, project_name),
         )
 
-    async def confirm_region(self, task_id: str, region_label: str, region_key: str | None, scope: str | None) -> dict[str, Any]:
-        """[pisuan-custom] W3 L3：人工归属确认——任务四列落定 + 级联（facts 确认 → 归因集模板重算）。"""
+    async def confirm_region(
+        self,
+        task_id: str,
+        region_label: str,
+        region_key: str | None = None,
+        scope: str | None = None,
+        project_name: str | None = None,
+    ) -> dict[str, Any]:
+        """[pisuan-custom] W3 L3：人工归属确认——任务四列落定 + 级联（facts 确认 → 归因集模板重算）。
+
+        scope 决定条件必填：regional 需区域，project 需项目。bound 模式下区域/项目仍参与归属键；
+        库级共享模式才会把它们收敛为来源信息。
+        """
         if scope is not None and scope not in VALID_SCOPES:
             return {"error": f"scope 非法: {scope}"}
         task = await self.repo.get_task(task_id)
         if task is None:
             return {"error": "任务不存在"}
-        rk = region_key or region_key_for_label(region_label)
-        if rk is None:
-            return {"error": f"未登记区域且未提供 region_key: {region_label}"}
-        patch: dict[str, Any] = {"region_label": region_label, "region_key": rk}
+
+        label = str(region_label or "").strip()
+        key = str(region_key or "").strip() or None
+        project = str(project_name or "").strip() or None
+        if project_name is None:
+            project = (task.project_name or "").strip() or None
+        effective_scope = scope if scope is not None else task.scope
+        if effective_scope is None:
+            if project:
+                return {"error": "项目级归属必须显式指定 scope=project"}
+            if not label and not key:
+                return {"error": "缺少归属层级 scope，且未提供区域"}
+        elif effective_scope not in VALID_SCOPES:
+            return {"error": f"任务归属层级非法: {effective_scope}"}
+
+        rk = key or (region_key_for_label(label) if label else None)
+        if not label and rk:
+            label = region_label_for_key(rk) or ""
+            if not label:
+                return {"error": f"未登记区域标识，请填写 region_label: {rk}"}
+        if label and rk is None:
+            return {"error": f"未登记区域且未提供 region_key: {label}"}
+        if effective_scope == "regional" and not label:
+            return {"error": "区域级归属必须填写 region_label"}
+        if effective_scope == "project" and not project:
+            return {"error": "项目级归属必须填写 project_name"}
+
+        patch: dict[str, Any] = {"region_label": label or None, "region_key": rk}
         if scope:
             patch["scope"] = scope
+        if project_name is not None:
+            patch["project_name"] = project
         await self.repo.update_task(task_id, patch)
         facts_confirmed = await self.repo.confirm_facts_for_task(task_id, rk)
         templates_recalculated = await self._reaggregate_templates_for_task(task_id)
-        logger.info(f"归属确认: {task_id} -> {rk} (facts={facts_confirmed}, templates={templates_recalculated})")
-        return {"region_key": rk, "facts_confirmed": facts_confirmed, "templates_recalculated": templates_recalculated}
+        logger.info(
+            f"归属确认: {task_id} -> region={rk or '-'} project={project or '-'} "
+            f"scope={scope or task.scope or '-'} (facts={facts_confirmed}, templates={templates_recalculated})"
+        )
+        return {
+            "region_key": rk,
+            "scope": scope or task.scope,
+            "project_name": project,
+            "facts_confirmed": facts_confirmed,
+            "templates_recalculated": templates_recalculated,
+        }
 
     async def retire_regional_facts(self, fact_ids: list[int]) -> int:
         """[pisuan-custom] W3 泄漏处置：批量退役区域事实。"""
@@ -7125,14 +7257,27 @@ class DomainFactoryService:
         page: int = 1,
         page_size: int = 20,
     ) -> dict[str, Any]:
-        """知识库绑定诊断列表。status 只接受 bound/mixed/retained/legacy，非法即 400。"""
-        valid_statuses = ("bound", "mixed", "retained", "legacy")
+        """知识库绑定诊断列表。status 只接受 bound/shared/mixed/retained/legacy，非法即 400。"""
+        valid_statuses = ("bound", "shared", "mixed", "retained", "legacy")
         if status is not None and status not in valid_statuses:
             return {"error": f"status 非法: {status}（允许 {'/'.join(valid_statuses)}）"}
         page = max(1, page)
         page_size = min(max(1, page_size), 100)
         items, total = await self.repo.list_kb_attributions(keyword=keyword, status=status, page=page, page_size=page_size)
         return {"items": items, "total": total, "page": page, "page_size": page_size}
+
+    async def set_kb_attribution_mode(self, kb_id: str, mode: str | None) -> dict[str, Any]:
+        """设置知识库归属模式：shared=共享模板库（跨矿区收样例），bound=一库一归属。
+
+        从 bound 切到 shared 前要求本库没有非空归属存量，避免存量与新写入分裂；
+        切回 bound 时若库里已存在多种归属，直接拒绝——先人工清理再恢复一库一归属。
+        """
+        mode_value = (mode or "").strip()
+        if mode_value not in KB_ATTRIBUTION_MODES:
+            raise ValueError(f"mode 非法: {mode or '空'}（允许 {'/'.join(KB_ATTRIBUTION_MODES)}）")
+        if not (kb_id or "").strip():
+            raise ValueError("kb_id 不能为空")
+        return await self.repo.set_kb_attribution_mode(kb_id.strip(), mode_value)
 
     async def list_regional_facts(
         self,
@@ -7166,14 +7311,20 @@ class DomainFactoryService:
     async def build_region_board(self) -> dict[str, Any]:
         """聚合看板（只读）：统计卡 + 模板明细（region 由归因集派生）+ 区域树。
 
+        「模板 × 层级」按**归属隔离范围**计：归属键为空（共享模板库、存量模板）即跨区域共用，
+        计入通用级；有归属键才按 `scope` 列的证据层级计。证据层级另存
+        `templates_by_evidence_scope`，用于解释模板为何被判某个层级，不直接参与指标带。
+
         树节点 template_count 只计派生 region 恰等于该 region 的模板；mixed 模板只进明细；
         派生 None 进未归属伪节点（region_key=None）。region>6 个时前端 T1 布局换 T2 形态，接口不变。
         """
         raw = await self.repo.get_region_board_raw()
 
-        templates_by_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
+        # 证据层级（模板 scope 列）原样保留一份，供排查「为什么这条模板被判区域级」；
+        # 指标带用的是下面的隔离口径 templates_by_scope。
+        templates_by_evidence_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
         for key, cnt in raw["templates_by_scope"].items():
-            templates_by_scope[key if key in templates_by_scope else "unassigned"] += cnt
+            templates_by_evidence_scope[key if key in templates_by_evidence_scope else "unassigned"] += cnt
 
         facts_by_status = {"draft": 0, "confirmed": 0, "retired": 0}
         for row in raw["facts_by_region_type_status"]:
@@ -7194,14 +7345,20 @@ class DomainFactoryService:
         ]
 
         templates = []
+        # 指标带口径：按归属隔离键判「模板实际能不能跨区域共用」，不按样例证据层级。
+        # 共享模板库与存量空归属模板的归属键为空，检索时不按区域过滤，一律计入通用级。
+        templates_by_scope = {"universal": 0, "regional": 0, "project": 0, "unassigned": 0}
         for t in raw["templates"]:
             region = derive_template_region(t["contributing_task_ids"], raw["task_regions"])
             attribution = t.get("attribution") or ""
+            scope = template_effective_scope(t["scope"], attribution)
+            templates_by_scope[scope or "unassigned"] += 1
             templates.append(
                 {
                     "id": t["id"],
                     "chapter": t["chapter"],
                     "scope": t["scope"],
+                    "effective_scope": scope,
                     "attribution": attribution,
                     "region": region,
                     "contributing_count": len(t["contributing_task_ids"]),
@@ -7246,6 +7403,7 @@ class DomainFactoryService:
         return {
             "stats": {
                 "templates_by_scope": templates_by_scope,
+                "templates_by_evidence_scope": templates_by_evidence_scope,
                 "tasks_by_region": tasks_by_region,
                 "facts_by_status": facts_by_status,
                 "facts_by_attribution": facts_by_attribution,
@@ -7298,6 +7456,40 @@ async def fail_domain_factory_etl(session, task_record, error: str) -> None:
     task.status = "FAILED"
     task.error_message = f"任务执行中断（durable 收敛）：{error}"
     logger.warning(f"ETL 任务 {task_id} 执行态残留，durable 收敛落为 FAILED: {error}")
+
+
+async def finish_domain_factory_ingest(session, task_record, result) -> Any:
+    """任务成功钩子：入库流水线以 return 值表达业务失败时，把 durable 终态修正为 failed。
+
+    背景：`_commit_pipeline_async` 的失败分支是 `return {"error": ...}` 而非抛异常，
+    durable 层只认异常，于是把「知识库入库失败」写成 `success / 任务已完成`。
+    用户在任务中心看到「已完成」，文件表里却是红色「重试入库」，两套状态互相矛盾。
+
+    这里在终态提交前读取 handler 返回值：带 error 就是失败，message 直出可读原因，
+    让任务中心与领域行（COMMIT_FAILED）说同一句话。
+    """
+    from yuxi.modules.domain_factory.jobs import TaskHookOutcome
+
+    payload = task_record.payload or {}
+    if not isinstance(result, dict):
+        return None
+
+    error = result.get("error")
+    if error:
+        return TaskHookOutcome(status="failed", message=f"入库失败: {error}")
+
+    # 无 error：按 handler 返回的领域状态给出可观察结论（COMMITTED / COMMIT_PARTIAL）
+    status = result.get("status")
+    if status == "COMMIT_PARTIAL":
+        partial = result.get("partial_errors") or []
+        detail = f"（{len(partial)} 项告警）" if partial else ""
+        return TaskHookOutcome(status="success", message=f"报告已入库，部分阶段有警告{detail}")
+    if status == "WAITING_REVIEW":
+        return TaskHookOutcome(status="failed", message=result.get("message") or "入库未执行")
+    if status == "COMMITTED":
+        return TaskHookOutcome(status="success", message="报告已入库完成")
+    logger.warning(f"入库任务 {payload.get('task_id')} 返回未知终态: {status}")
+    return None
 
 
 async def fail_domain_factory_ingest(session, task_record, error: str) -> None:
