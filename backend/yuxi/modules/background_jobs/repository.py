@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.infrastructure.postgres.manager import pg_manager
 from yuxi.modules.background_jobs.models import BackgroundJobRecord
 
@@ -320,27 +321,64 @@ class BackgroundJobRepository:
         message: str,
         result: Any = _UNSET,
         error: str | None = None,
-        before_finish: Callable[[Any, BackgroundJobRecord], Awaitable[None]] | None = None,
-        before_cancel: Callable[[Any, BackgroundJobRecord], Awaitable[None]] | None = None,
+        before_finish: Callable[[Any, BackgroundJobRecord], Awaitable[Any]] | None = None,
+        before_cancel: Callable[[Any, BackgroundJobRecord], Awaitable[Any]] | None = None,
         now: datetime | None = None,
     ) -> bool:
-        """由当前 owner 提交终态并释放执行权。"""
+        """由当前 owner 提交终态并释放执行权。
+
+        [pisuan-custom] 终态钩子可返回一个带 status / message 的结果对象来修正终态：领域工厂的入库
+        流水线用 return 值（而非异常）表达业务失败，钩子据此把 success 改判为 failed，使任务中心
+        与领域行状态一致。钩子不返回（上游内置钩子的行为）时终态不变；钩子抛异常则终态记为 failed。
+        这里按结构判断（duck typing），不依赖具体类型，避免本层反向依赖业务模块。
+        """
         if status not in TERMINAL_JOB_STATUSES:
             raise ValueError(f"非法 Job 终态: {status}")
+
+        # 终态钩子的三种结果：未给出终态（上游内置钩子的行为，终态不变）/
+        # 给出终态（status, message）/ 钩子自身出错（记为 failed 并保留异常信息）
+        _NO_OUTCOME = ("", "", None)
+
+        async def _apply_hook(hook, session, record) -> tuple[str, str, str | None]:
+            """执行终态钩子，返回 (钩子给出的 status, message, error)；未给出终态时 status 为空串。"""
+            try:
+                outcome = await hook(session, record)
+            except Exception as exc:
+                logger.opt(exception=True).error("BackgroundJob terminal hook failed; job_id={}", job_id)
+                return "failed", "终态 hook 执行失败", f"terminal hook failed: {exc}"
+            hook_status = getattr(outcome, "status", None) if outcome is not None else None
+            if hook_status is None:
+                return _NO_OUTCOME
+            if hook_status not in TERMINAL_JOB_STATUSES:
+                raise ValueError(f"Job 终态钩子返回了非法终态: {hook_status!r}")
+            return hook_status, getattr(outcome, "message", None) or "", None
+
         async with pg_manager.get_async_session_context() as session:
             record = await self._lock_job(session, job_id)
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
                 return False
             if record.cancel_requested and status != "cancelled":
+                # 取消优先：默认落为 cancelled 并丢弃结果；钩子可给出终态覆盖（与 0.7 线一致）
                 status = "cancelled"
                 message = "任务已取消"
                 result = _UNSET
                 cancel_hook = before_cancel or before_finish
                 if cancel_hook is not None:
-                    await cancel_hook(session, record)
+                    hook_status, hook_message, hook_error = await _apply_hook(cancel_hook, session, record)
+                    if hook_status:
+                        status, message = hook_status, hook_message
+                        if hook_error is not None:
+                            error = hook_error
             elif before_finish is not None:
-                await before_finish(session, record)
+                hook_status, hook_message, hook_error = await _apply_hook(before_finish, session, record)
+                if hook_status:
+                    # 只修正终态与消息；result 保持调用方传入的值（与 0.7 线行为一致——
+                    # 入库失败的原因就在 handler 的返回值里，丢弃它用户就看不到原因了）
+                    status, message = hook_status, hook_message
+                    if hook_error is not None:
+                        error = hook_error
+                        result = _UNSET  # 钩子自身崩溃：结果不可信，丢弃
             current_time = await self._current_time(session, now)
             if not self._is_live_owner(record, worker_id=worker_id, now=current_time):
                 await session.rollback()

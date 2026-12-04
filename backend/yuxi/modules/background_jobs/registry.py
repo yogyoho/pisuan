@@ -118,6 +118,8 @@ JOB_DEFINITIONS.update(
                 "domain_factory_ingest",
                 "yuxi.modules.domain_factory.services.domain_factory_service",
                 "run_domain_factory_ingest",
+                # 成功钩子读 handler 返回值，把「正常返回但入库失败」改判为 failed（见 jobs.TaskHookOutcome）
+                success_function="finish_domain_factory_ingest",
                 failure_function="fail_domain_factory_ingest",
             ),
             JobDefinition(
