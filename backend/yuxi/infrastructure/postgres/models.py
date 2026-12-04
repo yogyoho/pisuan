@@ -24,6 +24,9 @@ MODEL_MODULES = (
     "yuxi.modules.background_jobs.models",
     "yuxi.modules.schedules.models",
     "yuxi.modules.knowledge.models",
+    # [pisuan-custom] 领域知识工厂 / 环评业务域（29 张表）
+    "yuxi.modules.domain_factory.models.domain_factory",
+    "yuxi.modules.domain_factory.models.domain_entity",
 )
 
 
