@@ -32,13 +32,15 @@ _LEXICON_SEED_REASON = "方案B 改名裁决种子"
 async def seed_domain_factory_builtin_data(db: AsyncSession) -> None:
     """补齐领域知识工厂的内置种子行。只插入缺失项，不改动已有行。"""
     # stage_key 上没有唯一约束，不能用 ON CONFLICT；沿用 0.7 线 v18 的 WHERE NOT EXISTS 写法。
+    # :stage_key 在语句里出现两次，PostgreSQL 会分别推断为插入目标列类型（varchar）与比较类型（text）
+    # 而报 AmbiguousParameter；两处都显式转 ::text 使类型一致。
     for name, stage_key, sort in EIA_LIBRARY_STAGE_FOLDERS:
         await db.execute(
             text(
                 """
                 INSERT INTO eia_library_folders (name, stage_key, sort)
-                SELECT :name, :stage_key, :sort
-                WHERE NOT EXISTS (SELECT 1 FROM eia_library_folders WHERE stage_key = :stage_key)
+                SELECT CAST(:name AS text), CAST(:stage_key AS text), :sort
+                WHERE NOT EXISTS (SELECT 1 FROM eia_library_folders WHERE stage_key = CAST(:stage_key AS text))
                 """
             ),
             {"name": name, "stage_key": stage_key, "sort": sort},
