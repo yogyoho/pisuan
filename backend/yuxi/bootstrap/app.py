@@ -15,6 +15,7 @@ from yuxi.migrations.main import initialize_schema
 from yuxi.migrations.schema import schema_migration_lock
 from yuxi.modules.agents.runtime.sandbox import validate_sandbox_configuration
 from yuxi.modules.agents.services.configuration import initialize_agent_presets
+from yuxi.modules.domain_factory.seeds import seed_domain_factory_builtin_data
 from yuxi.modules.extensions.mcp.service import ensure_builtin_mcp_servers_in_db
 from yuxi.modules.extensions.plugins.registry import get_plugins
 from yuxi.modules.extensions.skills.builtin.sync import init_builtin_skills
@@ -43,6 +44,10 @@ async def main() -> None:
             logger.info("app-init: builtin Skills")
             async with pg_manager.get_async_session_context() as session:
                 await init_builtin_skills(session)
+            # [pisuan-custom] 领域知识工厂内置种子（五阶段文件夹 / 词表改名裁决 / 实体六分类）
+            logger.info("app-init: domain factory seeds")
+            async with pg_manager.get_async_session_context() as session:
+                await seed_domain_factory_builtin_data(session)
             logger.info("app-init: complete")
     finally:
         await pg_manager.close()
