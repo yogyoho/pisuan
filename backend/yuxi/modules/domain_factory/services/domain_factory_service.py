@@ -437,7 +437,8 @@ class DomainFactoryService:
         import yaml
 
         default_templates = dict(self._PROMPT_DEFAULTS)
-        config_path = Path(__file__).parent.parent / "config" / "static" / "prompt_templates.yaml"
+        # 可选的 prompt 覆盖配置，随领域工厂模块走（按模块自身位置定位，不依赖目录层级）
+        config_path = Path(__file__).resolve().parent.parent / "static" / "prompt_templates.yaml"
 
         try:
             if config_path.exists():

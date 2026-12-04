@@ -6,8 +6,8 @@ import traceback
 from typing import Any
 
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
-from server.utils.auth_middleware import get_admin_user
 
+from yuxi.api.dependencies.auth import get_admin_user
 from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.repositories.domain_entity_repository import EntityVersionConflict
 from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE

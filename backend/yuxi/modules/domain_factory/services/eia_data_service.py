@@ -26,7 +26,11 @@ STAGES = (
     "tracking_eia",
 )
 
-_SKILL_ROOT = Path(__file__).resolve().parents[1] / "agents" / "skills" / "buildin" / "coal-eia-writer"
+# coal-eia-writer 技能内容包的源码目录。上游 0.8 的内置 Skill 统一放在
+# modules/extensions/skills/builtin/<slug>/（由 list_builtin_skill_specs 自动发现）。
+# 0.7 线写的是 parents[1] / "agents" / "skills" / "buildin" / ...，依赖旧目录层级，迁移后不再成立。
+# 内容包本身随 A1 批次迁入；在那之前 _SKILL_ROOT 不存在，依赖它的功能按既有的 exists() 判断保持不可用。
+_SKILL_ROOT = Path(__file__).resolve().parents[2] / "extensions" / "skills" / "builtin" / "coal-eia-writer"
 _REFS = _SKILL_ROOT / "references"
 _BANK = _REFS / "samples_bank"
 

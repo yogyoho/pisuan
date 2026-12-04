@@ -15,8 +15,9 @@ from typing import Any
 
 from yuxi.infrastructure.observability.logging import logger
 
-# 默认实体类型文件路径
-ENTITY_TYPES_DIR = Path(__file__).parent.parent.parent.parent / "server"
+# 默认实体类型文件路径。数据文件与本模块同目录，按模块自身位置定位——
+# 0.7 线写的是 Path(__file__).parent × 4 / "server"，依赖旧的目录层级，迁移后不再成立。
+ENTITY_TYPES_DIR = Path(__file__).resolve().parent
 
 
 class EntityMetaLoader:

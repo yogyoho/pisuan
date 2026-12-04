@@ -9,8 +9,8 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, 
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
-from server.utils.auth_middleware import get_admin_user, get_required_user
 
+from yuxi.api.dependencies.auth import get_admin_user, get_required_user
 from yuxi.api.uploads import read_upload_with_limit
 from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.domain_factory.jobs import enqueue_domain_factory_job

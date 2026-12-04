@@ -13,8 +13,10 @@ from typing import Any
 
 from yuxi.infrastructure.observability.logging import logger
 
-# 默认模板目录
-TEMPLATES_DIR = Path(__file__).parent.parent.parent.parent / "templates"
+# 默认模板目录。模板资源（coal/headers、coal_mining/report_skeletons 等）随领域工厂模块走，
+# 按模块自身位置定位。0.7 线写的是 Path(__file__).parent × 4 / "templates"（即 backend/templates/），
+# 依赖旧的目录层级，且上游 0.8 已无 backend/templates/。模板资源随 A2 批次迁入。
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates"
 
 
 class TemplateLibrary:
