@@ -3,6 +3,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from yuxi.modules.documents.options import DOCUMENT_OPTIONS
+from yuxi.modules.domain_factory.options import DOMAIN_FACTORY_OPTIONS
 from yuxi.modules.extensions.options import WEB_PROVIDER_OPTIONS, remote_skill_source_policy
 from yuxi.modules.extensions.plugins.abridge.options import abridge_options
 from yuxi.modules.knowledge.options import knowledge_url_import_policy
@@ -22,6 +23,8 @@ def get_option_definitions() -> dict[str, Option]:
             abridge_options,
             knowledge_url_import_policy,
             system_options,
+            # [pisuan-custom] 领域知识工厂的管理员配置
+            *DOMAIN_FACTORY_OPTIONS,
         )
     }
 

@@ -101,3 +101,33 @@ JOB_DEFINITIONS = {
         ),
     )
 }
+
+# [pisuan-custom] 领域知识工厂 / 环评文件库的后台作业类型。与 0.7 线 task_registry.py 的注册逐项对应。
+# failure_function 负责在作业失败时把领域任务收敛为失败态；缺了它，ETL 失败后任务会永远停在进行中。
+JOB_DEFINITIONS.update(
+    {
+        definition.job_type: definition
+        for definition in (
+            JobDefinition(
+                "domain_factory",
+                "yuxi.modules.domain_factory.services.domain_factory_service",
+                "run_domain_factory_etl",
+                failure_function="fail_domain_factory_etl",
+            ),
+            JobDefinition(
+                "domain_factory_ingest",
+                "yuxi.modules.domain_factory.services.domain_factory_service",
+                "run_domain_factory_ingest",
+                failure_function="fail_domain_factory_ingest",
+            ),
+            JobDefinition(
+                "domain_factory_reingest",
+                "yuxi.modules.domain_factory.services.domain_factory_service",
+                "run_domain_factory_reingest",
+                failure_function="fail_domain_factory_ingest",
+            ),
+            JobDefinition("eia_corpus_push", "yuxi.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_push"),
+            JobDefinition("eia_corpus_process", "yuxi.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_process"),
+        )
+    }
+)

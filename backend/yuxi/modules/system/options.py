@@ -76,6 +76,16 @@ system_options = Option(
                 "type": "ocr_engine",
                 "default": "rapid_ocr",
             },
+            # [pisuan-custom] 环评文件库的目标知识库绑定。字段名与所在 Option 与 0.7 线一致：
+            # 已保存的值按 key 存在 config_options 里，而 Option.resolve 只返回定义中声明的字段，
+            # 故必须留在 system_options 上，管理员已绑定的知识库才能读出来。
+            {
+                "key": "eia_corpus_kb_id",
+                "label": "环评语料知识库 ID",
+                "type": "string",
+                "default": "",
+                "des": "环评文件库 canonical md 推送的目标知识库（kb_xxx）；留空=未绑定",
+            },
         ],
     },
 )
