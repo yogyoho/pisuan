@@ -178,6 +178,10 @@ def _coerce_interrupt_payload(info: Any) -> dict:
         result["questions"] = questions
     if isinstance(source, str) and source.strip():
         result["source"] = source
+    # [pisuan-custom] 对象形态的中断同样带上插槽表单上下文（dict 形态的已在上方原样返回）
+    form = getattr(info, "form", None)
+    if isinstance(form, dict) and form:
+        result["form"] = form
     return result
 
 
@@ -191,11 +195,17 @@ def _build_ask_user_question_payload(payload: dict, thread_id: str) -> dict[str,
 
     source = str(payload.get("source") or payload.get("tool_name") or "interrupt")
 
-    return {
+    result = {
         "questions": questions,
         "source": source,
         "thread_id": thread_id,
     }
+    # [pisuan-custom] 插槽表单的上下文（标题/章节/面包屑/模板/按钮文案）。与 questions 同样原样投影、
+    # 不重新规范化（已在工具入口校验）；没有 form 时不出现该键，普通问答的载荷保持上游原样。
+    form = payload.get("form")
+    if isinstance(form, dict) and form:
+        result["form"] = form
+    return result
 
 
 def _build_tool_approval_payload(payload: dict, thread_id: str) -> dict[str, Any] | None:
@@ -288,13 +298,19 @@ def _waitpoint_from_interrupt(interrupt: dict[str, Any], run_id: str) -> dict:
         kind = "answer"
         questions = interrupt.get("questions") or []
         calls = []
-    return {
+    waitpoint = {
         "id": hash_id("wait_", run_id, length=64),
         "run_id": run_id,
         "kind": kind,
         "calls": calls,
         "questions": questions,
     }
+    # [pisuan-custom] 插槽表单上下文随回答类等待点持久化，否则页面刷新后恢复的等待点里表头信息会丢失。
+    # 仅在存在时带上，不影响审批/协作类等待点的结构。
+    form = interrupt.get("form")
+    if kind == "answer" and isinstance(form, dict) and form:
+        waitpoint["form"] = form
+    return waitpoint
 
 
 async def _resolve_agent_runtime(
