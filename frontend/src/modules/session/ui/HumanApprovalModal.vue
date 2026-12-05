@@ -158,13 +158,7 @@
                 {{ optionIndex + 1 }}
               </span>
               <div class="option-content">
-                <span
-                  class="option-label"
-                  :class="{
-                    recommended:
-                      optionIndex === 0 && String(optionItem.label).includes('(Recommended)')
-                  }"
-                >
+                <span class="option-label" :class="{ recommended: isRecommendedOption(optionItem, optionIndex) }">
                   {{ optionItem.label }}
                 </span>
                 <span v-if="optionItem.description" class="option-description">
@@ -293,6 +287,12 @@ const TOOL_DISPLAY_NAMES = {
   edit_file: '编辑文件',
   execute: '执行命令'
 }
+
+// 推荐项标记：ask_user_question 的工具描述允许模型在首个选项的 label 末尾加推荐标记，
+// 中文界面用「（推荐）」，也兼容 "(Recommended)" 与半角括号写法。
+const RECOMMENDED_MARKS = ['(Recommended)', '（推荐）', '(推荐)']
+const isRecommendedOption = (optionItem, optionIndex) =>
+  optionIndex === 0 && RECOMMENDED_MARKS.some((mark) => String(optionItem.label).includes(mark))
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
