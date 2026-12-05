@@ -297,7 +297,7 @@ class DomainFactoryReport(Base):
     kb_id = Column(String(128), nullable=True)
     thread_id = Column(String(64), nullable=True)  # 创建会话溯源
     status = Column(String(32), nullable=False, default="draft")  # draft|writing|assembled
-    created_by = Column(String(64), nullable=True)
+    created_by = Column(String(128), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
@@ -507,7 +507,7 @@ class EiaLexiconSuppression(Base):
     unit = Column(String(32), nullable=False, default="")
     new_caliber = Column(String(255), nullable=False)  # 改名目标（改名行语境回落反查键）
     reason = Column(Text, nullable=True)
-    created_by = Column(String(64), nullable=True)
+    created_by = Column(String(128), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)  # 幂等重登记时刷新（最近一次登记时间）
 
     def to_dict(self) -> dict[str, Any]:
@@ -530,7 +530,7 @@ class EiaDatasetSwitch(Base):
 
     dataset_key = Column(String(100), primary_key=True)  # 如 curated_lexicon；二三期数据集复用本表
     enabled = Column(Boolean, nullable=False, default=False)
-    updated_by = Column(String(64), nullable=True)
+    updated_by = Column(String(128), nullable=True)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     def to_dict(self) -> dict[str, Any]:
@@ -705,8 +705,8 @@ class EiaParadigmDraft(Base):
     asset_id = Column(String(64), nullable=False)  # 角色名（opener/baseline/analysis/measures）| 句式族名（3）
     content = Column(JSON_VALUE, nullable=False)  # 见类注（两键纪律由服务层执法）
     base_hash = Column(String(64), nullable=False)
-    created_by = Column(String(64), nullable=True)
-    updated_by = Column(String(64), nullable=True)
+    created_by = Column(String(128), nullable=True)
+    updated_by = Column(String(128), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
@@ -899,7 +899,7 @@ class EiaLimitTableRegistry(Base):
     code = Column(String(50), nullable=False)  # code_ref，如 GB 8978-1996
     desc = Column(Text, nullable=False)
     columns_schema = Column(JSON, nullable=False)  # {col: {label, type: str|number, required}}
-    created_by = Column(String(64), nullable=True)
+    created_by = Column(String(128), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     def to_dict(self) -> dict[str, Any]:
