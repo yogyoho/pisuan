@@ -1,5 +1,8 @@
 """显式加载内置工具并执行注册。"""
 
+# [pisuan-custom] 领域知识工厂的通用工具（知识查询 / 报告写作 / 计算）：与下面的内置工具同一方式注册，
+# 任何智能体都可以按需选用；不属于所有 Agent 共有的基础工具，不进 BASE_TOOL_NAMES。
+from yuxi.modules.extensions.tools import domain_factory_tools  # noqa: F401
 from yuxi.modules.extensions.tools.builtin import web_search  # noqa: F401
 from yuxi.modules.extensions.tools.builtin.ask_user_question import ask_user_question
 from yuxi.modules.extensions.tools.builtin.mark_for_improvement import mark_for_improvement
