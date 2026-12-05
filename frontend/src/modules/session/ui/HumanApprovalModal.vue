@@ -78,16 +78,12 @@
         </div>
 
         <div v-else class="question-dialog-header">
-          <h4
-            :id="titleId"
-            ref="questionTitleRef"
-            class="question-title"
-            tabindex="-1"
-          >
-            {{ activeQuestion?.question || '问题' }}
-          </h4>
+          <div class="question-dialog-heading">
+            <CircleHelp :size="19" aria-hidden="true" />
+            <span>问题</span>
+          </div>
           <div class="question-dialog-navigation">
-            <template v-if="normalizedQuestions.length > 1">
+            <template v-if="!isFormMode">
               <button
                 type="button"
                 class="question-icon-button"
@@ -110,121 +106,192 @@
                 <ChevronRight :size="19" />
               </button>
             </template>
+            <span v-else class="question-progress" aria-live="polite">
+              {{ normalizedQuestions.length }} 项
+            </span>
             <button
               type="button"
-              class="question-icon-button question-stop-button"
+              class="question-icon-button question-close-button"
+              aria-label="关闭问题"
               :disabled="isProcessing"
               @click="handleCancel"
             >
-              停止本轮
+              <X :size="19" />
             </button>
           </div>
         </div>
 
-        <div v-if="!isToolApproval && activeQuestion" class="question-block">
-          <div v-if="activeQuestion.operation" class="approval-operation">
-            <span class="label">操作：</span>
-            <span class="operation-text">{{ activeQuestion.operation }}</span>
-          </div>
-
-          <div v-if="activeQuestion.answerMode !== 'text'" class="question-options">
-            <label
-              v-for="(optionItem, optionIndex) in activeQuestion.options"
-              :key="`${activeQuestion.questionId}-${optionItem.value}-${optionIndex}`"
-              class="option-item"
-              :class="{
-                selected: getSelected(activeQuestion.questionId).includes(optionItem.value)
-              }"
+        <div
+          v-if="!isToolApproval && normalizedQuestions.length"
+          class="question-block"
+          :class="{ 'question-form': isFormMode }"
+        >
+          <div
+            v-for="(questionItem, questionIndex) in displayedQuestions"
+            :key="questionItem.questionId || questionIndex"
+            class="question-form-item"
+          >
+            <h4
+              :id="questionIndex === 0 ? titleId : undefined"
+              :ref="(element) => setQuestionTitleRef(element, questionIndex)"
+              class="question-title"
+              tabindex="-1"
             >
-              <input
-                v-if="activeQuestion.multiSelect"
-                type="checkbox"
-                :value="optionItem.value"
-                :checked="getSelected(activeQuestion.questionId).includes(optionItem.value)"
-                :disabled="isProcessing"
-                @change="toggleSelect(activeQuestion.questionId, optionItem.value)"
-              />
-              <input
-                v-else
-                class="visually-hidden"
-                type="radio"
-                :name="`${formId}-option-${activeQuestion.questionId}`"
-                :value="optionItem.value"
-                :checked="getSelected(activeQuestion.questionId)[0] === optionItem.value"
-                :disabled="isProcessing"
-                @change="setSingle(activeQuestion.questionId, optionItem.value)"
-              />
-              <span v-if="!activeQuestion.multiSelect" class="option-number" aria-hidden="true">
-                {{ optionIndex + 1 }}
-              </span>
-              <div class="option-content">
-                <span class="option-label" :class="{ recommended: isRecommendedOption(optionItem, optionIndex) }">
-                  {{ optionItem.label }}
-                </span>
-                <span v-if="optionItem.description" class="option-description">
-                  {{ optionItem.description }}
-                </span>
-              </div>
-              <Check
-                v-if="!activeQuestion.multiSelect"
-                class="option-check"
-                :size="16"
-                aria-hidden="true"
-              />
-            </label>
-          </div>
+              <span>{{ getQuestionTypeLabel(questionItem) }}：</span>{{ questionItem.question }}
+            </h4>
 
-          <div class="question-footer">
+            <div v-if="questionItem.operation" class="approval-operation">
+              <span class="label">操作：</span>
+              <span class="operation-text">{{ questionItem.operation }}</span>
+            </div>
+
+            <div v-if="questionItem.answerMode !== 'text'" class="question-options">
+              <label
+                v-for="(optionItem, optionIndex) in questionItem.options"
+                :key="`${questionItem.questionId}-${optionItem.value}-${optionIndex}`"
+                class="option-item"
+                :class="{
+                  selected: getSelected(questionItem.questionId).includes(optionItem.value)
+                }"
+              >
+                <input
+                  v-if="questionItem.multiSelect"
+                  type="checkbox"
+                  :value="optionItem.value"
+                  :checked="getSelected(questionItem.questionId).includes(optionItem.value)"
+                  :disabled="isProcessing"
+                  @change="toggleSelect(questionItem.questionId, optionItem.value)"
+                />
+                <input
+                  v-else
+                  type="radio"
+                  :name="`${formId}-option-${questionItem.questionId}`"
+                  :value="optionItem.value"
+                  :checked="getSelected(questionItem.questionId)[0] === optionItem.value"
+                  :disabled="isProcessing"
+                  @change="setSingle(questionItem.questionId, optionItem.value)"
+                />
+                <span class="option-index" aria-hidden="true">{{ optionIndex + 1 }}</span>
+                <div class="option-content">
+                  <span
+                    class="option-label"
+                    :class="{ recommended: isRecommendedOption(optionItem, optionIndex) }"
+                  >
+                    {{ optionItem.label }}
+                  </span>
+                  <span
+                    v-if="optionItem.description"
+                    :id="`${formId}-option-desc-${questionIndex}-${optionIndex}`"
+                    class="option-description"
+                    :class="{
+                      expanded: isOptionExpanded(questionItem.questionId, optionIndex)
+                    }"
+                  >
+                    {{ optionItem.description }}
+                  </span>
+                  <button
+                    v-if="optionHasDetails(optionItem)"
+                    type="button"
+                    class="option-details-toggle"
+                    :aria-expanded="isOptionExpanded(questionItem.questionId, optionIndex)"
+                    :aria-controls="`${formId}-option-desc-${questionIndex}-${optionIndex}`"
+                    @click.stop.prevent="
+                      toggleOptionDetails(questionItem.questionId, optionIndex)
+                    "
+                  >
+                    {{
+                      isOptionExpanded(questionItem.questionId, optionIndex)
+                        ? '收起详情'
+                        : '展开详情'
+                    }}
+                  </button>
+                </div>
+              </label>
+            </div>
+
             <div
-              v-if="activeQuestion.answerMode === 'text' || activeQuestion.allowOther"
               class="question-response-bar"
               :class="{
-                'free-text-answer': activeQuestion.answerMode === 'text',
-                'other-input': activeQuestion.answerMode !== 'text',
+                'free-text-answer': questionItem.answerMode === 'text',
+                'other-input': questionItem.answerMode !== 'text',
                 selected:
-                  activeQuestion.answerMode !== 'text' && isCustomAnswerSelected(activeQuestion)
+                  questionItem.answerMode !== 'text' && isCustomAnswerSelected(questionItem)
               }"
             >
-              <template v-if="activeQuestion.answerMode === 'text'">
-                <label class="visually-hidden" :for="`${formId}-answer`">
-                  回答 {{ activeQuestion.question }}
+              <template v-if="questionItem.answerMode === 'text'">
+                <label class="visually-hidden" :for="`${formId}-answer-${questionItem.questionId}`">
+                  回答 {{ questionItem.question }}
                 </label>
                 <textarea
-                  :id="`${formId}-answer`"
-                  ref="answerTextareaRef"
-                  :value="answerTexts[activeQuestion.questionId] || ''"
+                  :id="`${formId}-answer-${questionItem.questionId}`"
+                  :ref="(element) => setAnswerTextareaRef(element, questionIndex)"
+                  :value="answerTexts[questionItem.questionId] || ''"
                   :disabled="isProcessing"
                   rows="2"
                   placeholder="请输入你的回答…"
-                  @input="handleTextInput(activeQuestion.questionId, $event)"
+                  @input="handleTextInput(questionItem.questionId, $event)"
                 ></textarea>
               </template>
-              <template v-else-if="activeQuestion.allowOther">
-                <label class="other-input-icon" :for="`${formId}-other`">
-                  <PencilLine :size="16" aria-hidden="true" />
-                  <span class="visually-hidden">自行填写回答</span>
+              <template v-else-if="questionItem.allowOther">
+                <PencilLine :size="17" aria-hidden="true" />
+                <label class="visually-hidden" :for="`${formId}-other-${questionItem.questionId}`">
+                  自行填写回答
                 </label>
                 <textarea
-                  :id="`${formId}-other`"
-                  ref="otherTextareaRef"
-                  :value="answerTexts[activeQuestion.questionId] || ''"
+                  :id="`${formId}-other-${questionItem.questionId}`"
+                  :ref="(element) => setOtherTextareaRef(element, questionIndex)"
+                  :value="answerTexts[questionItem.questionId] || ''"
                   :disabled="isProcessing"
                   rows="1"
                   placeholder="或自行填写回答"
-                  @focus="selectOtherAnswer(activeQuestion.questionId)"
-                  @input="handleTextInput(activeQuestion.questionId, $event)"
+                  @focus="selectOtherAnswer(questionItem.questionId)"
+                  @input="handleTextInput(questionItem.questionId, $event)"
                 ></textarea>
               </template>
-            </div>
-            <div class="question-inline-actions">
-              <button
-                class="btn btn-approve"
-                @click="handlePrimaryAction"
-                :disabled="isPrimaryButtonDisabled"
+              <span v-else class="response-bar-spacer" aria-hidden="true"></span>
+              <div
+                class="question-inline-actions"
+                :class="{ 'is-floating-actions': !isFormMode }"
               >
-                {{ primaryButtonText }}
-              </button>
+                <template v-if="isFormMode">
+                  <span v-if="isQuestionSkipped(questionItem)" class="question-skip-state">
+                    已跳过
+                  </span>
+                  <button
+                    class="btn btn-skip"
+                    :disabled="isProcessing || submitDisabled"
+                    @click="toggleSkipQuestion(questionItem.questionId)"
+                  >
+                    {{ isQuestionSkipped(questionItem) ? '取消跳过' : '跳过此项' }}
+                  </button>
+                </template>
+                <template v-else>
+                  <button
+                    class="btn btn-skip"
+                    @click="handleSkip"
+                    :disabled="isProcessing || submitDisabled"
+                  >
+                    跳过
+                  </button>
+                  <button
+                    class="btn btn-approve"
+                    @click="handlePrimaryAction"
+                    :disabled="isPrimaryButtonDisabled"
+                  >
+                    {{ primaryButtonText }}
+                  </button>
+                </template>
+              </div>
             </div>
+          </div>
+          <div v-if="isFormMode" class="question-form-actions">
+            <button
+              class="btn btn-approve"
+              :disabled="isSubmitDisabled || submitDisabled"
+              @click="handleSubmit"
+            >
+              提交
+            </button>
           </div>
         </div>
       </div>
@@ -252,6 +319,7 @@
       </div>
 
       <p v-if="error" :id="errorId" class="approval-error" role="alert">{{ error }}</p>
+
       <div v-if="isProcessing" class="approval-processing">
         <span class="processing-spinner"></span>
         处理中...
@@ -263,12 +331,13 @@
 <script setup>
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import {
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   PencilLine,
-  Wrench
+  Wrench,
+  X
 } from '@lucide/vue'
 import {
   buildQuestionAnswer as buildQuestionAnswerValue,
@@ -316,6 +385,8 @@ const isProcessing = computed(() => props.processing)
 const activeQuestionIndex = ref(0)
 const selectedValues = ref({})
 const answerTexts = ref({})
+const skippedQuestionIds = ref([])
+const expandedOptionKeys = ref([])
 const customAnswerQuestionIds = ref([])
 const otherTextareaRef = ref(null)
 const answerTextareaRef = ref(null)
@@ -329,6 +400,13 @@ const OTHER_TEXTAREA_MAX_ROWS = 4
 
 const normalizedQuestions = computed(() => {
   return mapQuestionsForDisplay(props.questions)
+})
+// [pisuan-custom] 问答的两种呈现（来自 localized 的界面定制）：多题时铺成一张表单、一次提交；
+// 单题时一题一屏。上游始终一题一屏。
+const isFormMode = computed(() => normalizedQuestions.value.length > 1)
+const displayedQuestions = computed(() => {
+  if (isFormMode.value) return normalizedQuestions.value
+  return activeQuestion.value ? [activeQuestion.value] : []
 })
 const isToolApproval = computed(() => props.kind === 'tool_approval')
 const activeToolRequest = computed(() => props.actionRequests[activeToolIndex.value] || null)
@@ -353,20 +431,42 @@ const activeQuestion = computed(() => {
   return normalizedQuestions.value[index]
 })
 
+const getQuestionTypeLabel = (questionItem) => {
+  if (questionItem?.answerMode === 'text') return '问答题'
+  return questionItem?.multiSelect ? '多选题' : '单选题'
+}
+
 const resetForm = () => {
   activeQuestionIndex.value = 0
   selectedValues.value = {}
   answerTexts.value = {}
+  skippedQuestionIds.value = []
+  expandedOptionKeys.value = []
   customAnswerQuestionIds.value = []
   toolArgsExpanded.value = false
   toolDecisions.value = {}
   activeToolIndex.value = 0
 }
 
+// 表单模式下同一种 ref 对应多个元素（每题一个），只保留第一题的，供初始聚焦使用。
+const setQuestionTitleRef = (element, index) => {
+  if (index === 0) questionTitleRef.value = element
+}
+
+const setAnswerTextareaRef = (element, index) => {
+  if (index === 0) answerTextareaRef.value = element
+}
+
+const setOtherTextareaRef = (element, index) => {
+  if (index === 0) otherTextareaRef.value = element
+}
+
 // 支持 field-sizing: content 时，textarea 自适应与限高由 CSS 承担，以下 JS 仅服务旧浏览器。
 const supportsFieldSizing = typeof CSS !== 'undefined' && CSS.supports('field-sizing', 'content')
 
 const adjustOtherTextareaHeight = () => {
+  // 表单模式每题的文本框各自自适应，不做整卡限高
+  if (isFormMode.value) return
   if (supportsFieldSizing) return
   const textarea =
     activeQuestion.value?.answerMode === 'text' ? answerTextareaRef.value : otherTextareaRef.value
@@ -388,6 +488,11 @@ const adjustOtherTextareaHeight = () => {
 }
 
 const focusActiveQuestion = () => {
+  // 表单模式聚焦到首个问题标题，而不是直接落到某个文本框
+  if (isFormMode.value) {
+    questionTitleRef.value?.focus()
+    return
+  }
   if (activeQuestion.value?.answerMode === 'text') {
     answerTextareaRef.value?.focus()
     return
@@ -395,11 +500,19 @@ const focusActiveQuestion = () => {
   questionTitleRef.value?.focus()
 }
 
+const markQuestionAnswered = (questionId) => {
+  skippedQuestionIds.value = skippedQuestionIds.value.filter((id) => id !== questionId)
+}
+
 const handleTextInput = (questionId, event) => {
   answerTexts.value[questionId] = event.target.value
-  if (activeQuestion.value?.answerMode !== 'text') {
+  // 按被输入的那道题判断，而不是 activeQuestion：表单模式下 activeQuestion 只是第一题，
+  // 给后面的选择题输入自填文本时也必须标记为「自行填写」。
+  const edited = normalizedQuestions.value.find((item) => item.questionId === questionId)
+  if (edited && edited.answerMode !== 'text') {
     selectOtherAnswer(questionId)
   }
+  markQuestionAnswered(questionId)
   adjustOtherTextareaHeight()
 }
 
@@ -411,6 +524,7 @@ const selectOtherAnswer = (questionId) => {
   if (!customAnswerQuestionIds.value.includes(questionId)) {
     customAnswerQuestionIds.value = [...customAnswerQuestionIds.value, questionId]
   }
+  markQuestionAnswered(questionId)
 }
 
 const setActiveQuestion = (index) => {
@@ -459,11 +573,15 @@ const syncAnswersWithQuestions = () => {
     }
   })
 
+  const validQuestionIds = new Set(normalizedQuestions.value.map((question) => question.questionId))
+
   selectedValues.value = nextSelectedValues
   answerTexts.value = nextOtherTexts
   customAnswerQuestionIds.value = customAnswerQuestionIds.value.filter((id) =>
     eligibleCustomAnswerIds.has(id)
   )
+  skippedQuestionIds.value = skippedQuestionIds.value.filter((id) => validQuestionIds.has(id))
+  expandedOptionKeys.value = []
 }
 
 const getSelected = (questionId) => {
@@ -473,6 +591,24 @@ const getSelected = (questionId) => {
 
 const isCustomAnswerSelected = (questionItem) =>
   customAnswerQuestionIds.value.includes(questionItem.questionId)
+
+// 选项说明折叠：说明较长时默认只露 3 行，点「展开详情」看全文
+const optionDetailsKey = (questionId, optionIndex) => `${questionId}::${optionIndex}`
+
+const isOptionExpanded = (questionId, optionIndex) =>
+  expandedOptionKeys.value.includes(optionDetailsKey(questionId, optionIndex))
+
+const toggleOptionDetails = (questionId, optionIndex) => {
+  const key = optionDetailsKey(questionId, optionIndex)
+  expandedOptionKeys.value = expandedOptionKeys.value.includes(key)
+    ? expandedOptionKeys.value.filter((item) => item !== key)
+    : [...expandedOptionKeys.value, key]
+}
+
+const optionHasDetails = (optionItem) => {
+  const description = String(optionItem?.description || '')
+  return description.split('\n').filter((line) => line.trim()).length > 3 || description.length > 180
+}
 
 watch(
   () => props.visible,
@@ -529,6 +665,7 @@ const toggleSelect = (questionId, value) => {
   } else {
     selectedValues.value[questionId] = [...current, value]
   }
+  markQuestionAnswered(questionId)
   nextTick(() => {
     adjustOtherTextareaHeight()
   })
@@ -538,6 +675,7 @@ const setSingle = (questionId, value) => {
   if (isProcessing.value) return
   selectedValues.value[questionId] = [value]
   customAnswerQuestionIds.value = customAnswerQuestionIds.value.filter((id) => id !== questionId)
+  markQuestionAnswered(questionId)
   nextTick(() => {
     adjustOtherTextareaHeight()
   })
@@ -552,11 +690,17 @@ const isQuestionAnswered = (questionItem) => {
   )
 }
 
+const isQuestionSkipped = (questionItem) =>
+  skippedQuestionIds.value.includes(questionItem.questionId)
+
+const isQuestionComplete = (questionItem) =>
+  isQuestionAnswered(questionItem) || isQuestionSkipped(questionItem)
+
 const isSubmitDisabled = computed(() => {
-  if (isProcessing.value) return true
+  if (isProcessing.value || props.submitDisabled) return true
   if (normalizedQuestions.value.length === 0) return true
 
-  return normalizedQuestions.value.some((questionItem) => !isQuestionAnswered(questionItem))
+  return normalizedQuestions.value.some((questionItem) => !isQuestionComplete(questionItem))
 })
 
 const isLastQuestion = computed(() => {
@@ -569,10 +713,13 @@ const isCurrentQuestionAnswered = computed(() => {
   return isQuestionAnswered(activeQuestion.value)
 })
 
-const primaryButtonText = computed(() => (isLastQuestion.value ? '提交' : '下一步'))
+const primaryButtonText = computed(() =>
+  isFormMode.value || isLastQuestion.value ? '提交' : '下一步'
+)
 
 const isPrimaryButtonDisabled = computed(() => {
   if (isProcessing.value || props.submitDisabled) return true
+  if (isFormMode.value) return isSubmitDisabled.value
   if (!activeQuestion.value) return true
 
   if (isLastQuestion.value) {
@@ -591,10 +738,16 @@ const getQuestionAnswer = (questionItem) => {
   )
 }
 
+// 跳过的题提交空字符串而不是从答案里删键：服务端要求回答覆盖等待点的全部问题并保持顺序，
+// 缺键会被整条拒绝（「回答必须覆盖等待点全部问题并保持顺序」）。空答案由模型自行理解。
+const SKIPPED_ANSWER = ''
+
 const buildAnswer = () => {
   const answer = {}
   normalizedQuestions.value.forEach((questionItem) => {
-    if (isQuestionAnswered(questionItem)) {
+    if (isQuestionSkipped(questionItem) && !isQuestionAnswered(questionItem)) {
+      answer[questionItem.questionId] = SKIPPED_ANSWER
+    } else if (isQuestionAnswered(questionItem)) {
       answer[questionItem.questionId] = getQuestionAnswer(questionItem)
     }
   })
@@ -609,12 +762,38 @@ const handleSubmit = () => {
 const handlePrimaryAction = () => {
   if (isPrimaryButtonDisabled.value) return
 
+  if (isFormMode.value || isLastQuestion.value) {
+    handleSubmit()
+    return
+  }
+
+  setActiveQuestion(activeQuestionIndex.value + 1)
+}
+
+const handleSkip = () => {
+  if (isProcessing.value || props.submitDisabled || !activeQuestion.value) return
+
+  const questionId = activeQuestion.value.questionId
+  if (!skippedQuestionIds.value.includes(questionId)) {
+    skippedQuestionIds.value = [...skippedQuestionIds.value, questionId]
+  }
+
   if (isLastQuestion.value) {
     handleSubmit()
     return
   }
 
   setActiveQuestion(activeQuestionIndex.value + 1)
+}
+
+const toggleSkipQuestion = (questionId) => {
+  if (isProcessing.value || props.submitDisabled) return
+
+  if (skippedQuestionIds.value.includes(questionId)) {
+    skippedQuestionIds.value = skippedQuestionIds.value.filter((id) => id !== questionId)
+    return
+  }
+  skippedQuestionIds.value = [...skippedQuestionIds.value, questionId]
 }
 
 const handleCancel = () => {
@@ -648,7 +827,7 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 .approval-modal {
   background: var(--gray-0);
   border-radius: 12px 12px;
-  box-shadow: 0 -4px 16px var(--shadow-3);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
   margin: 0 auto 8px;
   max-width: 800px;
   min-width: 360px;
@@ -656,15 +835,19 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   border: 1px solid var(--gray-200);
 
   &.is-question-dialog {
-    color-scheme: light;
     align-self: stretch;
     width: 100%;
     max-width: none;
     min-width: 0;
-    margin: 0 0 12px;
-    border-color: var(--gray-150);
-    border-radius: 1.4rem;
-    box-shadow: 0 2px 8px var(--shadow-1);
+    margin: 0;
+    border-radius: 24px;
+    box-shadow: 0 6px 18px var(--shadow-1);
+    // 段落模板推荐的候选项描述较长，题目+选项整体会高过视口，底部提交按钮被挤出屏幕。
+    // 这里给弹窗整体加高度上限，并让内容区自己滚动；头部（题号/关闭）固定不滚。
+    display: flex;
+    flex-direction: column;
+    max-height: min(72vh, 640px);
+    overflow: hidden;
   }
 
   &.is-tool-approval {
@@ -683,37 +866,43 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   }
 }
 
-.dark .is-question-dialog {
-  color-scheme: dark;
-  background: var(--gray-30);
-  box-shadow: none;
-
-  .option-item.selected {
-    background: var(--gray-100);
-  }
-}
-
 .approval-content {
   padding: 16px 20px;
 }
 
+// [pisuan-custom] 问题弹窗改为纵向 flex：内容区独占剩余高度并可滚动，
+// min-height:0 是关键——否则 flex 子项按内容撑开，max-height 无法真正生效。
 .is-question-dialog .approval-content {
-  padding: 12px;
+  padding: 13px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1 1 auto;
 }
 
 .question-dialog-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding-left: 8px;
+  gap: 16px;
+  margin-bottom: 12px;
+  flex: 0 0 auto;
 }
 
+.question-dialog-heading,
 .question-dialog-navigation {
   display: flex;
   align-items: center;
-  flex-shrink: 0;
+}
+
+.question-dialog-heading {
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.question-dialog-navigation {
   gap: 4px;
 }
 
@@ -753,19 +942,8 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   }
 }
 
-.question-icon-button.question-stop-button {
-  width: auto;
-  padding: 0 8px;
+.question-close-button {
   margin-left: 4px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.approval-error {
-  margin: 0 12px 12px;
-  color: var(--color-error-700);
-  font-size: 13px;
-  overflow-wrap: anywhere;
 }
 
 .approval-header {
@@ -785,16 +963,64 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 
 .question-block {
   min-height: 0;
+  // 单题模式（isFormMode=false）不会套用 .question-form，需要在这里单独开启滚动，
+  // 否则段落模板推荐这类「一题带 5 个长选项」的内容仍会把弹窗顶出视口。
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.question-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 4px;
+  // 高度上限交由外层弹窗（72vh）控制，这里只负责在剩余空间内滚动，
+  // 避免两层高度上限互相打架导致提前截断。
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.question-form-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.question-form-item + .question-form-item {
+  padding-top: 14px;
+  border-top: 1px solid var(--gray-100);
+}
+
+.question-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+.question-skip-state {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .question-title {
-  min-width: 0;
-  margin: 0;
+  margin: 0 0 10px;
   color: var(--color-text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.55;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.8;
   overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+
+  span {
+    font-weight: 600;
+  }
 }
 
 .tool-approval-header {
@@ -1002,72 +1228,64 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 }
 
 .option-item {
-  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
   box-sizing: border-box;
   width: 100%;
-  min-height: 36px;
-  padding: 6px 8px;
-  border-radius: 8px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   color: var(--color-text);
   font-size: 14px;
   cursor: pointer;
 
-  input[type='checkbox'] {
-    flex: 0 0 16px;
-    width: 16px;
-    height: 16px;
-    margin: 2px 0 0;
-    accent-color: var(--main-color);
-    cursor: inherit;
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:hover {
+    background: var(--gray-25);
+  }
+
+  &:focus-within {
+    border-color: var(--main-color);
+    outline: 2px solid var(--main-50);
+  }
+
+  &:has(.option-details-toggle:focus) {
+    border-color: transparent;
     outline: none;
   }
 
-  &:hover:not(.selected):not(:has(input:disabled)) {
-    background: var(--gray-50);
-  }
-
-  &:has(input:focus-visible) {
-    outline: 2px solid var(--main-color);
-    outline-offset: 1px;
-  }
-
-  &:has(input:disabled) {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-
   &.selected {
-    background: var(--gray-50);
+    background: var(--main-10);
+
+    .option-index {
+      border-color: var(--main-color);
+      background: var(--main-color);
+      color: var(--gray-0);
+    }
   }
 }
 
-.option-number {
+.option-index {
   display: inline-flex;
+  flex: 0 0 30px;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  flex: 0 0 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--gray-200);
-  border-radius: 5px;
-  background: var(--gray-50);
+  border-radius: 999px;
+  background: var(--gray-25);
   color: var(--color-text-secondary);
-  font-size: 12px;
-  line-height: 1;
-}
-
-.option-check {
-  flex-shrink: 0;
-  align-self: center;
-  color: var(--main-color);
-  visibility: hidden;
-
-  .selected & {
-    visibility: visible;
-  }
+  font-size: 13px;
 }
 
 .option-content {
@@ -1079,7 +1297,6 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 }
 
 .option-label {
-  font-weight: 500;
   line-height: 1.4;
   color: var(--color-text);
 
@@ -1094,26 +1311,52 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   color: var(--color-text-secondary);
   line-height: 1.45;
   word-break: break-word;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+
+  &.expanded {
+    display: block;
+    max-height: 260px;
+    overflow-y: auto;
+    -webkit-line-clamp: unset;
+  }
 }
 
-.question-footer {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+.option-details-toggle {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--main-color);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--main-color);
+    outline-offset: 2px;
+  }
 }
 
 .question-response-bar {
   box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   display: flex;
   align-items: center;
-  min-height: 36px;
-  padding: 2px 0;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: 4px;
+  padding: 4px 5px 4px 14px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: var(--color-text-secondary);
   transition:
@@ -1139,8 +1382,6 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   resize: none;
   overflow-y: hidden;
   box-sizing: border-box;
-  /* 输入内容自适应撑高；空态与限高由 min/max-height 与 overflow 控制。 */
-  field-sizing: content;
 }
 
 .question-response-bar textarea::placeholder {
@@ -1158,28 +1399,9 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   box-shadow: 0 0 0 2px var(--main-50);
 }
 
-.other-input {
-  gap: 8px;
-  padding-inline: 8px;
-
-  textarea {
-    padding-inline: 0;
-    /* 4 行内容上限（1lh 为当前行高），超限滚动；与原 JS 逐帧计算保持一致。 */
-    max-height: calc(4lh + 10px);
-    overflow-y: auto;
-  }
-
-  &.selected {
-    background: var(--gray-50);
-  }
-}
-
-.other-input-icon {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-self: flex-start;
-  margin-top: 7px;
-  cursor: text;
+.other-input.selected {
+  border-color: var(--main-300);
+  background: var(--main-10);
 }
 
 .free-text-answer {
@@ -1190,11 +1412,14 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 
   textarea {
     min-height: 54px;
-    /* 4 行内容上限（1lh 为当前行高），与原 JS 计算保持一致。 */
-    max-height: calc(4lh + 10px);
+    max-height: 112px;
     font-size: 14px;
     overflow-y: auto;
   }
+}
+
+.response-bar-spacer {
+  flex: 1;
 }
 
 .question-inline-actions {
@@ -1205,9 +1430,20 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 
   .btn {
     min-width: 64px;
-    min-height: 36px;
+    min-height: 34px;
     padding: 5px 12px;
     border-radius: 6px;
+  }
+
+  // [pisuan-custom] 单题模式下内容区会独立滚动，把「跳过/提交」吸附在底部，
+  // 免得候选多时用户要滚到最底部才能提交（原来这行被顶出视口）。
+  &.is-floating-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: 4px;
+    padding: 8px 0 4px;
+    background: var(--gray-0);
   }
 }
 
@@ -1266,6 +1502,17 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   border: 1px solid var(--gray-200);
   background: var(--gray-25);
   color: var(--gray-700);
+}
+
+.btn-skip {
+  border: 1px solid var(--gray-200);
+  background: var(--gray-0);
+  color: var(--color-text);
+}
+
+.btn-skip:hover:not(:disabled) {
+  border-color: var(--gray-300);
+  background: var(--gray-25);
 }
 
 .btn-reject:hover:not(:disabled) {
