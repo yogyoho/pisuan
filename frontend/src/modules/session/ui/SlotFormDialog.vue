@@ -8,6 +8,7 @@
           role="dialog"
           aria-modal="true"
           aria-labelledby="slot-form-title"
+          :aria-describedby="error ? errorId : undefined"
           tabindex="-1"
         >
           <header class="slot-form-head">
@@ -189,6 +190,10 @@
               <span v-if="showMissing && missingRequired.length" class="slot-foot-missing">
                 还差 {{ missingRequired.length }} 项
               </span>
+              <!-- 提交失败等来自对话页的原因（上游任务模型的契约），同一张表单可直接重试 -->
+              <span v-if="error" :id="errorId" class="slot-foot-error" role="alert">
+                {{ error }}
+              </span>
             </div>
             <div class="slot-foot-actions">
               <button
@@ -202,9 +207,9 @@
               <button
                 type="button"
                 class="slot-btn is-primary"
-                :class="{ 'is-disabled': !canSubmit }"
-                :aria-disabled="!canSubmit || isSubmitting"
-                :disabled="isSubmitting"
+                :class="{ 'is-disabled': !canSubmit || submitDisabled }"
+                :aria-disabled="!canSubmit || isSubmitting || submitDisabled"
+                :disabled="isSubmitting || submitDisabled"
                 @click="handleSubmit"
               >
                 {{ submitLabel }}
@@ -219,16 +224,23 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { ArrowRight, BookOpen, Check, ClipboardList, Info, X } from '@lucide/vue'
-import { normalizeQuestions, normalizeSlotForm } from '@/modules/session/model/questionUtils'
+import { mapQuestionsForDisplay, normalizeSlotForm } from '@/modules/session/model/questionUtils'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
   questions: { type: Array, default: () => [] },
   form: { type: Object, default: null },
-  formKey: { type: String, default: '' }
+  formKey: { type: String, default: '' },
+  // [pisuan-custom] 接入上游任务模型所需的两个契约，与上游的 HumanApprovalModal 一致：
+  // error 是提交失败等原因（等待点保留时显示在表单里）；submitDisabled 表示任务已无法继续
+  // （如对话的工作目录不可用），此时只能取消。
+  error: { type: String, default: '' },
+  submitDisabled: { type: Boolean, default: false }
 })
+
+const errorId = `slot-form-error-${useId()}`
 
 const emit = defineEmits(['submit', 'cancel'])
 
@@ -250,7 +262,7 @@ let bodyScrollLocked = false
 let activeFormKey = null
 let previouslyFocused = null
 
-const normalizedQuestions = computed(() => normalizeQuestions(props.questions))
+const normalizedQuestions = computed(() => mapQuestionsForDisplay(props.questions))
 const form = computed(() => normalizeSlotForm(props.form) || {})
 const formTitle = computed(() => form.value.title || '填写表单')
 const formKicker = computed(() => form.value.kicker || '')
@@ -351,17 +363,18 @@ const resetForm = () => {
 }
 
 const handleSubmit = () => {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || props.submitDisabled) return
   if (!canSubmit.value) {
     showMissing.value = true
     focusFirstMissing()
     return
   }
 
+  // 每一项都出现在答案里，选填项留空提交空字符串：服务端要求回答覆盖等待点的全部问题
+  // 并保持顺序，缺键会被整条拒绝。空答案由模型按「未填写」理解。
   const answer = {}
   normalizedQuestions.value.forEach((questionItem) => {
-    const value = valueOf(questionItem)
-    if (value) answer[questionItem.questionId] = value
+    answer[questionItem.questionId] = valueOf(questionItem)
   })
   isSubmitting.value = true
   emit('submit', answer)
@@ -439,6 +452,14 @@ watch(
     })
   },
   { immediate: true }
+)
+
+// 对话页回传了原因（如提交失败）而等待点仍在：解除提交中状态，同一张表单可以直接重试。
+watch(
+  () => props.error,
+  (error) => {
+    if (error) isSubmitting.value = false
+  }
 )
 
 onBeforeUnmount(() => {
@@ -964,6 +985,8 @@ onBeforeUnmount(() => {
 
 .slot-foot-summary {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 7px;
   color: var(--color-text-tertiary);
@@ -982,6 +1005,14 @@ onBeforeUnmount(() => {
 
 .slot-foot-missing {
   color: var(--color-error-500);
+}
+
+// 对话页回传的原因（提交失败等），独占摘要区的一行
+.slot-foot-error {
+  flex: 1 1 100%;
+  color: var(--color-error-700);
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .slot-foot-actions {

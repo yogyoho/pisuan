@@ -9,6 +9,7 @@
           role="dialog"
           aria-modal="true"
           aria-labelledby="template-recommend-title"
+          :aria-describedby="error ? errorId : undefined"
           tabindex="-1"
         >
           <header class="tr-head">
@@ -574,6 +575,8 @@
               <span v-else-if="customText.trim()">已输入自定义说明</span>
               <span v-else>请选择一个候选</span>
               <span class="tr-foot-hint">{{ footerHint }}</span>
+              <!-- 提交失败等来自对话页的原因（上游任务模型的契约），同一张卡可直接重试 -->
+              <span v-if="error" :id="errorId" class="tr-foot-error" role="alert">{{ error }}</span>
             </div>
             <div class="tr-foot-actions">
               <button
@@ -587,7 +590,7 @@
               <button
                 type="button"
                 class="tr-btn is-primary"
-                :disabled="!canSubmit || isSubmitting"
+                :disabled="!canSubmit || isSubmitting || submitDisabled"
                 @click="handlePrimary"
               >
                 <span>{{ primaryLabel }}</span>
@@ -602,7 +605,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import {
   ArrowRight,
   BookOpen,
@@ -635,8 +638,21 @@ const props = defineProps({
   dialogKey: {
     type: String,
     default: ''
+  },
+  // [pisuan-custom] 接入上游任务模型所需的两个契约，与上游的 HumanApprovalModal 一致：
+  // error 是提交失败等原因（等待点保留时显示在卡里）；submitDisabled 表示任务已无法继续
+  // （如对话的工作目录不可用），此时所有提交入口关闭，只能取消。
+  error: {
+    type: String,
+    default: ''
+  },
+  submitDisabled: {
+    type: Boolean,
+    default: false
   }
 })
+
+const errorId = `template-recommend-error-${useId()}`
 
 const emit = defineEmits(['submit', 'cancel'])
 
@@ -843,8 +859,9 @@ const handleCustomInput = (event) => {
   if (customText.value.trim()) selectedValue.value = ''
 }
 
+// 所有提交入口（主按钮、卡里的停止项、「查看其余」）都经过这里
 const submitAnswer = (answer) => {
-  if (!questionId.value || isSubmitting.value) return
+  if (!questionId.value || isSubmitting.value || props.submitDisabled) return
   isSubmitting.value = true
   emit('submit', { [questionId.value]: answer })
 }
@@ -891,7 +908,8 @@ const toggleMore = () => {
 }
 
 const handleStop = () => {
-  if (stopOption.value) {
+  // 任务已无法继续时，「先停一下」只是停止，不再作为答案续跑
+  if (stopOption.value && !props.submitDisabled) {
     submitAnswer(stopOption.value.value)
     return
   }
@@ -970,6 +988,14 @@ watch(
     closeShell()
   },
   { immediate: true }
+)
+
+// 对话页回传了原因（如提交失败）而等待点仍在：解除提交中状态，同一张卡可以直接重试。
+watch(
+  () => props.error,
+  (error) => {
+    if (error) isSubmitting.value = false
+  }
 )
 
 onBeforeUnmount(() => {
@@ -2279,6 +2305,14 @@ onBeforeUnmount(() => {
   border-left: 1px solid var(--gray-200);
   color: var(--color-text-tertiary);
   white-space: nowrap;
+}
+
+// 对话页回传的原因（提交失败等），独占摘要区的一行
+.tr-foot-error {
+  flex: 1 1 100%;
+  color: var(--color-error-700);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .tr-foot-actions {

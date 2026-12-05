@@ -162,15 +162,38 @@
           <HumanApprovalModal
             :key="currentTurnAction?.waitpointId"
             :waitpoint-id="currentTurnAction?.waitpointId"
-            :visible="currentApprovalModalVisible"
+            :visible="currentGenericQuestionVisible"
             :processing="approvalSubmitting"
             :questions="currentTurnAction?.questions"
             :kind="currentTurnAction?.kind"
             :action-requests="currentTurnAction?.actionRequests"
-            :error="approvalError || (threadWorkdirUnavailable ? workdirUnavailableMessage : '')"
+            :error="turnActionError"
             :submit-disabled="threadWorkdirUnavailable"
             @submit="submitTurnAction"
             @cancel="cancelTurnAction"
+          />
+
+          <!-- [pisuan-custom] 另外两种问答的对话框。它们提交时不带 waitpointId，由这里补上。 -->
+          <SlotFormDialog
+            :visible="currentSlotFormVisible"
+            :questions="currentTurnAction?.questions"
+            :form="currentTurnAction?.form"
+            :form-key="currentTurnAction?.waitpointId"
+            :error="turnActionError"
+            :submit-disabled="threadWorkdirUnavailable"
+            @submit="(answer) => submitTurnAction(answer, currentTurnAction?.waitpointId)"
+            @cancel="cancelTurnAction(currentTurnAction?.waitpointId)"
+          />
+
+          <TemplateRecommendDialog
+            :visible="currentRecommendationVisible"
+            :questions="currentTurnAction?.questions"
+            :stage="currentTurnAction?.recommendationStage"
+            :dialog-key="currentTurnAction?.waitpointId"
+            :error="turnActionError"
+            :submit-disabled="threadWorkdirUnavailable"
+            @submit="(answer) => submitTurnAction(answer, currentTurnAction?.waitpointId)"
+            @cancel="cancelTurnAction(currentTurnAction?.waitpointId)"
           />
 
           <div
@@ -305,6 +328,8 @@ import {
 import AgentInputArea from './AgentInputArea.vue'
 import AttachmentTmpUploadModal from './AttachmentTmpUploadModal.vue'
 import HumanApprovalModal from './HumanApprovalModal.vue'
+import SlotFormDialog from './SlotFormDialog.vue'
+import TemplateRecommendDialog from './TemplateRecommendDialog.vue'
 import ToolApprovalModeSelector from './ToolApprovalModeSelector.vue'
 import ThreadTimeline from './ThreadTimeline.vue'
 
@@ -604,6 +629,26 @@ const {
   runtime: sessionRuntime,
   onExecutionError: handleExecutionError
 })
+
+// [pisuan-custom] 问答有三种呈现，按等待点的判别结果（currentTurnAction.kind）只显示其中一个：
+// 通用问答与工具审批走 HumanApprovalModal；插槽填写表单、模板推荐卡走上面两个定制对话框。
+// 三者共用同一对提交 / 取消入口，以及同一份失败原因。
+const turnActionError = computed(
+  () => approvalError.value || (threadWorkdirUnavailable.value ? workdirUnavailableMessage : '')
+)
+const currentGenericQuestionVisible = computed(
+  () =>
+    currentApprovalModalVisible.value &&
+    currentTurnAction.value?.kind !== 'slot_form' &&
+    currentTurnAction.value?.kind !== 'template_recommendation'
+)
+const currentSlotFormVisible = computed(
+  () => currentApprovalModalVisible.value && currentTurnAction.value?.kind === 'slot_form'
+)
+const currentRecommendationVisible = computed(
+  () =>
+    currentApprovalModalVisible.value && currentTurnAction.value?.kind === 'template_recommendation'
+)
 const shouldSuppressRefsForApproval = () => Boolean(currentThreadState.value?.pendingInterrupt)
 
 const cooperationToolView = computed(() => {

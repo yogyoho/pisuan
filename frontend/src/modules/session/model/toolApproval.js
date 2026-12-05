@@ -1,3 +1,7 @@
+// 这两个相对导入带 .js：本模块被 test/unit/toolApproval*.test.js 用 Node 原生加载。
+import { mapQuestionsForDisplay } from './questionUtils.js'
+import { parseRecommendation } from './recommendationUtils.js'
+
 export const TOOL_APPROVAL_MODES = ['default', 'always_trust']
 export const TOOL_APPROVAL_MODE_STORAGE_KEY = 'yuxi_tool_approval_mode'
 export const DEFAULT_TOOL_APPROVAL_MODE = 'always_trust'
@@ -71,6 +75,21 @@ export const getToolApprovalSummary = (request) => {
   return formatToolApprovalArgs(args).replace(/\s+/g, ' ').trim()
 }
 
+// [pisuan-custom] 问答有三种呈现，按问题的形状判别（来自 localized 的 useApproval）：
+// 全部是 slot 的问题由插槽填写表单呈现，逐节写作的候选推荐卡由推荐对话框呈现，其余是通用问答。
+// parseRecommendation 读的是显示模型的字段名（如 multiSelect），所以先映射再识别；
+// 返回给调用方的 questions 仍是等待点里的原数组，提交时也以服务端的等待点为准。
+const answerPresentation = (questions) => {
+  if (questions.every((question) => question.kind === 'slot')) {
+    return { kind: 'slot_form', recommendationStage: '' }
+  }
+  const recommendation = parseRecommendation(mapQuestionsForDisplay(questions))
+  return {
+    kind: recommendation ? 'template_recommendation' : 'question',
+    recommendationStage: recommendation?.stage || ''
+  }
+}
+
 /** 将持久等待点转换为其 Thread 的审批或问答。 */
 export const pendingInterruptFromWaitpoint = (waitpoint, threadId) => {
   if (!waitpoint?.id || !waitpoint.run_id) return null
@@ -79,7 +98,12 @@ export const pendingInterruptFromWaitpoint = (waitpoint, threadId) => {
     return { ...target, kind: 'tool_approval', actionRequests: waitpoint.calls }
   }
   if (waitpoint.kind === 'answer' && waitpoint.questions?.length) {
-    return { ...target, kind: 'question', questions: waitpoint.questions }
+    return {
+      ...target,
+      ...answerPresentation(waitpoint.questions),
+      questions: waitpoint.questions,
+      form: waitpoint.form || null
+    }
   }
   return null
 }
