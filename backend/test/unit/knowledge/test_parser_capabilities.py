@@ -80,6 +80,8 @@ async def test_parse_document_rejects_ocr_engine_without_format_capability(
 
 
 def test_capability_registry_declares_shipping_processors() -> None:
+    # [pisuan-custom] 上游自带 7 个 + 领域扩展的本地部署引擎 paddleocr_vl_local（0.7 线迁移）。
+    # 新增引擎时此清单同步扩展。
     assert tuple(ENGINE_SPECS) == (
         "rapid_ocr",
         "mineru_ocr",
@@ -88,6 +90,7 @@ def test_capability_registry_declares_shipping_processors() -> None:
         "paddleocr_vl_1_6",
         "paddleocr_pp_ocrv6",
         "paddleocr_pp_structure_v3",
+        "paddleocr_vl_local",
     )
 
 
