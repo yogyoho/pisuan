@@ -1,5 +1,5 @@
 import { apiGet, apiPost } from './base'
-import { useUserStore } from '@/modules/identity'
+import { getApiAuthHeaders } from './auth_context'
 
 /**
  * docx 在线编辑 API（pisuan 扩展，与主链路独立）
@@ -45,7 +45,7 @@ export const docxLiveApi = {
     const query = afterSeq > 0 ? `?after=${afterSeq}` : ''
     return fetch(`/api/docx-live/${sessionId}/events${query}`, {
       method: 'GET',
-      headers: { ...useUserStore().getAuthHeaders(), Accept: 'text/event-stream' },
+      headers: { ...getApiAuthHeaders(), Accept: 'text/event-stream' },
       signal
     })
   }

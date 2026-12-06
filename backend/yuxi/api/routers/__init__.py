@@ -13,6 +13,7 @@ from yuxi.api.routers.dashboard import dashboard as dashboard_routes
 from yuxi.api.routers.domain_factory.domain_entity_builder_router import domain_entity_builder
 from yuxi.api.routers.domain_factory.domain_factory_router import domain_factory
 from yuxi.api.routers.domain_factory.regulation_library_router import regulation_library
+from yuxi.api.routers.docx_live import docx_live
 from yuxi.api.routers.extensions.devices import devices
 from yuxi.api.routers.extensions.mcp import mcp
 from yuxi.api.routers.extensions.skills import skills, user_skills
@@ -75,6 +76,7 @@ router.include_router(mention_router)  # /api/mention/* 提及文件搜索接口
 router.include_router(domain_factory)  # /api/domain-factory/* 知识工厂 ETL、环评文件库与各环评数据 tab
 router.include_router(domain_entity_builder)  # /api/domain-entity-builder/* 领域实体 Schema 构建
 router.include_router(regulation_library)  # /api/regulation-library/* 标准规范库加工
+router.include_router(docx_live)  # /api/docx-live/* docx 在线编辑会话
 
 if knowledge_enabled():
     router.include_router(public_knowledge_router)
