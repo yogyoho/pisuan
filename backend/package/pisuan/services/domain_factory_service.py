@@ -868,7 +868,6 @@ class DomainFactoryService:
             # ========== 阶段2: 泛化 (GENERALIZING) ==========
             # 旧的全局 EXTRACT 阶段已废弃：slot 即提取变量，由段落级 GENERALIZE 产出。
             # 保留 variables 用于前端 form_schema 展示，但不再调用 LLM 全局提取。
-            prompt_templates = await service._load_prompt_templates()
 
             await service.repo.update_task(task_id, {"status": "GENERALIZING"})
 
@@ -2508,7 +2507,7 @@ class DomainFactoryService:
             for name, spec in local_schema.items():
                 dt = spec.get("data_type", "text")
                 unit = f" ({spec['unit']})" if spec.get("unit") else ""
-                schema_lines.append(f'  "{name}": "{dt}{dt}"')
+                schema_lines.append(f'  "{name}": "{dt}{unit}"')
             schema_text = "{\n" + ",\n".join(schema_lines) + "\n}"
 
             prompt = (
@@ -4691,6 +4690,31 @@ class DomainFactoryService:
                                 kp=json.dumps(kp_set, ensure_ascii=False),
                             )
                             merged_count += 1
+
+                    # 1b. 同法聚合 regulations（子章节的标准依据）：docstring 声明的另一半。
+                    #     属性值为 JSON 数组字符串，逐个解析展平；按规范化 JSON 去重
+                    #     （字段完全相同的重复引用只留一条，有差异的都保留），空不写。
+                    if all_reg:
+                        reg_set: list[dict] = []
+                        seen_reg: set[str] = set()
+                        for reg_json in all_reg:
+                            try:
+                                items = json.loads(reg_json) if isinstance(reg_json, str) else reg_json
+                                if isinstance(items, list):
+                                    for item in items:
+                                        if isinstance(item, dict):
+                                            key = json.dumps(item, ensure_ascii=False, sort_keys=True)
+                                            if key not in seen_reg:
+                                                seen_reg.add(key)
+                                                reg_set.append(item)
+                            except (json.JSONDecodeError, TypeError):
+                                continue
+                        if reg_set:
+                            session.run(
+                                "MATCH (std:ChapterTemplate {id: $id}) SET std.regulations = $regs",
+                                id=rec["node_id"],
+                                regs=json.dumps(reg_set, ensure_ascii=False),
+                            )
 
                     # 2. 提取大纲模板: 按报告分组收集子章节, 计算共通/差异
                     template_result = session.run(
