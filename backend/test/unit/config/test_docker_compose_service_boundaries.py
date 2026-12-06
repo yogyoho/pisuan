@@ -66,6 +66,23 @@ def _volume_is_read_only(volume: object) -> bool:
     return isinstance(volume, str) and len(volume.split(":")) >= 3 and volume.split(":")[-1] == "ro"
 
 
+def _long_bind_missing_create_host_path(compose: dict) -> set[tuple[str, str]]:
+    """识别未显式开启 create_host_path 的长格式 bind，避免缺失宿主目录时启动失败。
+
+    [pisuan-custom] 0.7 线 #1100 修复（1d6640528）重放：开发 Compose 的长格式 bind
+    须显式开启 create_host_path，缺失宿主目录时由 Compose 自动创建。
+    """
+    violations: set[tuple[str, str]] = set()
+    for service_name, service in compose.get("services", {}).items():
+        for volume in service.get("volumes") or []:
+            if not isinstance(volume, dict) or volume.get("type") != "bind":
+                continue
+            if (volume.get("bind") or {}).get("create_host_path") is True:
+                continue
+            violations.add((service_name, str(volume.get("source") or volume.get("target") or "")))
+    return violations
+
+
 def _forbidden_api_worker_mounts(compose: dict) -> set[tuple[str, str]]:
     violations: set[tuple[str, str]] = set()
     for service_name in ("api", "worker"):
@@ -505,3 +522,23 @@ def test_rapidocr_preinstall_guard_detects_missing_or_mismatched_copy() -> None:
 
     drifted = {**compose_dirs, "docker-compose.yml": "/srv/other/models"}
     assert "docker-compose.yml 注入" in _rapidocr_model_preinstall_defects(dockerfile, drifted)[0]
+
+
+def test_dev_compose_long_binds_set_create_host_path() -> None:
+    """[pisuan-custom] 开发 Compose 长格式 bind 必须在缺失宿主目录时自动创建路径。"""
+    assert _long_bind_missing_create_host_path(load_compose()) == set()
+
+
+def test_dev_compose_create_host_path_guard_detects_omitted_bind_option() -> None:
+    """[pisuan-custom] 负控证明去掉 create_host_path 后契约检查会失败。"""
+    compose = deepcopy(load_compose())
+    volume = next(
+        volume
+        for volume in compose["services"]["api"]["volumes"]
+        if isinstance(volume, dict) and volume.get("target") == "/app/skill-sources"
+    )
+    volume.pop("bind", None)
+
+    assert ("api", volume["source"]) in _long_bind_missing_create_host_path(compose)
+
+
