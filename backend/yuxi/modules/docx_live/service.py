@@ -53,7 +53,7 @@ class SessionService:
         title: str = "",
         created_by: str = "",
         thread_id: str = "",
-    ) -> "SessionService":
+    ) -> SessionService:
         """基于现有 docx 建会话；文件不存在时新建空文档。"""
         path = Path(source_path)
         content = path.read_bytes() if path.is_file() else _blank_docx()

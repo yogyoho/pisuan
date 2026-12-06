@@ -217,7 +217,7 @@ def docx_replace_paragraph(
     """按段落索引替换整段文字。"""
     try:
         session_id = _ensure_session(runtime)
-        result = SessionService(session_id).apply("replace_paragraph", {"index": index, "text": text})
+        SessionService(session_id).apply("replace_paragraph", {"index": index, "text": text})
     except DocxLiveError as exc:
         return Command(update={"messages": [ToolMessage(content=f"替换失败：{exc}", tool_call_id=tool_call_id)]})
     except Exception as exc:  # noqa: BLE001

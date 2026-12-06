@@ -23,7 +23,8 @@ _BLOCK_TAGS = {1: "h1", 2: "h2", 3: "h3", 4: "h4", 5: "h5", 6: "h6"}
 
 STYLE = """
 body{margin:0;background:#fff}
-.eia-doc{font-family:"FangSong","仿宋","SimSun",serif;font-size:16px;line-height:1.9;color:#000;background:#fff;padding:32px 40px;width:100%;box-sizing:border-box}
+.eia-doc{font-family:"FangSong","仿宋","SimSun",serif;font-size:16px;line-height:1.9;color:#000;background:#fff;
+padding:32px 40px;width:100%;box-sizing:border-box}
 .eia-doc h1{font-size:22px;font-weight:700;text-align:center;margin:28px 0 18px;line-height:1.5}
 .eia-doc h2{font-size:18px;font-weight:700;margin:22px 0 12px}
 .eia-doc h3{font-size:16px;font-weight:700;margin:18px 0 10px}
@@ -38,12 +39,16 @@ body{margin:0;background:#fff}
 .eia-doc [data-p]{position:relative;outline:none;border-radius:2px;transition:background .15s}
 .eia-doc [data-p]:hover{background:#f7fafd}
 .eia-doc [data-p]:focus{background:#eef5ff;box-shadow:inset 3px 0 0 #1677ff}
-.eia-doc .eia-editbtn{position:absolute;right:2px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;background:#fff;border:1px solid #d9d9d9;border-radius:4px;font-size:11px;line-height:1;padding:3px 7px;cursor:pointer;color:#8c8c8c;transition:opacity .12s;font-family:system-ui,-apple-system,sans-serif}
+.eia-doc .eia-editbtn{position:absolute;right:2px;top:50%;transform:translateY(-50%);opacity:0;pointer-events:none;
+background:#fff;border:1px solid #d9d9d9;border-radius:4px;font-size:11px;line-height:1;padding:3px 7px;cursor:pointer;
+color:#8c8c8c;transition:opacity .12s;font-family:system-ui,-apple-system,sans-serif}
 .eia-doc [data-p]:hover .eia-editbtn{opacity:1;pointer-events:auto}
 .eia-doc .eia-editbtn:hover{color:#1677ff;border-color:#1677ff}
 .eia-doc .eia-conflictflash{animation:eia-conflict 2.6s ease-out}
 @keyframes eia-conflict{0%,35%{background:#fff1b8;box-shadow:inset 3px 0 0 #faad14}100%{background:transparent}}
-.eia-conflictbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:120;background:#fffbe6;border:1px solid #ffe58f;border-radius:6px;padding:6px 14px;font-size:12px;color:#ad6800;box-shadow:0 4px 12px rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}
+.eia-conflictbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:120;background:#fffbe6;
+border:1px solid #ffe58f;border-radius:6px;padding:6px 14px;font-size:12px;color:#ad6800;
+box-shadow:0 4px 12px rgba(0,0,0,.14);font-family:system-ui,-apple-system,sans-serif}
 """
 
 

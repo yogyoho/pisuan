@@ -24,7 +24,6 @@ from yuxi.modules.domain_factory.services.domain_factory_region import (
     KB_ATTRIBUTION_MODES,
     VALID_SCOPES,
     apply_min_permissive,
-    attribution_scope_key,
     derive_template_region,
     domain_factory_file_ids,
     extract_fact_signal,
@@ -1739,7 +1738,8 @@ class DomainFactoryService:
     }
 
     def classify_paragraphs(self, paragraphs: list[dict]) -> list[dict]:
-        """段落分类（CLASSIFY 阶段）：分为 heading/table/figure/formula/legal_reference + prose 散文回退（spec-W1 收敛，原 parameter/narrative 双轨合并；参数信号降级为 classify_tags），并附加子类型标签
+        """段落分类（CLASSIFY 阶段）：分为 heading/table/figure/formula/legal_reference +
+        prose 散文回退（spec-W1 收敛，原 parameter/narrative 双轨合并；参数信号降级为 classify_tags），并附加子类型标签
 
         [pisuan-custom] P0-4 停机 list 分类：解析层逐行切段使多行列表规则永不触发，恒为 0 产出且无消费者；
         行内枚举（如"（1）（2）"）由泛化阶段正常吸收。"""
@@ -2057,7 +2057,11 @@ class DomainFactoryService:
                 response = await fn(image_url, self.FIGURE_ANALYSIS_PROMPT)
             else:
                 # 降级：用文本模型描述图片 URL
-                prompt = f"根据以下图片 URL 所在的报告上下文，推断图片类型。\nURL: {image_url}\n章节: {para.get('title', '')}\n{self.FIGURE_ANALYSIS_PROMPT}\n\n注意：你无法看到图片，请根据上下文推断。"
+                prompt = (
+                    f"根据以下图片 URL 所在的报告上下文，推断图片类型。\nURL: {image_url}"
+                    f"\n章节: {para.get('title', '')}\n{self.FIGURE_ANALYSIS_PROMPT}"
+                    "\n\n注意：你无法看到图片，请根据上下文推断。"
+                )
                 response = await model.call(prompt)
 
             text = response.content if hasattr(response, "content") else str(response)
@@ -2138,7 +2142,6 @@ class DomainFactoryService:
         ]
 
         # 确定引用层级
-        section_path = para.get("section_path", [])
         title = para.get("title", "")
         parent_title = para.get("parent_title", "")
         scope = "project"
@@ -2569,17 +2572,17 @@ class DomainFactoryService:
         return count
 
     def _is_markdown_table(self, text: str) -> bool:
-        lines = [l.strip() for l in text.split("\n") if l.strip()]
-        table_lines = [l for l in lines if l.startswith("|") and l.endswith("|")]
+        lines = [line.strip() for line in text.split("\n") if line.strip()]
+        table_lines = [line for line in lines if line.startswith("|") and line.endswith("|")]
         return len(table_lines) >= 2
 
     def _extract_markdown_table_schema(self, content: str, para: dict) -> dict | None:
         """从 Markdown 表格提取 schema"""
         import re as _re
 
-        lines = [l.strip() for l in content.split("\n") if l.strip()]
+        lines = [line.strip() for line in content.split("\n") if line.strip()]
         separator_pat = _re.compile(r"^\|[:\-]+\|[:\-]*\|$")
-        data_lines = [l for l in lines if not separator_pat.match(l)]
+        data_lines = [line for line in lines if not separator_pat.match(line)]
 
         if not data_lines:
             return None
@@ -5341,7 +5344,7 @@ class DomainFactoryService:
   "overview": "2-3 句：本章概述",
   "key_points": ["要点1", "要点2", "要点3-5个"],
   "writing_hints": "本章专属写作提示（如：先列现状值再列标准值；用表格呈现监测点位）",
-  "extraction_regex": "用于从报告 markdown 中定位本章标题行的正则字符串。需兼容编号变体(如 5.2.3 / 5.2.3. )并覆盖标题核心词。例：章节'地下水环境影响预测' → ^\\\\d+(\\\\.\\\\d+)*\\\\s*地下水.*影响预测。只输出正则本体(JSON字符串,反斜杠需转义),不要分隔符或解释"
+  "extraction_regex": "定位报告 markdown 中本章标题行的正则。兼容编号变体并覆盖标题核心词。只输出正则本体，反斜杠须转义"
 }}
 """
 

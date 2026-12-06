@@ -82,7 +82,7 @@ class SessionMeta:
         }
 
     @classmethod
-    def from_dict(cls, payload: dict) -> "SessionMeta":
+    def from_dict(cls, payload: dict) -> SessionMeta:
         return cls(
             session_id=str(payload["session_id"]),
             doc_path=str(payload["doc_path"]),

@@ -15,7 +15,6 @@ import io
 import re
 
 from docx import Document
-from docx.oxml.ns import qn
 from docx.shared import Pt
 
 HEADING_STYLE_RE = re.compile(r"^(?:Heading|标题)\s*(\d+)$", re.IGNORECASE)
