@@ -87,11 +87,39 @@ paddleocr_api_opts = Option(
     },
 )
 
+# [pisuan-custom] 本地部署（llama.cpp GGUF）的独立配置，0.7 线迁移。
+paddleocr_vl_local_opts = Option(
+    key="paddleocr_vl_local_opts",
+    name="PaddleOCR-VL 本地服务",
+    description="配置自部署 PaddleOCR-VL（llama.cpp OpenAI 兼容）服务地址与模型名。",
+    params={
+        "fields": [
+            {
+                "key": "base_url",
+                "label": "服务地址",
+                "type": "url",
+                "environment": "PADDLEOCR_VL_LOCAL_BASE_URL",
+                "placeholder": "http://host.docker.internal:8111/v1",
+                "help": "留空时读取 PADDLEOCR_VL_LOCAL_BASE_URL。容器内访问宿主服务用 host.docker.internal。",
+            },
+            {
+                "key": "model",
+                "label": "模型名",
+                "type": "string",
+                "environment": "PADDLEOCR_VL_LOCAL_MODEL",
+                "default": "PaddleOCR-VL-1.6-GGUF.gguf",
+                "help": "留空时读取 PADDLEOCR_VL_LOCAL_MODEL。",
+            },
+        ]
+    },
+)
+
 OCR_ENGINE_OPTIONS = {
     "mineru_ocr": mineru_ocr_host_opts,
     "mineru_official": mineru_official_api_opts,
     "paddleocr_vl_1_6": paddleocr_api_opts,
     "paddleocr_pp_ocrv6": paddleocr_api_opts,
     "paddleocr_pp_structure_v3": paddleocr_api_opts,
+    "paddleocr_vl_local": paddleocr_vl_local_opts,
 }
 DOCUMENT_OPTIONS = tuple({option.key: option for option in OCR_ENGINE_OPTIONS.values()}.values())

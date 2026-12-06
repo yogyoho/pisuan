@@ -101,6 +101,14 @@ ENGINE_SPECS = {
         module_path="yuxi.infrastructure.document_parsing.engines.paddleocr_api",
         class_name="PaddleOCRPPStructureV3Parser",
     ),
+    # [pisuan-custom] 本地部署（llama.cpp GGUF，宿主 OpenAI 兼容服务），0.7 线迁移
+    "paddleocr_vl_local": EngineSpec(
+        service_name="paddleocr_vl_local",
+        display_name="PaddleOCR-VL 本地部署",
+        supported_extensions=_STANDARD_OCR_EXTENSIONS,
+        module_path="yuxi.infrastructure.document_parsing.engines.paddleocr_vl_local",
+        class_name="PaddleOCRVLLocalParser",
+    ),
 }
 
 

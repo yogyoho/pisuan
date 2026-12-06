@@ -648,27 +648,31 @@ class DomainFactoryService:
             raise ValueError(f"任务 {task_id} 没有存储路径")
 
         # 解析文档为 Markdown 和 HTML
-        # [pisuan-custom] 走 ocr_service.parse_document 标准入口（唯一业务解析入口，
-        # 负责解析系统默认 OCR 引擎与构造参数）；unified.parse_source_to_markdown
-        # 绕过配置解析，OCR 引擎配置中心(#843)后会直接报错。
-        from yuxi.knowledge.parser.unified import _markdown_to_html
-        from yuxi.services.ocr_service import parse_document
+        # [pisuan-custom] 走 documents.service.parse 标准入口（唯一业务解析入口，
+        # 负责解析系统默认 OCR 引擎与构造参数）；0.7 线的 ocr_service.parse_document /
+        # unified.parse_source_to_markdown 在上游 0.8 已不存在。
+        import tempfile
+
+        from yuxi.modules.documents.service import parse as parse_document
+        from yuxi.modules.domain_factory.document_text import markdown_to_html
 
         parse_params = {"image_proxy_route": "domain_factory"}
+
+        async def _parse_to_markdown(path: str) -> str:
+            with tempfile.TemporaryDirectory(prefix="etl-parse-") as directory:
+                result = await parse_document(path, Path(directory) / "parsed", parse_params)
+                return result.markdown_path.read_text(encoding="utf-8")
+
         try:
-            raw_markdown = await parse_document(file_path, params=parse_params)
+            raw_markdown = await _parse_to_markdown(file_path)
         except Exception as parse_error:  # noqa: BLE001
             # [pisuan-custom] bug-355 守卫：docx 病态文件诊断 + 悬空关系项修复重试（恰一次）
             from yuxi.modules.domain_factory.services.docx_guard import guarded_reparse
 
-            raw_markdown = await guarded_reparse(
-                file_path,
-                parse_error,
-                lambda path: parse_document(path, params=parse_params),
-            )
+            raw_markdown = await guarded_reparse(file_path, parse_error, _parse_to_markdown)
         raw_html = None  # HTML 格式，表格以 HTML 保存
         try:
-            raw_html = _markdown_to_html(raw_markdown)
+            raw_html = markdown_to_html(raw_markdown)
         except Exception as e:  # noqa: BLE001
             logger.warning(f"Markdown 转 HTML 失败，ETL 将回退 Markdown 表格: {e}")
         logger.info(f"文档解析完成，Markdown: {len(raw_markdown)} 字符, HTML: {len(raw_html or '')} 字符")
