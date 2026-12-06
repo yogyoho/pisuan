@@ -10,9 +10,12 @@ COPY --from=node:24-slim /usr/local/share /usr/local/share
 WORKDIR /app
 
 # 环境变量设置
+# [pisuan-custom] 部署镜像补丁：本机直连 PyPI 慢易超时，走 aliyun 镜像并放宽 uv 下载超时
 ENV TZ=Asia/Shanghai \
     UV_PROJECT_ENVIRONMENT="/usr/local" \
     UV_COMPILE_BYTECODE=1 \
+    UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple/ \
+    UV_HTTP_TIMEOUT=600 \
     DEBIAN_FRONTEND=noninteractive
 
 # 设置 npm 镜像源，为 MCP 和 Skills 安装依赖
