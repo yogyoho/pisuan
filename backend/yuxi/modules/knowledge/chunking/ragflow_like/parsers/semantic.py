@@ -179,6 +179,11 @@ def _iter_html_table_parts(node: Tag) -> Iterator[Tag | NavigableString]:
             yield child
 
 
+# [pisuan-custom] Milvus collection varchar 上限按 UTF-8 字节计（65535 字节，中文约 3 字节/字）；
+# 标题头另占少量字节，留出余量（0.7 线行为）。超限的保型元素降级为带元素名的切分块。
+_SPECIAL_ELEMENT_BYTE_CAP = 60000
+
+
 def _flush_content(
     result: list[str],
     current_content: list[str],
@@ -210,15 +215,17 @@ def _flush_content(
     title_path = get_title_path(title_stack)
     base_header = f"{'#' * level} {title_path}" if title_path else "#" * level
 
-    if special_element:
-        # 保型元素（表格、图注、公式）不细分，元素名直接并入头
+    # [pisuan-custom] 保型元素（表格、图注、公式）不细分，元素名直接并入头；
+    # 超字节上限时降级为下面的切分分支，避免超 Milvus varchar 上限入库失败。
+    if special_element and len(content.encode("utf-8")) <= _SPECIAL_ELEMENT_BYTE_CAP:
         header = f"{base_header}|{special_element}" if title_path else f"{'#' * level} {special_element}"
         result.extend([header, content, _CHUNK_SEPARATOR])
     elif count_tokens(content) > max_length:
         chunks = split_text_by_length_and_newline(content, max_length, embed_fn=embed_fn, token_count_fn=count_tokens)
         cursor = 0
         for idx, chunk in enumerate(chunks, 1):
-            header = f"{base_header}|Part {idx}"
+            # [pisuan-custom] 切分块头保留保型元素名（0.7 线行为）
+            header = f"{base_header}|{special_element}|Part {idx}" if special_element else f"{base_header}|Part {idx}"
             if isinstance(content, SourceText):
                 located, cursor = content.map_fragment(chunk, cursor)
                 if not any(position >= 0 for position in located.source_positions):
@@ -229,7 +236,8 @@ def _flush_content(
                 located = LocatedText(chunk, source_range) if source_range else chunk
             result.extend([header, located, _CHUNK_SEPARATOR])
     else:
-        result.append(base_header)
+        # [pisuan-custom] 普通直出的头保留保型元素名（0.7 线行为）
+        result.append(f"{base_header}|{special_element}" if special_element else base_header)
         result.append("")
         result.extend([content, _CHUNK_SEPARATOR])
 
