@@ -39,6 +39,7 @@ SKIP_SUFFIXES = (".egg-info",)  # 路径组件以此结尾即跳过（构建产�
 # 不在 lookbehind [\w.\-] 内, 上游指称依然安全
 STRUCTURAL_RULES = [
     (r"YUXI_(?=[A-Z0-9_])", "PISUAN_"),  # 环境变量名 YUXI_API_PORT 等
+    (r"YUXI_(?=[\"'])", "PISUAN_"),  # 引号内环境前缀 token: startswith("YUXI_") 等
     (r"(?<![\w.\-])yuxi(?=[./_\-])", "pisuan"),  # yuxi. yuxi/ yuxi_ yuxi-
     (r"Yuxi(?=[A-Z0-9])", "Pisuan"),  # 嵌入大写: YuxiWorker → PisuanWorker
     (r"(?<=[\w.\-])yuxi", "pisuan"),  # 标识符嵌入: _yuxi_ .yuxi/ x-yuxi-uid

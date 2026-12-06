@@ -31,6 +31,16 @@ class RewriteTextTest(unittest.TestCase):
         )
         self.assertEqual(n, 3)
 
+    def test_quoted_env_prefix_token(self):
+        """引号内环境前缀 token（startswith 列表等）: 前瞻到引号边界也要改写。
+
+        0.8 重 derive 时发现的真实漏改：test_resource_boundaries.py 的
+        startswith(("CUBE_", "YUXI_", ...)) —— YUXI_ 后跟引号时旧前瞻失效，
+        改名后测试剥离环境变量的意图落空。
+        """
+        text, _ = rewrite_text('env = {k: v for k, v in os.environ.items() if not k.startswith(("CUBE_", "YUXI_", "SANDBOX_"))}\n')
+        self.assertIn('startswith(("CUBE_", "PISUAN_", "SANDBOX_"))', text)
+
     def test_bare_and_brand(self):
         text, _ = rewrite_text('X = "yuxi"\n# Yuxi 是一个知识库平台\n')
         self.assertEqual(text, 'X = "pisuan"\n# Pisuan 是一个知识库平台\n')
