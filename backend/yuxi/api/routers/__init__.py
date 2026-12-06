@@ -12,6 +12,7 @@ from yuxi.api.routers.background_jobs import background_jobs
 from yuxi.api.routers.dashboard import dashboard as dashboard_routes
 from yuxi.api.routers.domain_factory.domain_entity_builder_router import domain_entity_builder
 from yuxi.api.routers.domain_factory.domain_factory_router import domain_factory
+from yuxi.api.routers.domain_factory.regulation_library_router import regulation_library
 from yuxi.api.routers.extensions.devices import devices
 from yuxi.api.routers.extensions.mcp import mcp
 from yuxi.api.routers.extensions.skills import skills, user_skills
@@ -73,6 +74,7 @@ router.include_router(mention_router)  # /api/mention/* 提及文件搜索接口
 # [pisuan-custom] 领域知识工厂 / 环评业务接口（领域扩展，上游无）。
 router.include_router(domain_factory)  # /api/domain-factory/* 知识工厂 ETL、环评文件库与各环评数据 tab
 router.include_router(domain_entity_builder)  # /api/domain-entity-builder/* 领域实体 Schema 构建
+router.include_router(regulation_library)  # /api/regulation-library/* 标准规范库加工
 
 if knowledge_enabled():
     router.include_router(public_knowledge_router)

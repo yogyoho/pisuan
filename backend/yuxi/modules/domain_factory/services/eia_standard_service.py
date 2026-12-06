@@ -18,7 +18,6 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text as sql_text
-from yuxi.extensions.regulation_library.models import ensure_schema
 
 from yuxi.infrastructure.observability.logging import logger
 from yuxi.infrastructure.postgres.manager import pg_manager
@@ -369,7 +368,6 @@ class EiaStandardService:
 
     async def save_limit_rows(self, table_key: str, rows: Any, username: str) -> dict[str, Any]:
         """限值行整表替换落 standard_indicators（born-verified 权威行；事务内删旧插新）。"""
-        await ensure_schema()  # fresh DB 首写守卫（评审折入：与 enrichment 各写入口同纪律）
         validated = _validate_limit_rows(table_key, rows)
         doc = await run_in_threadpool(_load_standards_index)
         code_ref = (doc.get("limit_tables", {}).get(table_key) or {}).get("code_ref") or table_key

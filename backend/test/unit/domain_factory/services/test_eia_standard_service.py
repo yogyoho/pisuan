@@ -1,0 +1,132 @@
+"""eia_standard_service 纯函数单测：核实载荷校验（action 白名单、note 类型、未知字段拒收）+ 引用码归一。
+
+P1 合流后本文件收敛为纯函数校验 + 注册表露出服务方法（tmp 最小 standards_index，
+不触真实文件、零真库写）；save/list_limit_tables 的 born-verified 权威层契约见
+test/unit/services/test_eia_standard_save_rows.py 与 test_eia_standard_list_limits.py。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from yuxi.modules.domain_factory.services import eia_standard_service
+from yuxi.modules.domain_factory.services.eia_standard_service import _norm_std, _validate_limit_rows, _validate_review
+
+
+def test_validate_review_accepts_confirm():
+    assert _validate_review({"action": "confirm"}) is None
+    assert _validate_review({"action": "confirm", "note": "已对照标准原文"}) is None
+
+
+def test_validate_review_rejects_bad_action():
+    for bad in ("reject", "Confirm", "", None):
+        with pytest.raises(ValueError, match="action"):
+            _validate_review({"action": bad})
+    with pytest.raises(ValueError, match="action"):
+        _validate_review({})
+
+
+def test_validate_review_rejects_unknown_fields():
+    with pytest.raises(ValueError, match="未知核实字段"):
+        _validate_review({"action": "confirm", "tier": "emission_limit"})
+
+
+def test_validate_review_rejects_non_string_note():
+    with pytest.raises(ValueError, match="note"):
+        _validate_review({"action": "confirm", "note": 123})
+
+
+def test_norm_std_absorbs_citation_noise():
+    """语料引用码噪声归一：空格/连字符/破折号/斜杠差异不改变同一性。"""
+    base = _norm_std("GB 15618-2018")
+    assert base == _norm_std("GB/15618-2018")
+    assert base == _norm_std("GB15618—2018")
+    assert base == _norm_std("gb 15618 - 2018")
+    assert base == _norm_std("GB–15618–2018")
+
+
+# ── 限值行载荷校验 / 新表入册（tmp 文件，零真库写）─────────────────
+
+
+def _noise_row():
+    return {"category": "2 类", "day": 50, "night": 40, "unit": "dB(A)"}
+
+
+def _write_min_index(tmp_path, limit_tables):
+    doc = {
+        "standards": [{"code": "GB 3096-2008", "title": "声环境质量标准"}],
+        "limit_tables": limit_tables,
+    }
+    p = tmp_path / "standards_index.json"
+    p.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+    return p
+
+
+def test_validate_limit_rows_normalizes_noise_row():
+    out = _validate_limit_rows("gb3096_zone_limits", [_noise_row()])
+    assert out == [_noise_row()]
+
+
+def test_validate_limit_rows_rejects_unknown_table():
+    with pytest.raises(KeyError):
+        _validate_limit_rows("nonexistent_table", [_noise_row()])
+
+
+def test_validate_limit_rows_rejects_empty_and_non_list():
+    for bad in ([], None, "rows"):
+        with pytest.raises(ValueError):
+            _validate_limit_rows("gb3096_zone_limits", bad)
+
+
+def test_validate_limit_rows_rejects_unknown_field():
+    row = {**_noise_row(), "origin": "sample_verbatim(x)"}
+    with pytest.raises(ValueError, match="未知限值字段"):
+        _validate_limit_rows("gb3096_zone_limits", [row])
+
+
+def test_validate_limit_rows_rejects_missing_required():
+    row = {"category": "2 类", "day": 50, "unit": "dB(A)"}
+    with pytest.raises(ValueError, match="night"):
+        _validate_limit_rows("gb3096_zone_limits", [row])
+
+
+def test_validate_limit_rows_rejects_non_numeric():
+    row = {**_noise_row(), "day": "50"}
+    with pytest.raises(ValueError, match="数值"):
+        _validate_limit_rows("gb3096_zone_limits", [row])
+
+
+def test_validate_limit_rows_rejects_blank_string():
+    row = {**_noise_row(), "category": "  "}
+    with pytest.raises(ValueError, match="category"):
+        _validate_limit_rows("gb3096_zone_limits", [row])
+
+
+def test_list_limit_tables_exposes_registry_new_table(monkeypatch, tmp_path):
+    """新表入册通道：DB 注册表条目露出为新键（source=db_registry）并并入 schemas。"""
+    monkeypatch.setattr(eia_standard_service, "STANDARDS_INDEX_PATH", _write_min_index(tmp_path, {}))
+
+    async def _no_expert_rows(self):
+        return []
+
+    async def _registry(self):
+        return [
+            SimpleNamespace(
+                table_key="gb8978_emission_limits",
+                code="GB 8978-1996",
+                desc="污水综合排放标准",
+                columns_schema={"pollutant": {"label": "污染物", "type": "str", "required": True}},
+            )
+        ]
+
+    monkeypatch.setattr(eia_standard_service.EiaStandardService, "list_expert_rows", _no_expert_rows)
+    monkeypatch.setattr(eia_standard_service.EiaStandardRepository, "list_registry", _registry)
+    out = asyncio.run(eia_standard_service.EiaStandardService().list_limit_tables())
+    t = out["limit_tables"]["gb8978_emission_limits"]
+    assert t["source"] == "db_registry" and t["code_ref"] == "GB 8978-1996"
+    assert t["needs_verification"] is True and t["rows"] == []
+    assert out["schemas"]["gb8978_emission_limits"]["pollutant"]["type"] == "str"

@@ -1002,3 +1002,43 @@ async def lookup_regional_fact(
         "total": len(facts),
         "note": "仅含归属管理已核实（confirmed）的区域事实，引用时标注 source_ref；draft/retired 不对外",
     }
+
+
+LOOKUP_STANDARD_INDICATOR_DESCRIPTION = """
+查标准规范库的限值指标（standard_indicators，由"标准规范库加工"富化产出）。
+给定污染物名（如 SO2/NO2/TSP/颗粒物）+ 可选文档编号（如 GB 3095-2012），返回匹配的限值行：
+[{doc_code, unit_no, pollutant, metric, limit_value, unit, condition, category, period}]。
+其中 category 为适用档位（如 III类/2类区/现有企业），period 为时间周期（如 年平均/24小时/昼间），无则为空串。
+写污染物浓度/排放标准相关章节时用此工具拿权威限值，不要凭记忆编造。
+"""
+
+
+@tool(
+    category="builtin",
+    tags=["知识工厂", "标准规范"],
+    display_name="查标准限值",
+    description=LOOKUP_STANDARD_INDICATOR_DESCRIPTION,
+)
+async def lookup_standard_indicator(pollutant: str, doc_code: str | None = None) -> dict:
+    """从标准规范库查污染物的限值指标。"""
+    pollutant = (pollutant or "").strip()
+    if not pollutant:
+        return {"error": "pollutant 必填（如 SO2/NO2/TSP）"}
+    # 延迟导入：法规库服务会带起模型适配与知识库运行时，不该在工具注册时加载
+    from yuxi.modules.domain_factory.regulation_library.enrichment_service import query_indicators
+
+    try:
+        rows = await query_indicators(doc_code=doc_code or None, pollutant=pollutant)
+    except Exception as e:
+        logger.warning(f"[regulation] lookup_standard_indicator 查询失败 {pollutant}/{doc_code}: {e}")
+        return {"matched": [], "error": f"查询失败: {e}"}
+    if not rows:
+        return {
+            "matched": [],
+            "hint": f"未找到 {pollutant} 的限值记录（doc_code={doc_code or '全部'}），可能该规范未加工入库；可用 query_kb 检索原文",
+        }
+    return {
+        "matched": rows[:20],
+        "count": len(rows),
+        "note": "限值来自标准规范库富化结果，引用时标注 doc_code + unit_no",
+    }

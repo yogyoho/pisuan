@@ -130,6 +130,26 @@ JOB_DEFINITIONS.update(
             ),
             JobDefinition("eia_corpus_push", "yuxi.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_push"),
             JobDefinition("eia_corpus_process", "yuxi.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_process"),
+            # 法规库（标准规范库加工）。0.7 线的 regulation_enrich / regulation_pdf_direct_extract 另有取消钩子
+            # （cancel_*）；上游 0.8 的取消路径复用失败钩子，取消收敛已并入各自的 fail_*（按作业记录上的
+            # 取消标记分流，见 enrichment_worker.fail_regulation_enrich）。
+            JobDefinition(
+                "regulation_enrich",
+                "yuxi.modules.domain_factory.regulation_library.enrichment_worker",
+                "run_regulation_enrich",
+                failure_function="fail_regulation_enrich",
+            ),
+            JobDefinition(
+                "limits_materialize",
+                "yuxi.modules.domain_factory.regulation_library.limits_export_service",
+                "run_limits_materialize",
+            ),
+            JobDefinition(
+                "regulation_pdf_direct_extract",
+                "yuxi.modules.domain_factory.regulation_library.pdf_direct_worker",
+                "run_pdf_direct_extract",
+                failure_function="fail_pdf_direct_extract",
+            ),
         )
     }
 )

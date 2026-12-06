@@ -27,6 +27,8 @@ MODEL_MODULES = (
     # [pisuan-custom] 领域知识工厂 / 环评业务域（29 张表）
     "yuxi.modules.domain_factory.models.domain_factory",
     "yuxi.modules.domain_factory.models.domain_entity",
+    # [pisuan-custom] 法规库（标准规范库加工，13 张表）
+    "yuxi.modules.domain_factory.models.regulation_library",
 )
 
 

@@ -15,7 +15,6 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text as sql_text
-from yuxi.extensions.regulation_library.models import ensure_schema
 
 from yuxi.infrastructure.observability.logging import logger
 from yuxi.infrastructure.postgres.manager import pg_manager
@@ -209,7 +208,6 @@ class EiaLimitExtractService:
             target = dict(row_json) if action == "edited" else dict(row.row_json or {})
             normalized = _normalize_row_json(target)
             # 转正 = born-verified 权威行按 page_row_id 幂等追加（裁决逐行触发，不能整表替换）
-            await ensure_schema()
             async with pg_manager.get_async_session_context() as session:
                 doc = await run_in_threadpool(_load_standards_index)
                 code_ref = (doc.get("limit_tables", {}).get(row.table_key) or {}).get("code_ref") or row.table_key
@@ -280,7 +278,7 @@ class EiaLimitExtractService:
         from yuxi.modules.domain_factory.services.eia_meta_service import _load_corpus_meta
 
         meta = await run_in_threadpool(_load_corpus_meta)
-        from yuxi.extensions.regulation_library.enrichment_service import distinct_doc_codes
+        from yuxi.modules.domain_factory.regulation_library.enrichment_service import distinct_doc_codes
 
         covered = await distinct_doc_codes()
         candidates = diff_source_candidates(aggregate_cited_codes(meta), covered)
