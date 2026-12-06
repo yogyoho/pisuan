@@ -231,7 +231,24 @@ def test_shipping_plugins_own_runtime_dependencies():
     from yuxi.modules.extensions.plugins.registry import get_plugin, get_plugins
 
     found = {spec["slug"]: spec for spec in skill_service.list_builtin_skill_specs()}
-    assert set(found) == {"image-gen", "deep-research", "knowledge-base", "mysql-reporter", "chat-widgets", "abridge"}
+    # [pisuan-custom] 上游自带 6 个 + 领域扩展 7 个（coal-eia-writer / coal-eia-chapter-writer /
+    # coal-eia-reviewer / compliance-checker / slot-filler / template-recommender / html-preview）。
+    # 新增内置技能时此清单同步扩展。
+    assert set(found) == {
+        "image-gen",
+        "deep-research",
+        "knowledge-base",
+        "mysql-reporter",
+        "chat-widgets",
+        "abridge",
+        "coal-eia-writer",
+        "coal-eia-chapter-writer",
+        "coal-eia-reviewer",
+        "compliance-checker",
+        "slot-filler",
+        "template-recommender",
+        "html-preview",
+    }
     for spec in found.values():
         assert not {"tool_dependencies", "mcp_dependencies", "skill_dependencies"}.intersection(spec)
     assert get_plugin("knowledge-base").mcp_slugs() == ("knowledge",)

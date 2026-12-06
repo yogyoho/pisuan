@@ -1,0 +1,114 @@
+{
+ "doc_code": "GB15618-2018",
+ "doc_name": "《土壤环境质量 农用地土壤污染风险管控标准（试行）》GB 15618-2018.pdf",
+ "generated_at": "2026-11-27T14:31:18+00:00",
+ "sources": [
+  "pdf_direct"
+ ],
+ "rows": [
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.3,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "其他, pH≤5.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  },
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.3,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "其他, 5.5<pH≤6.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  },
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.3,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "其他, 6.5<pH≤7.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  },
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.3,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "水田, pH≤5.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  },
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.4,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "水田, 5.5<pH≤6.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  },
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.6,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "其他, pH>7.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  },
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.6,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "水田, 6.5<pH≤7.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  },
+  {
+   "unit_no": "表1",
+   "pollutant": "镉",
+   "metric": "农用地土壤污染风险筛选值",
+   "limit_value": 0.8,
+   "unit": "mg/kg",
+   "condition": "风险筛选值，限值≤",
+   "category": "水田, pH>7.5",
+   "period": "",
+   "source": "pdf_direct",
+   "review_state": "published",
+   "verified_by": "admin"
+  }
+ ]
+}
