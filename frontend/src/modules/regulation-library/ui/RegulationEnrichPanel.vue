@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { regulationApi } from './regulation_api'
+import { regulationApi } from '@/modules/regulation-library/model/regulation_api'
 import { databaseApi } from '@/apis/knowledge_api'
 
 const visible = defineModel('open', { type: Boolean, default: false })
