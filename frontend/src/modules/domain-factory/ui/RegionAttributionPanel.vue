@@ -67,4 +67,4 @@ watch(activeSub, (sub) => {
 /* 公共配方（page-head/seg/card）在 factory-core/factory-ui.less，本页无额外形状 */
 </style>
 
-<style lang="less" src="../factory-core/factory-ui.less"></style>
+<style lang="less" src="@/modules/factory-core/ui/factory-ui.less"></style>

@@ -251,4 +251,4 @@ defineExpose({ refresh: fetchBoard })
 }
 </style>
 
-<style lang="less" src="../factory-core/factory-ui.less"></style>
+<style lang="less" src="@/modules/factory-core/ui/factory-ui.less"></style>
