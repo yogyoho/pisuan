@@ -213,19 +213,26 @@ async def delete_session_hard(*, db: AsyncSession, scope: ActorScope, thread_id:
     input_ids = [str(row) for row in (await db.execute(_in("SELECT id FROM agent_inputs WHERE thread_id IN :ids"), {"ids": member_thread_ids})).scalars()]
     message_ids = [row for row in (await db.execute(_in("SELECT id FROM messages WHERE session_record_id IN :ids"), {"ids": session_ids})).scalars()]
 
+    async def _delete_in(stmt: str, ids: list) -> None:
+        # 空集合跳过：SQLAlchemy 空 expanding IN 渲染 IN (NULL)，asyncpg 会按
+        # 整数绑定 NULL，在 varchar 列上报 "varchar = integer"。
+        if not ids:
+            return
+        await db.execute(_in(stmt), {"ids": ids})
+
     thread_bind = {"ids": member_thread_ids}
-    await db.execute(_in("DELETE FROM session_cooperation_events WHERE tree_root_thread_id IN :ids OR sender_thread_id IN :ids OR recipient_thread_id IN :ids"), thread_bind)
-    await db.execute(_in("DELETE FROM session_cooperation_runtimes WHERE tree_root_thread_id IN :ids"), thread_bind)
-    await db.execute(_in("UPDATE sessions SET created_by_run_id = NULL WHERE id IN :ids"), {"ids": session_ids})
-    await db.execute(_in("DELETE FROM agent_input_receipts WHERE thread_id IN :ids"), thread_bind)
-    await db.execute(_in("DELETE FROM agent_attachments WHERE input_id IN :ids"), {"ids": input_ids})
-    await db.execute(_in("DELETE FROM messages WHERE id IN :ids"), {"ids": message_ids})
-    await db.execute(_in("UPDATE agent_turns SET current_run_id = NULL, result_run_id = NULL WHERE id IN :ids"), {"ids": turn_ids})
-    await db.execute(_in("DELETE FROM agent_inputs WHERE id IN :ids"), {"ids": input_ids})
-    await db.execute(_in("DELETE FROM agent_runs WHERE id IN :ids"), {"ids": run_ids})
-    await db.execute(_in("DELETE FROM agent_turns WHERE id IN :ids"), {"ids": turn_ids})
-    await db.execute(_in("DELETE FROM scheduled_agent_runs WHERE thread_id IN :ids"), thread_bind)
-    await db.execute(_in("DELETE FROM sessions WHERE id IN :ids"), {"ids": session_ids})
+    await _delete_in("DELETE FROM session_cooperation_events WHERE tree_root_thread_id IN :ids OR sender_thread_id IN :ids OR recipient_thread_id IN :ids", member_thread_ids)
+    await _delete_in("DELETE FROM session_cooperation_runtimes WHERE tree_root_thread_id IN :ids", member_thread_ids)
+    await _delete_in("UPDATE sessions SET created_by_run_id = NULL WHERE id IN :ids", session_ids)
+    await _delete_in("DELETE FROM agent_input_receipts WHERE thread_id IN :ids", member_thread_ids)
+    await _delete_in("DELETE FROM agent_attachments WHERE input_id IN :ids", input_ids)
+    await _delete_in("DELETE FROM messages WHERE id IN :ids", message_ids)
+    await _delete_in("UPDATE agent_turns SET current_run_id = NULL, result_run_id = NULL WHERE id IN :ids", turn_ids)
+    await _delete_in("DELETE FROM agent_inputs WHERE id IN :ids", input_ids)
+    await _delete_in("DELETE FROM agent_runs WHERE id IN :ids", run_ids)
+    await _delete_in("DELETE FROM agent_turns WHERE id IN :ids", turn_ids)
+    await _delete_in("DELETE FROM scheduled_agent_runs WHERE thread_id IN :ids", member_thread_ids)
+    await _delete_in("DELETE FROM sessions WHERE id IN :ids", session_ids)
     await db.commit()
 
 
