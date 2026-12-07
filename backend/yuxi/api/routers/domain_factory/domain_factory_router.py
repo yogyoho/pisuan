@@ -1940,3 +1940,128 @@ async def view_eia_dataset(
     except Exception as e:
         logger.error(f"Failed to view eia dataset {key}: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=f"获取数据集视图失败: {str(e)}")
+
+
+# =============================================================================
+# [pisuan-custom] localized 线终态补齐（83b3442d4）：ETL 图片预览 / 大纲模板图谱 /
+# KB 归属模式切换。三个端点在迁移时遗漏（B1 换源后 localized 线又有迭代）。
+# =============================================================================
+
+
+@domain_factory.get("/images/{object_path:path}")
+async def get_domain_factory_image(
+    object_path: str,
+    current_user: User = Depends(get_admin_user),
+):
+    """读取 ETL 解析阶段上传到 MinIO 的图片（领域工厂管理员鉴权）。"""
+    import asyncio
+
+    from yuxi.infrastructure.minio.client import MinIOClient, StorageError, get_minio_client
+
+    if (
+        not object_path.startswith("unknown/kb-images/")
+        or ".." in object_path
+        or "\\" in object_path
+    ):
+        raise HTTPException(status_code=400, detail="非法的领域工厂图片路径")
+
+    minio_client = get_minio_client()
+    try:
+        minio_response = await minio_client.adownload_response(
+            bucket_name=MinIOClient.KB_BUCKETS["images"],
+            object_name=object_path,
+        )
+    except StorageError as error:
+        if "不存在" in str(error):
+            raise HTTPException(status_code=404, detail="图片不存在")
+        logger.error(f"读取领域工厂图片失败 {object_path}: {error}")
+        raise HTTPException(status_code=500, detail="读取图片失败")
+
+    content_type = minio_response.getheader("Content-Type") or "application/octet-stream"
+
+    async def image_stream():
+        try:
+            while True:
+                chunk = await asyncio.to_thread(minio_response.read, 8192)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            minio_response.close()
+            minio_response.release_conn()
+
+    from starlette.responses import StreamingResponse
+
+    return StreamingResponse(
+        image_stream(),
+        media_type=content_type,
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
+@domain_factory.get("/template-graph")
+async def get_template_graph(
+    report_type: str = Query("eia_report"),
+    scope: str = Query("corpus"),
+    attribution: str = Query(""),
+    kb_id: str = Query(""),
+    max_nodes: int = Query(300, ge=1, le=2000),
+    node_types: str = Query(""),
+    search: str = Query(""),
+    focus_id: str = Query(""),
+    focus_depth: int = Query(1, ge=1, le=3),
+    quality_issues: bool = Query(False),
+    current_user: User = Depends(get_admin_user),
+) -> dict[str, Any]:
+    """返回大纲模板图谱的只读投影（std 种子 / 语料归属分区，支持搜索/聚焦/类型过滤/质量检查）。"""
+    try:
+        from yuxi.modules.domain_factory.services.graph_query_service import GraphQueryService
+
+        svc = GraphQueryService()
+        try:
+            return await svc.get_template_graph(
+                GENERAL_DOMAIN_CODE,
+                report_type,
+                scope=scope,
+                attribution=attribution,
+                kb_id=kb_id,
+                max_nodes=max_nodes,
+                node_types=node_types,
+                search=search,
+                focus_id=focus_id,
+                focus_depth=focus_depth,
+                quality_issues=quality_issues,
+            )
+        finally:
+            svc.close()
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to get template graph: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"模板图谱查询失败: {str(e)}")
+
+
+@domain_factory.put("/kb-attributions/{kb_id}/mode")
+async def set_kb_attribution_mode(
+    kb_id: str,
+    payload: dict[str, Any] = Body({}),
+    current_user: User = Depends(get_admin_user),
+) -> dict[str, Any]:
+    """把知识库设为共享模板库（shared）或恢复为一库一归属（bound）。
+
+    共享模板库：接纳任意矿区的样例，模板/大纲/图谱统一落空归属，跨区共用一套。
+    """
+    try:
+        service = get_domain_factory_service()
+        result = await service.set_kb_attribution_mode(kb_id, payload.get("mode"))
+        if result.get("error"):
+            # 模式冲突是业务状态不允许，不是请求格式错误。
+            raise HTTPException(status_code=409, detail=result["error"])
+        return result
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Failed to set KB attribution mode: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"设置知识库归属模式失败: {str(e)}")
