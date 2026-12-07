@@ -6,7 +6,7 @@ import DOMPurify from 'dompurify'
 import { copyTextToClipboard } from '@/shared/lib/clipboard'
 import { ArrowRight, CircleHelp, Download, Info, RefreshCw, ShieldCheck } from '@lucide/vue'
 import { regulationApi } from '@/apis/regulation-library'
-import { createTableEditor, toTableHtml } from '../utils/tableEditor'
+import { createTableEditor, toTableHtml } from '@/shared/lib/tableEditor'
 import {
   regulationStatusClass,
   regulationStatusLabel,
