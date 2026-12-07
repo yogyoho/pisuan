@@ -6,6 +6,7 @@ import {
   ClipboardList,
   LibraryBig,
   HardDrive,
+  Layers,
   PanelLeft,
   PanelLeftOpen,
   MessageCircle,
@@ -174,6 +175,15 @@ const mainList = computed(() => {
     activeIcon: HardDrive
   })
 
+  // pisuan 定制：领域知识工厂入口（0.7.3 侧边栏原有项，迁移时遗漏）
+  items.push({
+    name: '知识工厂',
+    path: '/domain-factory',
+    activePaths: ['/domain-factory'],
+    icon: Layers,
+    activeIcon: Layers
+  })
+
   items.push({
     name: userStore.isAdmin ? '知识库 · 技能' : '技能',
     path: '/extensions',
@@ -237,6 +247,15 @@ watch(
     if (!isAgentView.value) return
     const threadId = typeof route.params.thread_id === 'string' ? route.params.thread_id : null
     lastThreadId.value = threadId
+  },
+  { immediate: true }
+)
+
+// pisuan 定制（0.7.3 同款）：进入知识工厂页面时自动收起侧边栏，离开时自动展开
+watch(
+  () => route.path,
+  (path) => {
+    setSidebarCollapsed(path.startsWith('/domain-factory'))
   },
   { immediate: true }
 )
