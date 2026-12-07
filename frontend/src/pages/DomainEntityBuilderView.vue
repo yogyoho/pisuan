@@ -594,4 +594,4 @@ watch(
 
 <!-- 公共配方（page-head / btn / card）在 factory-core/factory-ui.less：本页模板用了 .ewp、.page-head、
      .btn 等类名，缺这份就退化成浏览器默认按钮（暗色下尤其明显） -->
-<style lang="less" src="../components/factory-core/factory-ui.less"></style>
+<style lang="less" src="@/modules/factory-core/ui/factory-ui.less"></style>
