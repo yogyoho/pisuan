@@ -259,6 +259,11 @@ const router = createRouter({
           component: () => import('../../modules/factory-core/ui/GeneralLayout.vue'),
           children: [
             {
+              // [pisuan-custom] 裸访问 /general 时默认落到总览
+              path: '',
+              redirect: { name: 'GeneralOverview' }
+            },
+            {
               path: 'overview',
               name: 'GeneralOverview',
               component: () => import('../../pages/GeneralOverviewView.vue'),
