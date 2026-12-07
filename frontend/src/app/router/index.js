@@ -170,6 +170,141 @@ const router = createRouter({
       ]
     },
     {
+      // [pisuan-custom] 领域知识库工厂（0.7 迁入）：工厂主页 / EIA 数据工作台 / 通用域管线
+      path: '/domain-factory',
+      name: 'DomainFactory',
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'DomainFactoryMain',
+          component: () => import('../../pages/DomainFactoryView.vue'),
+          ...requireAuth({ keepAlive: false })
+        },
+        {
+          path: 'eia-data',
+          component: () => import('../../modules/eia-data/ui/EiaDataLayout.vue'),
+          children: [
+            {
+              path: '',
+              name: 'EiaDataFactory',
+              component: () => import('../../pages/EiaDataView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'lexicon',
+              name: 'EiaDataLexicon',
+              component: () => import('../../pages/EiaLexiconView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'library',
+              name: 'EiaDataLibrary',
+              component: () => import('../../pages/EiaLibraryView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'meta',
+              name: 'EiaDataMeta',
+              component: () => import('../../pages/EiaMetaView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'standards',
+              name: 'EiaDataStandards',
+              component: () => import('../../pages/EiaStandardsView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'sections',
+              name: 'EiaDataSections',
+              component: () => import('../../pages/EiaSectionsView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'expectations',
+              name: 'EiaDataExpectations',
+              component: () => import('../../pages/EiaExpectationsView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'formulas',
+              name: 'EiaDataFormulas',
+              component: () => import('../../pages/EiaFormulasView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'entities',
+              name: 'EiaDataEntities',
+              component: () => import('../../pages/EiaEntitiesView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'paradigms',
+              name: 'EiaDataParadigms',
+              component: () => import('../../pages/EiaParadigmsView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'forms',
+              name: 'EiaDataForms',
+              component: () => import('../../pages/EiaFormsView.vue'),
+              ...requireAuth({ keepAlive: false })
+            }
+          ]
+        },
+        {
+          // [pisuan-custom] 通用域：与 eia-data 平级的语料加工通用管线（壳复用 eia chrome 配方），admin 工具页一并迁入
+          path: 'general',
+          component: () => import('../../modules/factory-core/ui/GeneralLayout.vue'),
+          children: [
+            {
+              path: 'overview',
+              name: 'GeneralOverview',
+              component: () => import('../../pages/GeneralOverviewView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'data-sources',
+              name: 'GeneralData',
+              component: () => import('../../pages/GeneralDataView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'workbench',
+              name: 'GeneralWorkbench',
+              component: () => import('../../pages/GeneralWorkbenchView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'attribution',
+              name: 'GeneralAttribution',
+              component: () => import('../../pages/GeneralAttributionView.vue'),
+              ...requireAuth({ keepAlive: false })
+            },
+            {
+              path: 'prompt-config',
+              name: 'DomainFactoryPromptConfig',
+              component: () => import('../../pages/PromptConfigView.vue'),
+              ...requireAuth({ keepAlive: false, requiresAdmin: true })
+            },
+            {
+              path: 'outline-template',
+              name: 'DomainFactoryOutlineTemplate',
+              component: () => import('../../pages/DomainOutlineTemplateView.vue'),
+              ...requireAuth({ keepAlive: false, requiresAdmin: true })
+            },
+            {
+              path: 'entity-builder',
+              name: 'DomainEntityBuilder',
+              component: () => import('../../pages/DomainEntityBuilderView.vue'),
+              ...requireAuth({ keepAlive: false, requiresAdmin: true })
+            }
+          ]
+        }
+      ]
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'NotFound',
       component: () => import('../../pages/EmptyView.vue'),
