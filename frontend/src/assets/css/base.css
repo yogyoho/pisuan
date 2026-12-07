@@ -4,6 +4,34 @@
    上游同步冲突时保留本文件版本，上游新增变量名可手工并入。 */
 /* 中性色基准：shadcn (zinc)；主色基准：Tailwind indigo-600 青云素雅 */
 :root {
+/* [pisuan-custom] 上游 0.8 新增 token 补齐（P1 合并时遗漏）——上游组件依赖，勿删 */
+  --gray-40: #f6f8f8;
+  --gray-30: #f7f9f9;
+  --gray-20: #f9fbfb;
+  --border-surface: var(--gray-150);
+  --border-surface-hover: var(--gray-300);
+  --color-border-secondary: var(--gray-150);
+  --muted-foreground: var(--gray-500);
+  --color-primary-25: var(--main-30);
+  --color-primary-1000: var(--main-1000);
+  --color-secondary-25: var(--gray-25);
+  --color-secondary-1000: var(--gray-1000);
+  --color-success-25: #f2fced;
+  --color-success-1000: #092b00;
+  --color-error-25: #fff7f6;
+  --color-error-1000: #45000a;
+  --color-warning-25: #fffdef;
+  --color-warning-1000: #663c00;
+  --color-info-25: #effaff;
+  --color-info-1000: #002c66;
+  --color-accent-25: #effffd;
+  --color-accent-1000: #003b40;
+  --bg-sider-hover: var(--main-20);
+  --bg-page: var(--gray-0);
+  --avatar-agent-background: #edf2fb;
+  --avatar-agent-ink: #526e9e;
+  --avatar-user-background: #edf4f0;
+  --avatar-user-ink: #587d68;
   /* 上游 0.8 新增 token（上游组件样式依赖，值沿用上游，勿删） */
   --font-family: -apple-system, BlinkMacSystemFont, 'Noto Sans SC', 'Roboto', 'HarmonyOS Sans SC',
     'Segoe UI', 'Helvetica Neue', Arial, sans-serif;

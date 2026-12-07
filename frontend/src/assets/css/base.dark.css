@@ -3,6 +3,29 @@
 /* 深色模式 - shadcn zinc 暗色基准 + 青云靛蓝 (Tailwind indigo) [pisuan-custom] 青云素雅
    注：main-40 档以下（含 30..1 与 1000 档上方的深端值）为亮度保持换算的自造值，非 Tailwind 字面；--main-400 与 600 同值为图表锚点提亮，勿按 Tailwind 字面降档。 */
 :root.dark {
+  /* [pisuan-custom] 上游 0.8 新增 token 补齐 */
+  color-scheme: dark;
+  --shadow-popover: none;
+  --color-on-primary: var(--gray-0);
+  --gray-40: #2b2f33;
+  --gray-30: #292d31;
+  --gray-20: #25292d;
+  --bg-page: #141619;
+  --border-surface: var(--gray-150);
+  --color-border-secondary: var(--gray-150);
+  --muted-foreground: var(--gray-400);
+  --border-surface-hover: var(--gray-200);
+  --color-success-25: #121c11;
+  --color-success-1000: #d9f7be;
+  --color-error-25: #200d0f;
+  --color-error-1000: #ffccc7;
+  --color-warning-25: #20190b;
+  --color-warning-1000: #ffe58f;
+  --color-info-25: #0e1216;
+  --color-info-1000: #bae7ff;
+  --color-accent-25: #0b2121;
+  --color-accent-1000: #87e8de;
+  --bg-sider-hover: var(--gray-25);
   /* 上游 0.8 新增 token（上游组件样式依赖，勿删） */
   color-scheme: dark;
   --shadow-popover: none;
