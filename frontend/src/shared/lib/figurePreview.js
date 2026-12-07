@@ -1,4 +1,4 @@
-import { normalizeDomainFactoryImageUrl } from '../apis/image_urls.js'
+import { normalizeDomainFactoryImageUrl } from '@/apis/image_urls'
 
 /** 从图片段落中提取可预览的图片 URL（模板 URL、Markdown、HTML 去重）。 */
 export function extractFigureImageUrls(para) {
