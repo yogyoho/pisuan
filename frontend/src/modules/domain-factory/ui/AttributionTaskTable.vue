@@ -31,10 +31,11 @@ const SCOPE_CHIPS = [
 const SCOPE_LABELS = { regional: '区域级', project: '项目级', universal: '通用级' }
 
 const columns = [
-  { title: '任务', dataIndex: 'file_name', ellipsis: true },
+  { title: '文件', dataIndex: 'file_name', ellipsis: true },
   { title: '归属层级', key: 'scope', width: 110 },
-  { title: '区域名称', dataIndex: 'region_label', width: 140, ellipsis: true },
+  { title: '所属区域', key: 'region', width: 140, ellipsis: true },
   { title: '区域标识', dataIndex: 'region_key', width: 130 },
+  { title: '项目名称', dataIndex: 'project_name', width: 140, ellipsis: true },
   { title: '任务状态', dataIndex: 'status', width: 140 },
   { title: '操作', key: 'action', width: 100 }
 ]
@@ -87,8 +88,13 @@ const usedRegionKeys = computed(() => [
 
 const editingTask = ref(null)
 const handleEdited = (result) => {
+  let target
+  if (result.scope === 'project') target = result.project_name || '未指定项目'
+  else if (result.scope === 'regional') target = result.region_key || '未指定区域'
+  else if (result.scope === 'universal') target = '通用'
+  else target = result.region_key || result.project_name || '未指定归属'
   message.success(
-    `已归属 ${result.region_key}：级联确认事实 ${result.facts_confirmed} 条，重算模板 ${result.templates_recalculated} 个`
+    `已归属 ${target}：级联确认事实 ${result.facts_confirmed} 条，重算模板 ${result.templates_recalculated} 个`
   )
   editingTask.value = null
   fetchList()
@@ -146,6 +152,9 @@ defineExpose({ applyRegionFilter, refresh: fetchList })
               {{ SCOPE_LABELS[record.scope] || '未归属' }}
             </span>
           </template>
+          <template v-else-if="column.key === 'region'">
+            {{ record.region_label || record.region_key || '—' }}
+          </template>
           <template v-else-if="column.dataIndex === 'status'">
             <span class="status-dot">
               <span class="dot" :style="dotStyle(record.status)"></span>
@@ -154,7 +163,7 @@ defineExpose({ applyRegionFilter, refresh: fetchList })
           </template>
           <template v-else-if="column.key === 'action'">
             <button class="btn btn-sm btn-txt" @click="editingTask = record">
-              {{ record.region_key ? '改判' : '归属确认' }}
+              {{ record.scope || record.region_key || record.project_name ? '改判' : '归属确认' }}
             </button>
           </template>
         </template>
@@ -173,7 +182,7 @@ defineExpose({ applyRegionFilter, refresh: fetchList })
 <style lang="less" scoped>
 /* 公共配方（card/toolbar/seg/pill/btn/a-table 对齐）在 factory-core/factory-ui.less */
 
-/* 正文列（任务/region_label/region_key/任务状态）13px；scope/操作列由 pill/btn 自带字号不受影响。
+/* 正文列（任务/region_label/region_key/project_name/任务状态）13px；scope/操作列由 pill/btn 自带字号不受影响。
    :deep 前置 .attribution-task-table 使 [data-v] 落在根节点，才能命中 AntD 渲染的 td */
 .attribution-task-table :deep(.ant-table-tbody > tr > td) {
   font-size: 13px;

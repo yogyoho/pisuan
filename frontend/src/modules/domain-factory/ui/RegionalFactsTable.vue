@@ -31,11 +31,12 @@ const FACT_TYPE_OPTIONS = [
 ]
 const STATUS_CHIPS = [
   { value: '', label: '全部' },
-  { value: 'draft', label: 'draft' },
-  { value: 'confirmed', label: 'confirmed' },
-  { value: 'retired', label: 'retired' }
+  { value: 'draft', label: '草稿' },
+  { value: 'confirmed', label: '已确认' },
+  { value: 'retired', label: '已退役' }
 ]
 const STATUS_PILL = { draft: 'pill-orange', confirmed: 'pill-ok', retired: 'pill-gray' }
+const STATUS_LABELS = { draft: '草稿', confirmed: '已确认', retired: '已退役' }
 const TYPE_LABELS = {
   monitoring: '监测',
   sensitive_target: '敏感目标',
@@ -45,14 +46,17 @@ const TYPE_LABELS = {
 
 const columns = [
   { title: '类型', key: 'fact_type', width: 90 },
-  { title: 'region', dataIndex: 'region_key', width: 120 },
-  { title: '目标 KB', dataIndex: 'kb_id', width: 150, ellipsis: true },
-  { title: '归属身份', key: 'attribution', width: 110 },
+  { title: '所属区域', key: 'region', width: 150, ellipsis: true },
+  { title: '目标知识库', dataIndex: 'kb_id', width: 150, ellipsis: true },
+  { title: '归属标识', key: 'attribution', width: 110 },
   { title: '内容', dataIndex: 'content', ellipsis: true },
   { title: '状态', key: 'status', width: 100 },
   { title: '年份', dataIndex: 'year', width: 70 },
   { title: '来源任务', dataIndex: 'source_task_file_name', ellipsis: true, width: 220 }
 ]
+
+// 区域：后端已反查中文名，缺失则回落到标识本身
+const regionText = (record) => record.region_label || record.region_key || '—'
 
 const fetchList = async () => {
   loading.value = true
@@ -209,9 +213,12 @@ defineExpose({
           <template v-if="column.key === 'fact_type'">
             {{ TYPE_LABELS[record.fact_type] || record.fact_type }}
           </template>
+          <template v-else-if="column.key === 'region'">
+            {{ regionText(record) }}
+          </template>
           <template v-else-if="column.key === 'status'">
             <span class="pill pill-sm" :class="STATUS_PILL[record.status] || 'pill-gray'">
-              {{ record.status }}
+              {{ STATUS_LABELS[record.status] || record.status }}
             </span>
           </template>
           <template v-else-if="column.key === 'attribution'">

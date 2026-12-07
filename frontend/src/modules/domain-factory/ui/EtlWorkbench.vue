@@ -885,6 +885,8 @@ const handleCommit = async () => {
     cancelText: '返回修改',
     onOk: async () => {
       saving.value = true
+      // 会话代次在提交前绑定：入库请求返回后再取会拿到新账号的 generation。
+      const registerTask = taskerStore.createTaskRegistration()
       try {
         await domainFactoryApi.saveTaskStep(taskDetail.value.id, {
           step: 'structured',
@@ -906,22 +908,28 @@ const handleCommit = async () => {
           knowledge_base_id: selectedKnowledgeBaseId.value
         })
 
-        if (result?.task?.ingest_task_id) {
-          taskerStore.registerQueuedTask({
-            task_id: result.task.ingest_task_id,
-            name: `知识工厂入库: ${taskDetail.value?.file_name || '未知文件'}`,
-            task_type: 'domain_factory_commit',
-            message: '数据正在同步到知识库',
-            payload: {
-              task_id: taskDetail.value.id,
-              knowledge_base_id: selectedKnowledgeBaseId.value
-            }
-          })
-        }
-
         stepCompleted.value.commit = true
         emit('task-completed', { task_id: taskDetail.value.id, result })
         message.success('入库任务已提交')
+
+        // 任务中心登记只是界面侧的旁支：后端已经建了入库任务，
+        // 这里失败不能回滚、更不能冒泡成「入库失败」让用户重复提交。
+        if (result?.task?.ingest_task_id) {
+          try {
+            registerTask({
+              task_id: result.task.ingest_task_id,
+              name: `知识工厂入库: ${taskDetail.value?.file_name || '未知文件'}`,
+              task_type: 'domain_factory_commit',
+              message: '数据正在同步到知识库',
+              payload: {
+                task_id: taskDetail.value.id,
+                knowledge_base_id: selectedKnowledgeBaseId.value
+              }
+            })
+          } catch (registerError) {
+            console.error('登记入库任务到任务中心失败', registerError)
+          }
+        }
       } catch (e) {
         message.error('入库失败：' + (e.message || e))
       } finally {
