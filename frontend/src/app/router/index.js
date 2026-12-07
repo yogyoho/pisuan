@@ -283,6 +283,25 @@ const router = createRouter({
               ...requireAuth({ keepAlive: false })
             },
             {
+              // [pisuan-custom] localized 线终态新增三页（D:/gitee 11-29 迭代）
+              path: 'regulation-library',
+              name: 'GeneralRegulationLibrary',
+              component: () => import('../../pages/RegulationLibraryView.vue'),
+              ...requireAuth({ keepAlive: false, requiresAdmin: true })
+            },
+            {
+              path: 'standard-governance',
+              name: 'GeneralStandardGovernance',
+              component: () => import('../../pages/StandardGovernanceView.vue'),
+              ...requireAuth({ keepAlive: false, requiresAdmin: true })
+            },
+            {
+              path: 'quality-report',
+              name: 'GeneralQualityReport',
+              component: () => import('../../pages/QualityReportView.vue'),
+              ...requireAuth({ keepAlive: false, requiresAdmin: true })
+            },
+            {
               path: 'prompt-config',
               name: 'DomainFactoryPromptConfig',
               component: () => import('../../pages/PromptConfigView.vue'),
