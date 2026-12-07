@@ -302,6 +302,28 @@ export function apiSuperAdminPost(url, data = {}, options = {}, responseType = '
  * @param {string} responseType - 响应类型: 'json' | 'text' | 'blob'
  * @returns {Promise} - 请求结果
  */
+/**
+ * PATCH 请求（[pisuan-custom] 0.7 有、上游 0.8 移除；领域工厂 api 需要，按 0.7 实现补回）
+ * @param {string} url - 请求地址
+ * @param {Object|FormData} data - 请求数据
+ * @param {Object} options - 其他请求选项
+ * @param {boolean} requiresAuth - 是否需要认证
+ * @param {string} responseType - 响应类型: 'json' | 'text' | 'blob'
+ * @returns {Promise} - 请求结果
+ */
+export function apiPatch(url, data = {}, options = {}, requiresAuth = true, responseType = 'json') {
+  return apiRequest(
+    url,
+    {
+      method: 'PATCH',
+      body: data instanceof FormData ? data : JSON.stringify(data),
+      ...options
+    },
+    requiresAuth,
+    responseType
+  )
+}
+
 export function apiPut(url, data = {}, options = {}, requiresAuth = true, responseType = 'json') {
   return apiRequest(
     url,
