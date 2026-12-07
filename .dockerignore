@@ -38,7 +38,7 @@ docs/.vitepress/cache/
 docs/.vitepress/dist/
 
 # 忽略 Docker 运行时数据卷
-docker/volumes/
+docker/volumes*/
 
 # 忽略日志和临时文件
 *.log
