@@ -54,6 +54,13 @@ export const regulationLibraryApi = {
       body: JSON.stringify({ doc_code: docCode, unit_no: unitNo })
     }),
 
+  /** 行级候选治理：confirm / modify / discard / resolve_conflict */
+  reviewIndicator: (indicatorId, payload) =>
+    regRequest(`/api/regulation-library/indicators/${enc(indicatorId)}/review`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
   /** 新建手工标准（保存即核验，unit_no='手录'）：409=编号已存在，400=行校验失败（行≤500） */
   createManualStandard: (payload) =>
     regRequest('/api/regulation-library/manual-standards', {

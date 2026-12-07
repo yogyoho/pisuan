@@ -300,6 +300,21 @@ export const domainFactoryApi = {
     )
   },
 
+  getTemplateGraph: (params = {}) => {
+    const url = buildUrl('/api/domain-factory/template-graph', params)
+    return withDemoFallback(
+      () => apiAdminGet(url),
+      () => ({
+        nodes: [],
+        edges: [],
+        truncated: false,
+        scope: params.scope || 'corpus',
+        stats: {},
+        available_scopes: []
+      })
+    )
+  },
+
   updateOutlineTemplate: (chapterKey, data) =>
     withDemoFallback(
       () =>

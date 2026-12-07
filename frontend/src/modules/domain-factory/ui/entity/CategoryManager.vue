@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Info, Plus, Trash2 } from '@lucide/vue'
 import { domainEntityBuilderApi } from '@/apis/domain_entity_builder_api'
 
 // 分类字典管理：改名 / 调序 / 停用 / 删除空分类 / 新增。
@@ -123,8 +123,11 @@ const handleCreate = async () => {
 <template>
   <a-modal v-model:open="open" title="分类管理" :footer="null" :width="680">
     <p class="hint">
-      分类顺序同时决定实体树顺序与泛化抽取提示词的属性取舍（按顺序累计前 60 个属性），
-      调整顺序会直接影响哪些属性对模型可见。code 是实体的存储值，创建后不可修改。
+      <Info :size="16" />
+      <span>
+        分类顺序同时决定实体树顺序与泛化抽取提示词的属性取舍（按顺序累计前 60 个属性），
+        调整顺序会直接影响哪些属性对模型可见。code 是实体的存储值，创建后不可修改。
+      </span>
     </p>
     <a-spin :spinning="busy">
       <div class="category-list">
@@ -133,11 +136,13 @@ const handleCreate = async () => {
             <ArrowUp
               :size="14"
               :class="['op', { disabled: index === 0 }]"
+              :title="index === 0 ? '已在最前' : '上移'"
               @click="handleMove(index, -1)"
             />
             <ArrowDown
               :size="14"
               :class="['op', { disabled: index === rows.length - 1 }]"
+              :title="index === rows.length - 1 ? '已在最后' : '下移'"
               @click="handleMove(index, 1)"
             />
           </div>
@@ -160,7 +165,7 @@ const handleCreate = async () => {
           <Trash2
             :size="14"
             :class="['op', 'delete', { disabled: row.entity_count > 0 }]"
-            :title="row.entity_count > 0 ? '有实体的分类不能删除' : '删除分类'"
+            :title="row.entity_count > 0 ? `有实体的分类不能删除（${row.entity_count} 个实体）` : '删除分类'"
             @click="handleRemove(row)"
           />
         </div>
@@ -171,7 +176,7 @@ const handleCreate = async () => {
     <div class="create-row">
       <a-input v-model:value="newCode" placeholder="code，如 pollution_source" class="code-input" />
       <a-input v-model:value="newName" placeholder="中文名称" />
-      <button class="btn btn-sec" :disabled="busy" @click="handleCreate">
+      <button class="btn-add" :disabled="busy" @click="handleCreate">
         <Plus :size="14" /> 新增分类
       </button>
     </div>
@@ -179,11 +184,24 @@ const handleCreate = async () => {
 </template>
 
 <style scoped lang="less">
+/* a-modal teleport 到 body，拿不到 .ewp 命名空间的 factory-ui 配方，
+   提示条与按钮在组件内按 data-factory-ui.md §3.1/§3.11/§3.14 落地。 */
 .hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0 0 12px;
-  color: var(--gray-600);
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--color-info-50);
+  color: var(--color-info-700);
   font-size: 12px;
   line-height: 1.7;
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
 }
 
 .category-list {
@@ -197,29 +215,53 @@ const handleCreate = async () => {
 .category-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: 10px;
+  padding: 8px 10px;
   border: 1px solid var(--gray-150);
-  border-radius: 6px;
+  border-radius: 8px;
+  background: var(--gray-0);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+
+  &:hover {
+    border-color: var(--gray-200);
+    background: var(--gray-50);
+  }
 
   .order-actions {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    flex: none;
   }
 
   .op {
+    padding: 1px 4px;
+    border-radius: 4px;
     color: var(--gray-500);
     cursor: pointer;
+    transition: color 0.15s;
+
     &:hover {
-      color: var(--main-color);
+      color: var(--main-600);
+      background: var(--main-10, var(--main-50));
     }
+
     &.disabled {
-      color: var(--gray-200);
+      color: var(--gray-300);
       cursor: not-allowed;
+
+      &:hover {
+        color: var(--gray-300);
+        background: none;
+      }
     }
-    &.delete:hover {
+
+    /* :not(.disabled) 避免禁用态删除图标被悬停红色强反馈覆盖 */
+    &.delete:not(.disabled):hover {
       color: var(--color-error-500);
+      background: var(--color-error-50);
     }
   }
 
@@ -229,15 +271,21 @@ const handleCreate = async () => {
   }
 
   .category-code {
-    color: var(--gray-500);
+    flex: none;
+    color: var(--gray-700);
+    background: var(--gray-100);
+    border-radius: 4px;
+    padding: 1px 6px;
     font-size: 12px;
     white-space: nowrap;
   }
 
   .entity-count {
+    flex: none;
     color: var(--gray-600);
     font-size: 12px;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -245,10 +293,42 @@ const handleCreate = async () => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--gray-100);
 
   .code-input {
     width: 220px;
+  }
+
+  /* 新增分类是本弹窗的唯一创建操作：主色浅底轻量按钮，与回收站「恢复」同配方 */
+  .btn-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 12px;
+    flex: none;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    background: var(--main-50);
+    color: var(--main-600);
+    cursor: pointer;
+    transition: all 0.15s;
+
+    &:hover {
+      border-color: var(--main-400);
+      color: var(--main-700);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
   }
 }
 </style>

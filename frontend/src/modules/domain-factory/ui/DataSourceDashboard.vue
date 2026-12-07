@@ -140,15 +140,20 @@ const handleBatchDelete = async () => {
     })
     batchOperating.value = true
     let ok = 0
+    let failed = 0
     for (const id of selectedRowKeys.value) {
       try {
         await domainFactoryApi.deleteDataSource(id)
         ok++
       } catch {
-        /* skip */
+        failed++
       }
     }
-    message.success(`已删除 ${ok} 个任务`)
+    if (failed) {
+      message.warning(`已删除 ${ok} 个任务，${failed} 个失败`)
+    } else {
+      message.success(`已删除 ${ok} 个任务`)
+    }
     selectedRowKeys.value = []
     refresh()
   } catch {
@@ -163,6 +168,9 @@ const handleOpenTask = (task) => {
   emit('task-open', task)
 }
 
+const isTaskRunning = (record) =>
+  ['PARSING', 'EXTRACTING', 'GENERALIZING', 'INGESTING'].includes(record?.status)
+
 // 删除任务
 const handleDeleteTask = async (task) => {
   // 行内 popconfirm 已是唯一确认点，确认后直接删除
@@ -172,7 +180,7 @@ const handleDeleteTask = async (task) => {
     refresh()
   } catch (e) {
     console.error('删除任务失败:', e)
-    message.error('删除失败')
+    message.error(e?.message || '删除失败')
   }
 }
 
@@ -494,7 +502,13 @@ defineExpose({ refresh })
                   :ok-button-props="{ danger: true }"
                   @confirm="handleDeleteTask(record)"
                 >
-                  <button class="btn btn-sm btn-txt btn-delete">删除</button>
+                  <button
+                    class="btn btn-sm btn-txt btn-delete"
+                    :disabled="isTaskRunning(record)"
+                    :title="isTaskRunning(record) ? '任务执行中，暂不能删除' : ''"
+                  >
+                    删除
+                  </button>
                 </a-popconfirm>
               </div>
             </span>
@@ -559,7 +573,13 @@ defineExpose({ refresh })
                   :ok-button-props="{ danger: true }"
                   @confirm="handleDeleteTask(record)"
                 >
-                  <button class="btn btn-sm btn-txt btn-delete">删除</button>
+                  <button
+                    class="btn btn-sm btn-txt btn-delete"
+                    :disabled="isTaskRunning(record)"
+                    :title="isTaskRunning(record) ? '任务执行中，暂不能删除' : ''"
+                  >
+                    删除
+                  </button>
                 </a-popconfirm>
               </div>
             </span>

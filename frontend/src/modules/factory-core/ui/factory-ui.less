@@ -65,6 +65,8 @@
     .ph-actions {
       margin-left: auto;
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 8px;
       align-items: center;
     }
@@ -95,6 +97,8 @@
     padding: 0 12px;
     border-radius: 6px;
     font-size: 13px;
+    /* 按钮文本恒为单行：flex 压缩时不得逐字折行 */
+    white-space: nowrap;
     transition: all 0.15s;
     cursor: pointer;
     border: none;

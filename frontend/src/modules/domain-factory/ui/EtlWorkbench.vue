@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch, h } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, h } from 'vue'
 import { message, Modal } from 'ant-design-vue'
 import {
   ChevronDown,
@@ -10,12 +10,16 @@ import {
   FileText,
   Maximize2,
   Minimize2,
+  RefreshCw,
+  Save,
   X
 } from '@lucide/vue'
 import { domainFactoryApi } from '@/apis/domain_factory_api'
 import { domainEntityBuilderApi } from '@/apis/domain_entity_builder_api'
 import { databaseApi } from '@/apis/knowledge_api'
 import { useTaskerStore } from '@/modules/domain-factory/model/tasker'
+import { useUserStore } from '@/modules/identity'
+import { extractFigureImageUrls } from '@/shared/lib/figurePreview'
 
 const props = defineProps({
   task: { type: Object, default: null }
@@ -24,6 +28,7 @@ const props = defineProps({
 const emit = defineEmits(['task-completed', 'task-updated', 'navigate-to-data-sources'])
 
 const taskerStore = useTaskerStore()
+const userStore = useUserStore()
 
 // ========== 基础状态 ==========
 const loading = ref(false)
@@ -236,6 +241,7 @@ const validating = ref(false)
 
 // ========== 实体发现 ==========
 const discoveringEntities = ref(false)
+const savingEntities = ref(false)
 
 // ========== 步骤完成追踪 ==========
 const stepCompleted = ref({ parse: false, entities: false, commit: false })
@@ -260,6 +266,63 @@ const isProseType = (ct) => PROSE_TYPES.includes(ct)
 // 原文块：内容为空时给出明确占位，避免只留一个看不出所以然的空灰框
 const originalText = computed(() => selectedParagraph.value?.content || '')
 const hasOriginalText = computed(() => Boolean(originalText.value.trim()))
+
+const selectedFigureImages = computed(() => {
+  const para = selectedParagraph.value
+  return extractFigureImageUrls(para)
+})
+
+const figurePreviewUrls = ref([])
+const figurePreviewLoading = ref(false)
+let figurePreviewObjectUrls = []
+let figurePreviewRequestId = 0
+
+const revokeFigurePreviews = () => {
+  for (const url of figurePreviewObjectUrls) URL.revokeObjectURL(url)
+  figurePreviewObjectUrls = []
+}
+
+const loadFigurePreviews = async (urls) => {
+  const requestId = ++figurePreviewRequestId
+  revokeFigurePreviews()
+  figurePreviewUrls.value = []
+  if (!urls.length) {
+    figurePreviewLoading.value = false
+    return
+  }
+  figurePreviewLoading.value = true
+  const loaded = []
+  try {
+    for (const url of urls) {
+      if (url.startsWith('data:') || url.startsWith('blob:')) {
+        loaded.push(url)
+        continue
+      }
+      try {
+        const response = await fetch(url, { headers: userStore.getAuthHeaders() })
+        if (!response.ok) throw new Error(`HTTP ${response.status}`)
+        const objectUrl = URL.createObjectURL(await response.blob())
+        if (requestId !== figurePreviewRequestId) {
+          URL.revokeObjectURL(objectUrl)
+          continue
+        }
+        figurePreviewObjectUrls.push(objectUrl)
+        loaded.push(objectUrl)
+      } catch {
+        // 外部图片或鉴权失败时退回原始 URL，让浏览器自行展示/报错
+        loaded.push(url)
+      }
+    }
+  } finally {
+    if (requestId === figurePreviewRequestId) {
+      figurePreviewUrls.value = loaded
+      figurePreviewLoading.value = false
+    }
+  }
+}
+
+watch(selectedFigureImages, (urls) => loadFigurePreviews(urls), { immediate: true })
+onBeforeUnmount(revokeFigurePreviews)
 
 // 类型筛选组：排除 legacy parameter/narrative（spec-W1 合并后分类器只产 prose，
 // 新任务选这两项恒空；旧任务存量值仅经 CLASSIFY_TYPE_MAP 徽标兼容显示，不再进筛选）
@@ -989,6 +1052,7 @@ const saveEntityDirectly = async (record) => {
 
 const batchSaveEntities = async () => {
   if (!selectedEntities.value.length) return
+  savingEntities.value = true
   try {
     const entities = selectedEntities.value.map((e) => ({ ...e, _confirmed: true }))
     const result = await domainFactoryApi.confirmProposedEntities(taskDetail.value.id, entities)
@@ -1013,6 +1077,8 @@ const batchSaveEntities = async () => {
     }
   } catch {
     message.error('批量保存失败')
+  } finally {
+    savingEntities.value = false
   }
 }
 
@@ -1696,6 +1762,23 @@ watch(
 
               <!-- figure 类型 -->
               <div v-else-if="selectedParagraph.classify_type === 'figure'" class="detail-section">
+                <div v-if="figurePreviewLoading" class="figure-preview-loading">
+                  <a-spin size="small" />
+                  <span>图片加载中...</span>
+                </div>
+                <div v-else-if="figurePreviewUrls.length" class="detail-field figure-preview-field">
+                  <span class="detail-label">图片预览</span>
+                  <a-image-preview-group>
+                    <a-image
+                      v-for="(url, index) in figurePreviewUrls"
+                      :key="`${url}-${index}`"
+                      :src="url"
+                      :alt="`图片 ${index + 1}`"
+                      :width="320"
+                      class="figure-preview-image"
+                    />
+                  </a-image-preview-group>
+                </div>
                 <div class="detail-field">
                   <span class="detail-label">原文</span>
                   <div class="detail-value detail-text-block">{{ selectedParagraph.content }}</div>
@@ -1944,25 +2027,25 @@ watch(
       <div v-show="activeTab === 'entities'" class="flow-content">
         <a-card title="LLM 建议的新实体" :loading="loadingUnrecognizedEntities">
           <template #extra>
-            <a-space>
-              <a-button
-                size="small"
-                style="font-size: 13px"
-                @click="triggerEntityDiscovery"
-                :loading="discoveringEntities"
-                :disabled="!taskDetail?.id"
-                >重新分析</a-button
-              >
-              <a-button
-                type="primary"
-                size="small"
-                style="font-size: 13px"
-                @click="batchSaveEntities"
-                :disabled="!selectedEntities.length"
-                >确认并保存 ({{ selectedEntities.length }})</a-button
-              >
-            </a-space>
-          </template>
+        <a-space>
+          <a-button size="small" @click="triggerEntityDiscovery" :loading="discoveringEntities" :disabled="!taskDetail?.id">
+            <template #icon><RefreshCw :size="14" /></template>
+            重新分析
+          </a-button>
+          <a-button
+            type="primary"
+            size="small"
+            class="confirm-save-btn"
+            @click="batchSaveEntities"
+            :loading="savingEntities"
+            :disabled="!selectedEntities.length"
+          >
+            <template #icon><Save :size="14" /></template>
+            确认并保存
+            <span class="confirm-count">{{ selectedEntities.length }}</span>
+          </a-button>
+        </a-space>
+      </template>
 
           <a-alert
             v-if="unrecognizedEntities.length === 0 && !loadingUnrecognizedEntities"
@@ -2730,6 +2813,36 @@ watch(
   height: 22px;
   line-height: 22px;
 }
+
+// 确认并保存按钮的计数徽标：主色底上的浅白胶囊，数字用 tabular-nums 稳宽
+.confirm-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+// 禁用态按设计规范降为灰底灰字：主色底上的半透明文字对比度不足，像残影
+// （双类名压过 antd 的 .ant-btn-primary.ant-btn-disabled 内部配色）
+.ant-btn-primary.confirm-save-btn {
+  &:disabled,
+  &.ant-btn-disabled {
+    color: var(--gray-500);
+    background: var(--gray-100);
+    border-color: var(--gray-200);
+
+    .confirm-count {
+      background: rgba(0, 0, 0, 0.06);
+      color: var(--gray-500);
+    }
+  }
+}
 .chapter-tree-pane {
   padding-right: 0;
 }
@@ -2843,36 +2956,15 @@ watch(
   min-height: 0;
 }
 
-// parameter 类型详情纵向分布：原文按内容高度，泛化模板/Slot 平分剩余空间
+// parameter 类型详情：原文/泛化模板/Slot 均按内容自然高度展开（用户裁定：不设内层高度与滚动条），
+// 内容超长时由详情卡片本体承担滚动（detail-panel-card 卡体 overflow-y auto）
 .parameter-detail-section {
   gap: 0;
-  .param-subsection {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
   .param-text-block {
-    flex: 1;
     max-height: none;
-    overflow-y: auto;
-  }
-  .param-subsection.original-subsection {
-    flex: 0 0 auto;
-    .param-text-block {
-      flex: none;
-      max-height: 120px;
-    }
   }
   .param-text-block.is-empty {
     color: var(--gray-400);
-  }
-  .param-slot-list {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
-    align-content: flex-start;
   }
 }
 
@@ -2891,6 +2983,27 @@ watch(
     color: var(--gray-800);
     word-break: break-all;
   }
+}
+
+.figure-preview-field {
+  align-items: flex-start;
+}
+
+.figure-preview-image {
+  max-width: 100%;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  background: var(--gray-50);
+  overflow: hidden;
+}
+
+.figure-preview-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--gray-500);
+  font-size: 12px;
 }
 
 .detail-label {
@@ -2912,8 +3025,6 @@ watch(
   word-break: break-word;
   font-family: 'SFMono-Regular', Consolas, monospace;
   margin-top: 4px;
-  max-height: 120px;
-  overflow-y: auto;
 }
 
 // 法律引用
@@ -3080,7 +3191,6 @@ watch(
 }
 
 .template-text-box {
-  max-height: 100px;
   user-select: text;
   cursor: text;
   :deep(mark) {
