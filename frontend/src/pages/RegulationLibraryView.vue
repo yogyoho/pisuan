@@ -2784,6 +2784,6 @@ onMounted(async () => {
 </style>
 
 
-<style lang="less" src="../components/factory-core/factory-ui.less"></style>
+<style lang="less" src="@/modules/factory-core/ui/factory-ui.less"></style>
 
 
