@@ -109,7 +109,8 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
     const version = ++detailVersion
     const runVersion = state.runStateVersion
     const detail = await agentApi.getPublicThread(threadId)
-    const unread = state.viewedVersion > version ? state.detail.yuxi.unread : detail.yuxi.unread
+    // yuxi 元数据在运行态缓存里可能尚未就绪（运行中会话的中间态对象），读取需容错。
+    const unread = state.viewedVersion > version ? state.detail.yuxi?.unread : detail.yuxi?.unread
     if (publishThreadDetail(threadId, { ...detail, yuxi: { ...detail.yuxi, unread } }, state, version)) {
       const { title, is_pinned, archived } = detail.yuxi
       chatThreads.updateThreadSummary(threadId, {
