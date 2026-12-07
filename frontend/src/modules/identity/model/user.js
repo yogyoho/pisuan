@@ -252,3 +252,13 @@ export const checkSuperAdminPermission = () => {
   const userStore = useUserStore()
   return userStore.isSuperAdmin
 }
+
+// [pisuan-custom] 检查当前用户是否有管理员权限（admin/superadmin），不满足则抛错——
+// localized 线 API 层守卫用（regulation_library_api 等），0.7 语义原样回归
+export const checkAdminPermission = () => {
+  const userStore = useUserStore()
+  if (!userStore.isAdmin) {
+    throw new Error('需要管理员权限')
+  }
+  return true
+}
