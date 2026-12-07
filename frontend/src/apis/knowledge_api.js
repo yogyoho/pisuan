@@ -18,6 +18,23 @@ import {
 // === 知识库管理分组 ===
 // =============================================================================
 
+// [pisuan-custom] 0.7 的 databaseApi 兼容别名：领域工厂组件（EtlWorkbench / StandardsPanel /
+// RegulationEnrichPanel）按旧名调用，0.8 端点已更名 knowledge-bases，此处映射到
+// knowledgeBaseApi 同形方法；数据返回形状两侧一致。
+export const databaseApi = {
+  getDatabases: async () => {
+    return knowledgeBaseApi.getKnowledgeBases()
+  },
+
+  createDatabase: async (databaseData) => {
+    return knowledgeBaseApi.createKnowledgeBase(databaseData)
+  },
+
+  getDatabaseInfo: async (kbId) => {
+    return knowledgeBaseApi.getKnowledgeBaseInfo(kbId)
+  },
+}
+
 export const knowledgeBaseApi = {
   /**
    * 获取所有知识库
