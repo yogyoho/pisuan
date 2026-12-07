@@ -1,144 +1,128 @@
-/* 深色模式 */
+/* [pisuan-custom] 暗色青云素雅主题定制：token 值整体重写（zinc 暗色三层面 + Tailwind indigo 提亮），
+   变量名与上游一致、刻度反转映射。上游同步冲突时保留本文件版本。 */
+/* 深色模式 - shadcn zinc 暗色基准 + 青云靛蓝 (Tailwind indigo) [pisuan-custom] 青云素雅
+   注：main-40 档以下（含 30..1 与 1000 档上方的深端值）为亮度保持换算的自造值，非 Tailwind 字面；--main-400 与 600 同值为图表锚点提亮，勿按 Tailwind 字面降档。 */
 :root.dark {
+  /* 上游 0.8 新增 token（上游组件样式依赖，勿删） */
   color-scheme: dark;
-
   --shadow-popover: none;
   --color-on-primary: var(--gray-0);
 
-  --main-1000: #e1f6fb;
-  --main-900: #c4eaf5;
-  --main-800: #a3d8e8;
-  --main-700: #82c3d6;
-  --main-600: #5faec2;
-  --main-500: #4a9fb8;
-  --main-400: #3996ae;
-  --main-300: #24839a;
-  --main-200: #046a82;
-  --main-100: #035065;
-  --main-50: #023944;
-  --main-40: #01151f;
-  --main-30: #010d14;
-  --main-20: #010a0f;
-  --main-10: #00070a;
-  --main-5: #000405;
-  --main-1: #000102;
+  --main-1000: #eef2ff;
+  --main-900: #e0e7ff;
+  --main-800: #c7d2fe;
+  --main-700: #a5b4fc;
+  --main-600: #818cf8;
+  --main-500: #7279f5;
+  --main-400: #818cf8;
+  --main-300: #4f46e5;
+  --main-200: #4338ca;
+  --main-100: #3730a3;
+  --main-50: #312e81;
+  --main-40: #1e1b4b;
+  --main-30: #161642;
+  --main-20: #0d0d32;
+  --main-10: #07071b;
+  --main-5: #040411;
+  --main-1: #020208;
   --main-0: #000000;
 
-  /* 保留原有的 main 变量 */
-  --main-color: #4a9fb8;
-  --main-bright: #5faec2;
+  /* 品牌色变量 - 深色模式：主色取 indigo-400/500 中点 #7279f5 提亮档，与 --main-500 同值
+     （复刻旧体系 --main-color ≡ --main-500 同值结构；1.2x 明度落差指相对 AntD colorPrimary #6366f1）
+     [pisuan-custom] 青云素雅 */
+  --main-color: #7279f5; /* [pisuan-custom] 青云素雅 */
+  --main-color-rgb: 114, 121, 245; /* [pisuan-custom] 青云素雅 */
+  --main-bright: #818cf8; /* [pisuan-custom] 青云素雅 */
 
-  /* 辅助色：暖金色系，深色模式反转刻度，与 --main-* 对齐 */
-  --second-1000: #faf3e2;
-  --second-900: #f4e8cc;
-  --second-800: #ead5a8;
-  --second-700: #dfc183;
-  --second-600: #d4ac5f;
-  --second-500: #d9ab52;
-  --second-400: #c9983c;
-  --second-300: #a97e2b;
-  --second-200: #8a641d;
-  --second-100: #6b4d14;
-  --second-50: #4a350d;
-  --second-40: #2e2108;
-  --second-30: #251a06;
-  --second-20: #1e1505;
-  --second-10: #150e03;
-  --second-5: #0e0902;
-  --second-1: #070401;
+  /* 辅助色：点缀橙 (Tailwind orange)，深色模式反转刻度，与 --main-* 对齐；40 档以下深端为亮度保持换算自造值，非 Tailwind 字面 [pisuan-custom] 青云素雅 */
+  --second-1000: #fff7ed;
+  --second-900: #ffedd5;
+  --second-800: #fed7aa;
+  --second-700: #fdba74;
+  --second-600: #fb923c;
+  --second-500: #fa8229;
+  --second-400: #f97316;
+  --second-300: #ea580c;
+  --second-200: #c2410c;
+  --second-100: #9a3412;
+  --second-50: #7c2d12;
+  --second-40: #431407;
+  --second-30: #261d15;
+  --second-20: #19130e;
+  --second-10: #0c0a07;
+  --second-5: #060504;
+  --second-1: #050200;
   --second-0: #000000;
 
   --second-color: var(--second-500);
 
   --gray-10000: #fafafa;
-  --gray-2000: #f8fafa;
-  --gray-1000: #f5f7f7;
-  --gray-900: #eff2f2;
-  --gray-800: #eef0f0;
-  --gray-700: #e4e6e6;
-  --gray-600: #d7d9d9;
-  --gray-500: #bdbfbf;
-  --gray-400: #979999;
-  --gray-300: #70767c;
-  /* 低阶灰提供表面与交互过渡，优先通过背景区分区域。 */
-  --gray-200: #4a5056;
-  --gray-150: #3d4247;
-  --gray-100: #34383d;
-  --gray-50: #2d3135;
-  --gray-40: #2b2f33;
-  --gray-30: #292d31;
-  --gray-25: #272b2f;
-  --gray-20: #25292d;
-  --gray-10: #222529;
-  --gray-0: #1d2024;
+  --gray-2000: #f4f4f5;
+  --gray-1000: #fafafa; /* zinc-50，主文本 */
+  --gray-900: #e4e4e7;
+  --gray-800: #d4d4d8;
+  --gray-700: #a1a1aa; /* zinc-400，次要文本 */
+  --gray-600: #8b8b93;
+  --gray-500: #71717a; /* zinc-500，占位/弱文本 */
+  --gray-400: #52525b;
+  --gray-300: #3f3f46; /* zinc-700 */
+  --gray-200: #27272a; /* zinc-800，边框 */
+  --gray-150: #232326;
+  --gray-100: #1e1e20;
+  --gray-50: #171717; /* shadcn dark card 浮面 */
+  --gray-25: #121214;
+  --gray-10: #0e0e10;
+  --gray-0: #0a0a0a; /* shadcn dark background 页面底 */
 
-  /* 页面底色独立于表面色，避免页面、卡片、输入框同色。 */
-  --bg-page: #141619;
-  --border-surface: var(--gray-150);
-  --border-surface-hover: var(--gray-200);
+  --color-success-10: #0f1810; /* 成功色-极深 */
+  --color-success-50: #162312; /* 成功色-最深 */
+  --color-success-100: #273921; /* 成功色-深 */
+  --color-success-500: #52c41a; /* 成功色-标准 */
+  --color-success-700: #73d13d; /* 成功色-浅 */
+  --color-success-900: #95de64; /* 成功色-最浅 */
 
-  /* 语义色阶：主色与次要色继承基础别名，状态色在此适配深色模式。 */
-  --color-success-10: #0f1810; /* 微弱背景 */
-  --color-success-25: #121c11; /* 柔和背景 */
-  --color-success-50: #162312; /* 状态背景 */
-  --color-success-100: #273921; /* 强调背景 */
-  --color-success-500: #52c41a; /* 标准色 */
-  --color-success-700: #73d13d; /* 强调前景 */
-  --color-success-900: #95de64; /* 强前景 */
-  --color-success-1000: #d9f7be; /* 最强前景 */
+  --color-error-10: #1a0a0b; /* 错误色-极深 */
+  --color-error-50: #2a1215; /* 错误色-最深 */
+  --color-error-100: #58181c; /* 错误色-深 */
+  --color-error-500: #ff4d4f; /* 错误色-标准 */
+  --color-error-700: #ff7875; /* 错误色-浅 */
+  --color-error-900: #ffa39e; /* 错误色-最浅 */
 
-  --color-error-10: #1a0a0b; /* 微弱背景 */
-  --color-error-25: #200d0f; /* 柔和背景 */
-  --color-error-50: #2a1215; /* 状态背景 */
-  --color-error-100: #58181c; /* 强调背景 */
-  --color-error-500: #ff4d4f; /* 标准色 */
-  --color-error-700: #ff7875; /* 强调前景 */
-  --color-error-900: #ffa39e; /* 强前景 */
-  --color-error-1000: #ffccc7; /* 最强前景 */
+  --color-warning-10: #1a1408; /* 警告色-极深 */
+  --color-warning-50: #2b2111; /* 警告色-最深 */
+  --color-warning-100: #614700; /* 警告色-深 */
+  --color-warning-500: #faad14; /* 警告色-标准 */
+  --color-warning-700: #ffc53d; /* 警告色-浅 */
+  --color-warning-900: #ffd666; /* 警告色-最浅 */
 
-  --color-warning-10: #1a1408; /* 微弱背景 */
-  --color-warning-25: #20190b; /* 柔和背景 */
-  --color-warning-50: #2b2111; /* 状态背景 */
-  --color-warning-100: #614700; /* 强调背景 */
-  --color-warning-500: #faad14; /* 标准色 */
-  --color-warning-700: #ffc53d; /* 强调前景 */
-  --color-warning-900: #ffd666; /* 强前景 */
-  --color-warning-1000: #ffe58f; /* 最强前景 */
+  --color-info-10: #070714; /* 信息色-极深 [pisuan-custom] 青云素雅 */
+  --color-info-50: #101024; /* 信息色-最深 [pisuan-custom] 青云素雅 */
+  --color-info-100: #19193c; /* 信息色-深 [pisuan-custom] 青云素雅 */
+  --color-info-500: #6366f1; /* 信息色-标准 [pisuan-custom] 青云素雅 */
+  --color-info-700: #818cf8; /* 信息色-浅 [pisuan-custom] 青云素雅 */
+  --color-info-900: #a5b4fc; /* 信息色-最浅 [pisuan-custom] 青云素雅 */
 
-  --color-info-10: #0c0d0d; /* 微弱背景 */
-  --color-info-25: #0e1216; /* 柔和背景 */
-  --color-info-50: #111b26; /* 状态背景 */
-  --color-info-100: #111d2c; /* 强调背景 */
-  --color-info-500: #3d8fff; /* 标准色 */
-  --color-info-700: #40a9ff; /* 强调前景 */
-  --color-info-900: #69c0ff; /* 强前景 */
-  --color-info-1000: #bae7ff; /* 最强前景 */
+  --color-accent-10: #081919; /* 强调色-极深 */
+  --color-accent-50: #0f2e2e; /* 强调色-最深 */
+  --color-accent-100: #164e63; /* 强调色-深 */
+  --color-accent-500: #13c2c2; /* 强调色-标准 */
+  --color-accent-700: #36cfc9; /* 强调色-浅 */
+  --color-accent-900: #5cdbd3; /* 强调色-最浅 */
 
-  --color-accent-10: #081919; /* 微弱背景 */
-  --color-accent-25: #0b2121; /* 柔和背景 */
-  --color-accent-50: #0f2e2e; /* 状态背景 */
-  --color-accent-100: #164e63; /* 强调背景 */
-  --color-accent-500: #13c2c2; /* 标准色 */
-  --color-accent-700: #36cfc9; /* 强调前景 */
-  --color-accent-900: #5cdbd3; /* 强前景 */
-  --color-accent-1000: #87e8de; /* 最强前景 */
+  /* 图表色板：palette-1 走 --main-400 通道（解析为靛蓝 #818cf8，暗底可读），2..10 与浅色新值对齐 [pisuan-custom] 青云素雅 */
+  --chart-palette-1: var(--main-400);
+  --chart-palette-2: #0ea5e9;
+  --chart-palette-3: #8b5cf6;
+  --chart-palette-4: #f59e0b;
+  --chart-palette-5: #14b8a6;
+  --chart-palette-6: #f43f5e;
+  --chart-palette-7: #06b6d4;
+  --chart-palette-8: #10b981;
+  --chart-palette-9: #d946ef;
+  --chart-palette-10: #64748b;
 
-  /* Chart Palette - 深色主题整体再提高一档明度，色相与浅色保持一致 */
-  --chart-palette-1: #77b2c1;
-  --chart-palette-2: #9fa9d0;
-  --chart-palette-3: #dbc694;
-  --chart-palette-4: #dda8a6;
-  --chart-palette-5: #aecda2;
-  --chart-palette-6: #bca4cc;
-  --chart-palette-7: #e0b8a3;
-  --chart-palette-8: #90c1a7;
-  --chart-palette-9: #d9abc8;
-  --chart-palette-10: #a8a8a8;
-
-  /* 侧栏与主区同层但可区分，避免 main-5 在深色下退化成近纯黑。 */
-  --bg-sider: #17191d;
-  --bg-sider-hover: var(--gray-25);
-  --color-text: #ffffff;
+  --bg-sider: #101012;
+  --color-text: #fafafa;
 
   --dark-98: rgba(255, 255, 255, 0.98);
   --dark-95: rgba(255, 255, 255, 0.95);
@@ -167,19 +151,43 @@
   --light-0: rgba(0, 0, 0, 0);
 
   /* Ant Design 兼容变量 - 深色模式 */
-  --color-bg-container: #1f1f1f;
-  --color-bg-elevated: var(--gray-30);
+  --color-bg-container: #171717;
+  --color-bg-elevated: #1f1f22;
+  --color-text: #fafafa;
   --color-text-secondary: rgba(255, 255, 255, 0.65);
   --color-text-tertiary: rgba(255, 255, 255, 0.45);
 
-  /* 兼容仍使用阴影的浮层，避免白色光晕；普通表面不依赖阴影分层。 */
-  --shadow-0: rgba(0, 0, 0, 0.02);
-  --shadow-1: rgba(0, 0, 0, 0.03);
-  --shadow-2: rgba(0, 0, 0, 0.04);
-  --shadow-3: rgba(0, 0, 0, 0.06);
-  --shadow-4: rgba(0, 0, 0, 0.08);
-  --shadow-5: rgba(0, 0, 0, 0.12);
+  /* Ant Design 主色变量 - 深色模式 [pisuan-custom] 青云素雅 */
+  --ant-primary-color: #6366f1;
+
+  /* Shadow System - 深色模式阴影系统 */
+  --shadow-0: rgba(255, 255, 255, 0.02);
+  --shadow-1: rgba(255, 255, 255, 0.05);
+  --shadow-2: rgba(255, 255, 255, 0.08);
+  --shadow-3: rgba(255, 255, 255, 0.12);
+  --shadow-4: rgba(255, 255, 255, 0.16);
+  --shadow-5: rgba(255, 255, 255, 0.2);
 
   --color-trans-light: rgba(0, 0, 0, 0.85);
   --color-trans-dark: rgba(255, 255, 255, 0.85);
+}
+
+/* 文本选中美化 - 深色模式（靛蓝点睛）[pisuan-custom] 青云素雅 */
+:root.dark ::selection {
+  background: #4338ca;
+  color: #eef2ff;
+}
+
+:root.dark .markmap {
+  --markmap-max-width: 9999px;
+  --markmap-a-color: var(--main-500);
+  --markmap-a-hover-color: var(--main-600);
+  --markmap-code-bg: var(--gray-50);
+  --markmap-code-color: var(--gray-700);
+  --markmap-highlight-bg: var(--color-warning-50);
+  --markmap-table-border: 1px solid currentColor;
+  --markmap-font: 300 16px / 20px sans-serif;
+  --markmap-circle-open-bg: var(--main-0);
+  --markmap-text-color: var(--gray-700);
+  --markmap-highlight-node-bg: var(--color-error-50);
 }

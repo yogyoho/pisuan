@@ -1,478 +1,1232 @@
+<!-- [pisuan-custom] pisuan 定制 Landing 页（上游无此文件），品牌色已对齐青云素雅（--main-color 系）；本文件整体为定制区 -->
 <template>
-  <div class="home-container">
-    <div v-if="isLoading" class="loading-container" role="status">
-      <a-spin size="large" />
-      <p>正在连接服务…</p>
-    </div>
-    <div v-else-if="error" class="error-container">
-      <a-result status="error" :title="error.title" :sub-title="error.message">
-        <template #extra>
-          <a-button type="primary" @click="loadData">重试</a-button>
-          <a-button :href="docsUrl" target="_blank" rel="noopener noreferrer">常见问题</a-button>
-        </template>
-      </a-result>
-    </div>
-    <template v-else>
-      <KnowledgeFlow :engaged="inputFocused || Boolean(prompt.trim())" />
-      <header class="site-header page-width">
-        <div class="brand">
-          <img :src="infoStore.branding.logo" alt="" width="32" height="32" />
-          <span>{{ infoStore.branding.name }}</span>
-        </div>
-        <nav class="header-actions" aria-label="首页导航">
-          <a class="header-docs" :href="docsUrl" target="_blank" rel="noopener noreferrer"
-            >使用文档</a
-          >
-          <a
-            class="github-link"
-            href="https://github.com/xerrors/Yuxi"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub"
-            ><svg
-              aria-hidden="true"
-              fill="currentColor"
-              height="20"
-              width="20"
-              viewBox="0 0 16 16"
-              version="1.1"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
-              ></path></svg
-          ></a>
-          <button
-            type="button"
-            class="theme-toggle lucide-icon-btn"
-            :aria-label="`切换主题，当前${themeStore.themeLabel}`"
-            :title="`主题：${themeStore.themeLabel}`"
-            @click="themeStore.toggleTheme()"
-          >
-            <Sun v-if="themeStore.themeMode === 'light'" :size="17" aria-hidden="true" />
-            <Moon v-else-if="themeStore.themeMode === 'dark'" :size="17" aria-hidden="true" />
-            <Monitor v-else :size="17" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="header-chat"
-            :disabled="openingChat"
-            :aria-busy="openingChat"
-            @click="openChat"
-          >
-            {{ openingChat ? '打开中' : '去对话' }}
-          </button>
+  <div class="lp">
+    <header class="lp-header" :class="{ 'is-scrolled': isScrolled }">
+      <div class="lp-container lp-header-inner">
+        <a class="lp-brand" href="#top">
+          <img
+            :src="infoStore.infoConfig?.organization?.logo"
+            :alt="infoStore.infoConfig?.organization?.name"
+            class="lp-brand-logo"
+          />
+          <span class="lp-brand-name">{{ infoStore.infoConfig?.organization?.name }}</span>
+        </a>
+        <nav class="lp-nav" aria-label="页面导航">
+          <a href="#features">核心能力</a>
+          <a href="#workflow">工作流程</a>
+          <a href="#scenarios">应用场景</a>
         </nav>
-      </header>
-      <main class="home-main page-width" aria-labelledby="home-title">
-        <div class="home-entry">
-          <h1 id="home-title" class="hero-title">
-            <span
-              v-for="(line, index) in titleLines"
-              :key="index"
-              :class="{ 'title-accent': index === 1 }"
-              ><span>{{ line }}</span></span
-            >
-          </h1>
-          <form class="entry-shell entry-composer" @submit.prevent="goToChat">
-            <textarea
-              id="home-prompt"
-              v-model="prompt"
-              aria-label="问题或任务"
-              rows="2"
-              placeholder="想问点什么？"
-              @focus="inputFocused = true"
-              @blur="inputFocused = false"
-              @keydown="handlePromptKeydown"
-            ></textarea>
-            <div class="entry-toolbar">
-              <HomeAgentPreview :paused="inputFocused || Boolean(prompt.trim())" />
-              <div class="entry-actions">
-                <span class="entry-model">
-                  DeepSeek V4.1 Flash<ChevronDown :size="15" aria-hidden="true" />
-                </span>
-                <button type="submit" class="primary-button lucide-icon-btn" aria-label="发送">
-                  <ArrowUp :size="20" aria-hidden="true" />
-                </button>
+        <div class="lp-header-actions">
+          <button v-if="!userStore.isLoggedIn" class="lp-btn lp-btn-ghost" @click="goLogin">
+            登录
+          </button>
+          <button v-else class="lp-btn lp-btn-primary lp-btn-sm" @click="goFactory">
+            <span>进入工作台</span>
+            <ArrowRight :size="16" />
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- Hero -->
+      <section class="lp-hero">
+        <div class="lp-container lp-hero-grid">
+          <div class="lp-hero-copy">
+            <span class="lp-badge">
+              <Sparkles :size="14" />
+              <span>AI 驱动 · 工程报告智能写智能体</span>
+            </span>
+            <h1 class="lp-hero-title">
+              <template v-if="titleLines.length > 1">
+                <span class="lp-title-line">{{ titleLines[0] }}</span>
+                <span class="lp-title-line">{{ titleLines[1] }}</span>
+              </template>
+              <template v-else>{{ infoStore.branding.title }}</template>
+            </h1>
+            <p class="lp-hero-sub">
+              以领域知识库与知识图谱为底座，覆盖资料加工、大纲生成、分章写作到装配交付的报告写作全流程。每一章有据可依，每一稿皆可溯源。
+            </p>
+            <div class="lp-hero-actions">
+              <button class="lp-btn lp-btn-primary" @click="goWrite">
+                <PenLine :size="18" />
+                <span>开始写作</span>
+              </button>
+              <a class="lp-btn lp-btn-outline" href="#workflow">
+                <span>了解工作流程</span>
+                <ArrowDown :size="18" />
+              </a>
+            </div>
+            <ul class="lp-hero-points">
+              <li><Check :size="14" /><span>检索增强生成</span></li>
+              <li><Check :size="14" /><span>知识图谱关联</span></li>
+              <li><Check :size="14" /><span>标准规范校验</span></li>
+            </ul>
+          </div>
+
+          <div class="lp-hero-visual" aria-hidden="true">
+            <div class="lp-window">
+              <div class="lp-window-bar">
+                <span class="lp-dot"></span>
+                <span class="lp-dot"></span>
+                <span class="lp-dot"></span>
+                <span class="lp-window-title">工程报告工作台</span>
+              </div>
+              <div class="lp-window-body">
+                <aside class="lp-chapters">
+                  <p class="lp-chapters-title">报告章节</p>
+                  <div class="lp-chapter" v-for="ch in demoChapters" :key="ch.name">
+                    <span class="lp-chapter-dot" :class="ch.state"></span>
+                    <span>{{ ch.name }}</span>
+                  </div>
+                </aside>
+                <div class="lp-doc">
+                  <div class="lp-doc-heading"></div>
+                  <div
+                    class="lp-line"
+                    v-for="(w, i) in demoLines"
+                    :key="i"
+                    :style="{ width: w + '%' }"
+                  ></div>
+                  <div class="lp-doc-cite">
+                    <BookOpen :size="12" />
+                    <span>引自领域知识库 · 章节级溯源</span>
+                  </div>
+                </div>
               </div>
             </div>
-          </form>
+            <div class="lp-float lp-float-tr">
+              <ShieldCheck :size="14" />
+              <span>规范校验通过</span>
+            </div>
+            <div class="lp-float lp-float-bl">
+              <Layers :size="14" />
+              <span>装配完成 · assembled</span>
+            </div>
+          </div>
         </div>
-      </main>
-      <footer class="site-footer page-width">
-        <p>{{ infoStore.footer?.copyright || 'All rights reserved' }}</p>
-      </footer>
-    </template>
+      </section>
+
+      <!-- Features -->
+      <section id="features" class="lp-section">
+        <div class="lp-container">
+          <div class="lp-section-head reveal">
+            <p class="lp-kicker">核心能力</p>
+            <h2>从知识到成稿，一个平台闭环</h2>
+            <p class="lp-section-sub">
+              知识加工与报告写作两条主线深度耦合，让领域知识持续沉淀为写作生产力。
+            </p>
+          </div>
+          <div class="lp-features-grid">
+            <article
+              class="lp-feature reveal"
+              v-for="(f, i) in features"
+              :key="f.title"
+              :style="{ '--stagger': i }"
+            >
+              <span class="lp-feature-icon">
+                <component :is="f.icon" :size="22" />
+              </span>
+              <h3>{{ f.title }}</h3>
+              <p>{{ f.desc }}</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Workflow -->
+      <section id="workflow" class="lp-section lp-section-tint">
+        <div class="lp-container">
+          <div class="lp-section-head reveal">
+            <p class="lp-kicker">工作流程</p>
+            <h2>四步，从资料到报告</h2>
+            <p class="lp-section-sub">
+              全过程人机协同：机器负责加工与起草，关键节点由专家复核把关。
+            </p>
+          </div>
+          <ol class="lp-steps">
+            <li
+              class="lp-step reveal"
+              v-for="(s, i) in steps"
+              :key="s.title"
+              :style="{ '--stagger': i }"
+            >
+              <div class="lp-step-head">
+                <span class="lp-step-icon">
+                  <component :is="s.icon" :size="20" />
+                </span>
+                <span class="lp-step-num">{{ s.num }}</span>
+              </div>
+              <h3>{{ s.title }}</h3>
+              <p>{{ s.desc }}</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Scenarios -->
+      <section id="scenarios" class="lp-section">
+        <div class="lp-container">
+          <div class="lp-section-head reveal">
+            <p class="lp-kicker">应用场景</p>
+            <h2>面向工程报告的专业写作场景</h2>
+            <p class="lp-section-sub">
+              模板、实体与规范知识按领域组织，可为一个领域定制，也可复制到更多领域。
+            </p>
+          </div>
+          <div class="lp-scenarios-grid">
+            <article
+              class="lp-scenario reveal"
+              v-for="(sc, i) in scenarios"
+              :key="sc.title"
+              :style="{ '--stagger': i }"
+            >
+              <div class="lp-scenario-top">
+                <span class="lp-scenario-icon">
+                  <component :is="sc.icon" :size="20" />
+                </span>
+                <ArrowUpRight :size="18" class="lp-scenario-arrow" />
+              </div>
+              <h3>{{ sc.title }}</h3>
+              <p>{{ sc.desc }}</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="lp-cta-wrap">
+        <div class="lp-container">
+          <div class="lp-cta reveal">
+            <h2>让下一份工程报告，从智能写作开始</h2>
+            <p>知识加工、大纲生成、分章写作、装配交付，现在即可体验完整流程。</p>
+            <div class="lp-cta-actions">
+              <button class="lp-btn lp-btn-white" @click="goWrite">
+                <Rocket :size="18" />
+                <span>开始使用</span>
+              </button>
+              <button
+                v-if="!userStore.isLoggedIn"
+                class="lp-btn lp-btn-ghost-inverse"
+                @click="goLogin"
+              >
+                登录系统
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lp-footer">
+      <div class="lp-container lp-footer-inner">
+        <p>{{ infoStore.footer?.copyright || '© All rights reserved' }}</p>
+      </div>
+    </footer>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowUp, ChevronDown, Monitor, Moon, Sun } from '@lucide/vue'
+import { useUserStore } from '@/modules/identity'
 import { useInfoStore } from '@/modules/settings/model/info'
-import { healthApi } from '@/apis/system_api'
-import KnowledgeFlow from '@/modules/home/ui/KnowledgeFlow.vue'
-import HomeAgentPreview from '@/modules/home/ui/HomeAgentPreview.vue'
-import { entryDraftHandoff } from '@/modules/session/model/thread_draft'
-import { useThemeStore } from '@/shared/model/theme'
+import { useAgentStore } from '@/modules/agents'
+import {
+  Sparkles,
+  ArrowRight,
+  ArrowDown,
+  ArrowUpRight,
+  PenLine,
+  ShieldCheck,
+  BookOpen,
+  ListTree,
+  Factory,
+  Waypoints,
+  Upload,
+  Layers,
+  FileCheck,
+  Database,
+  FileText,
+  PackageCheck,
+  Rocket,
+  Check
+} from '@lucide/vue'
 
 const router = useRouter()
-const themeStore = useThemeStore()
+const userStore = useUserStore()
 const infoStore = useInfoStore()
-const docsUrl = 'https://xerrors.github.io/Yuxi/'
-const isLoading = ref(true)
-const error = ref(null)
-const prompt = ref('')
-const openingChat = ref(false)
-const inputFocused = ref(false)
+const agentStore = useAgentStore()
+
+// Break the hero title at the phrase boundary (never mid-word); fall back to the raw title
 const titleLines = computed(() => {
   const title = infoStore.branding.title || ''
-  const split = title.indexOf('，')
-  return split < 0 ? [title] : [title.slice(0, split + 1), title.slice(split + 1)]
+  const at = title.indexOf('工程报告')
+  if (at < 0) return [title]
+  const cut = at + '工程报告'.length
+  return [title.slice(0, cut), title.slice(cut)]
 })
-/** 读取服务与品牌状态，失败时保留重试入口。 */
-async function loadData() {
-  isLoading.value = true
-  error.value = null
-  try {
-    const response = await healthApi.checkHealth()
-    if (response.status !== 'ok') throw new Error('服务不可用')
-    await infoStore.loadInfoConfig()
-  } catch {
-    error.value = { title: '服务连接失败', message: '后端服务无法响应，请检查服务是否正常运行' }
-  } finally {
-    isLoading.value = false
+
+// Auth-aware entry: mirrors HomeView goToAgent behavior
+const goWrite = async () => {
+  if (!userStore.isLoggedIn) {
+    sessionStorage.setItem('redirect', '/agent')
+    router.push('/login')
+    return
   }
+  await agentStore.initialize()
+  // [pisuan-custom] 0.8 的 agent store 无 defaultAgent（0.7 概念），统一进入 /agent 由页面自选
+  router.push('/agent')
 }
 
-/** 顶部入口在路由加载期间显示反馈，输入框继续拥有草稿。 */
-async function openChat() {
-  openingChat.value = true
-  try {
-    await router.push('/agent')
-  } finally {
-    openingChat.value = false
+const goLogin = () => {
+  router.push('/login')
+}
+
+const goFactory = () => {
+  router.push('/domain-factory')
+}
+
+// Report workbench mock data
+const demoChapters = [
+  { name: '第一章 总论', state: 'done' },
+  { name: '第二章 工程分析', state: 'done' },
+  { name: '第三章 影响预测', state: 'writing' },
+  { name: '第四章 污染防治措施', state: 'todo' },
+  { name: '第五章 结论与建议', state: 'todo' }
+]
+const demoLines = [92, 100, 78, 96, 64, 88, 42]
+
+const features = [
+  {
+    icon: ListTree,
+    title: '智能大纲生成',
+    desc: '基于领域模板库与历史报告自动生成贴合规范的项目大纲，章节结构可调整、可复用。'
+  },
+  {
+    icon: BookOpen,
+    title: '检索增强写作',
+    desc: '写作过程深度耦合领域知识库，实时检索知识条目作为依据，段落级引用有据可依。'
+  },
+  {
+    icon: PenLine,
+    title: '分章协同写作',
+    desc: '编排者统一派发章节任务，多个写手智能体并行产出，章节状态与写作进度全程可视。'
+  },
+  {
+    icon: ShieldCheck,
+    title: '规范符合性检查',
+    desc: '自动比对标准文号与指标限值，输出符合性矩阵，成稿之前先完成合规自检。'
+  },
+  {
+    icon: Factory,
+    title: '领域知识工厂',
+    desc: '上传领域资料，经解析、泛化与人工复核，沉淀为可复用的模板与实体知识资产。'
+  },
+  {
+    icon: Waypoints,
+    title: '知识图谱关联',
+    desc: '工程实体与关系结构化入图，跨报告、跨项目串联领域知识网络，支撑关联检索。'
   }
+]
+
+const steps = [
+  {
+    num: '1',
+    icon: Upload,
+    title: '上传领域资料',
+    desc: '项目资料与历史报告批量上传，自动完成解析与分类。'
+  },
+  {
+    num: '2',
+    icon: Database,
+    title: '知识加工入库',
+    desc: '泛化提取工程实体与模板结构，人工复核后入库沉淀。'
+  },
+  {
+    num: '3',
+    icon: FileText,
+    title: '智能分章写作',
+    desc: '生成项目大纲后按章派发写手，结合知识库逐章成文。'
+  },
+  {
+    num: '4',
+    icon: PackageCheck,
+    title: '装配成稿交付',
+    desc: '合并全部完稿章节，输出完整报告文档，支持溯源审阅。'
+  }
+]
+
+const scenarios = [
+  {
+    icon: FileCheck,
+    title: '环境影响评价报告',
+    desc: '环评章节模板与指标限值库，覆盖工程分析、影响预测与防治措施各章节。'
+  },
+  {
+    icon: ShieldCheck,
+    title: '安全评价报告',
+    desc: '安全检查表与法规条款关联，标准引用自动校验，降低合规风险。'
+  },
+  {
+    icon: Layers,
+    title: '工程可行性研究',
+    desc: '多源资料汇总与大纲复用，显著缩短可研报告的成稿周期。'
+  },
+  {
+    icon: Upload,
+    title: '领域模板定制',
+    desc: '为新领域构建专属模板库与实体体系，将写作能力快速复制到新业务。'
+  }
+]
+
+const isScrolled = ref(false)
+
+// Only show sections when scrolled into view; skip animation entirely for reduced motion
+let revealObserver = null
+let onScroll = null
+
+const initReveal = () => {
+  const els = document.querySelectorAll('.lp .reveal')
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    els.forEach((el) => el.classList.add('is-visible'))
+    return
+  }
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible')
+          revealObserver.unobserve(entry.target)
+        }
+      })
+    },
+    { threshold: 0.15 }
+  )
+  els.forEach((el) => revealObserver.observe(el))
 }
 
-/** 文本作为新会话草稿交接，身份校验与登录返回由路由守卫处理。 */
-async function goToChat() {
-  const text = prompt.value.trim()
-  if (text) entryDraftHandoff.save(text)
-  const failure = await router.push('/agent')
-  if (!failure) prompt.value = ''
-}
+onMounted(() => {
+  initReveal()
+  onScroll = () => {
+    isScrolled.value = window.scrollY > 8
+  }
+  window.addEventListener('scroll', onScroll, { passive: true })
+  onScroll()
+})
 
-/** 中文候选词确认和 Shift+Enter 保留输入行为。 */
-function handlePromptKeydown(event) {
-  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return
-  event.preventDefault()
-  void goToChat()
-}
-onMounted(loadData)
+onUnmounted(() => {
+  if (revealObserver) {
+    revealObserver.disconnect()
+    revealObserver = null
+  }
+  if (onScroll) {
+    window.removeEventListener('scroll', onScroll)
+    onScroll = null
+  }
+})
 </script>
 
 <style lang="less" scoped>
-.home-container {
-  position: relative;
-  isolation: isolate;
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: clip;
-  color: var(--gray-900);
-  background: var(--gray-10);
+.lp {
+  --lp-font:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  font-family: var(--lp-font);
+  color: var(--gray-1000);
+  background: var(--gray-0);
+  min-height: 100vh;
 }
-.page-width {
-  width: min(1440px, 100%);
-  margin-inline: auto;
-  padding-inline: 80px;
+
+.lp-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
 }
-a {
-  color: inherit;
-  text-decoration: none;
+
+/* ============ Header ============ */
+.lp-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: var(--light-85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid transparent;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+
+  &.is-scrolled {
+    background: var(--light-95);
+    border-bottom-color: var(--gray-150);
+  }
 }
-button {
-  font: inherit;
-  cursor: pointer;
-}
-a:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--gray-700);
-  outline-offset: 5px;
-}
-.loading-container,
-.error-container {
-  min-height: 100dvh;
-  display: grid;
-  place-content: center;
-  padding: 32px;
-}
-.loading-container {
-  justify-items: center;
-  gap: 20px;
-  color: var(--gray-600);
-}
-.site-header {
-  position: relative;
+
+.lp-header-inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 104px;
-  gap: 28px;
+  gap: 32px;
+  height: 64px;
 }
-.brand {
+
+.lp-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--gray-1000);
+}
+
+.lp-brand-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.lp-brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lp-nav {
+  display: flex;
+  gap: 28px;
+  margin-left: 12px;
+
+  a {
+    font-size: 14px;
+    color: var(--gray-600);
+    text-decoration: none;
+    transition: color 0.2s ease;
+
+    &:hover {
+      color: var(--main-600);
+    }
+  }
+}
+
+.lp-header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ============ Buttons ============ */
+.lp-btn {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font-size: 20px;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1;
-  color: var(--gray-700);
-  min-width: 0;
-  overflow-wrap: anywhere;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+
+  &:focus-visible {
+    outline: 2px solid var(--main-600);
+    outline-offset: 2px;
+  }
 }
-.brand img {
-  object-fit: contain;
-  flex-shrink: 0;
+
+.lp-btn-sm {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
 }
-.brand > span {
-  font-weight: inherit;
+
+.lp-btn-primary {
+  background: var(--main-600);
+  color: var(--gray-0);
+
+  &:hover {
+    background: var(--main-500);
+    box-shadow: 0 6px 16px var(--shadow-3);
+  }
+
+  &:active {
+    background: var(--main-700);
+  }
 }
-.header-actions {
-  display: flex;
+
+.lp-btn-outline {
+  border-color: var(--gray-200);
+  color: var(--gray-1000);
+  background: var(--gray-0);
+
+  &:hover {
+    border-color: var(--main-400);
+    color: var(--main-700);
+  }
+}
+
+.lp-btn-ghost {
+  background: transparent;
+  color: var(--gray-600);
+
+  &:hover {
+    color: var(--main-700);
+    background: var(--main-50);
+  }
+}
+
+.lp-btn-white {
+  background: var(--gray-0);
+  color: var(--main-800);
+
+  &:hover {
+    background: var(--main-50);
+  }
+}
+
+.lp-btn-ghost-inverse {
+  border-color: var(--light-50);
+  color: var(--gray-0);
+  background: transparent;
+
+  &:hover {
+    background: var(--light-10);
+  }
+}
+
+/* ============ Hero ============ */
+.lp-hero {
+  padding: 72px 0 64px;
+  background-image:
+    radial-gradient(620px 320px at 88% 0%, var(--main-100), transparent 65%),
+    radial-gradient(520px 280px at 4% 100%, var(--second-50), transparent 60%),
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 31px,
+      rgba(var(--main-color-rgb), 0.05) 31px,
+      rgba(var(--main-color-rgb), 0.05) 32px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent 31px,
+      rgba(var(--main-color-rgb), 0.05) 31px,
+      rgba(var(--main-color-rgb), 0.05) 32px
+    );
+}
+
+.lp-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 56px;
   align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
 }
-.header-docs {
+
+.lp-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--second-200);
+  border-radius: 999px;
+  background: var(--second-50);
+  color: var(--second-800);
   font-size: 13px;
-  color: var(--gray-600);
-}
-.header-docs:hover {
-  color: var(--gray-900);
-}
-.header-chat {
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  font-size: 13px;
-}
-.theme-toggle {
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  color: var(--gray-600);
-  background: transparent;
-}
-.theme-toggle:hover {
-  background: var(--gray-100);
-  color: var(--gray-900);
-}
-.github-link {
-  display: grid;
-  place-content: center;
-  width: 32px;
-  height: 32px;
-  color: var(--gray-600);
-}
-.github-link:hover {
-  color: var(--gray-900);
-}
-.home-main {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-block: 48px 120px;
-}
-.home-entry {
-  position: relative;
-  width: 760px;
-  max-width: 100%;
-}
-.hero-title {
-  margin: 0 0 38px;
-  text-align: center;
-  font-size: 30px;
-  line-height: 1.5;
-  font-weight: 400;
-  color: var(--gray-600);
-  overflow-wrap: anywhere;
-}
-.hero-title > span {
-  display: block;
-  font-weight: inherit;
-}
-.hero-title > span > span {
-  font-weight: inherit;
-}
-.hero-title .title-accent {
-  margin-top: 5px;
-  font-size: 48px;
   font-weight: 600;
+}
+
+.lp-hero-title {
+  margin: 20px 0 16px;
+  font-size: clamp(32px, 4.2vw, 50px);
+  line-height: 1.22;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-wrap: balance;
   color: var(--gray-1000);
 }
-.title-accent > span {
-  position: relative;
-}
-.title-accent > span::after {
-  content: '';
-  position: absolute;
-  bottom: -9px;
-  left: 15%;
-  right: 15%;
-  height: 5px;
-  border-top: 1px solid var(--gray-400);
-  border-radius: 50%;
-  transform: rotate(-2deg);
-}
-.entry-shell {
-  overflow: hidden;
-  padding: 20px 20px 14px;
-  border: 1px solid var(--gray-200);
-  border-radius: 24px;
-  background: var(--gray-0);
-  box-shadow:
-    0 2px 5px var(--shadow-0),
-    0 14px 40px -16px var(--shadow-2);
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease;
-}
-.entry-shell:focus-within {
-  border-color: var(--gray-300);
-  box-shadow:
-    0 2px 5px var(--shadow-0),
-    0 14px 40px -16px var(--shadow-3);
-}
-#home-prompt {
+
+.lp-title-line {
   display: block;
-  width: 100%;
-  height: 80px;
-  padding: 2px 2px 18px;
-  border: 0;
-  outline: none;
-  resize: none;
-  background: transparent;
-  color: var(--gray-900);
-  font: inherit;
-  font-size: 17px;
-  line-height: 26px;
-  scrollbar-width: thin;
 }
-#home-prompt::placeholder {
+
+.lp-hero-sub {
+  margin: 0 0 28px;
+  max-width: 520px;
+  font-size: 16px;
+  line-height: 1.75;
   color: var(--gray-600);
 }
-.entry-toolbar {
+
+.lp-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.lp-hero-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin: 26px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--gray-600);
+
+    svg {
+      color: var(--main-600);
+    }
+  }
+}
+
+/* Hero visual: CSS-only report workbench mock */
+.lp-hero-visual {
+  position: relative;
+}
+
+.lp-window {
+  background: var(--gray-0);
+  border: 1px solid var(--gray-200);
+  border-radius: 14px;
+  box-shadow:
+    0 24px 60px var(--shadow-3),
+    0 2px 8px var(--shadow-1);
+  overflow: hidden;
+}
+
+.lp-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gray-150);
+  background: var(--gray-25);
+}
+
+.lp-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gray-200);
+
+  &:nth-child(1) {
+    background: var(--main-200);
+  }
+  &:nth-child(2) {
+    background: var(--second-200);
+  }
+}
+
+.lp-window-title {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--gray-500);
+}
+
+.lp-window-body {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+}
+
+.lp-chapters {
+  padding: 16px 14px;
+  border-right: 1px solid var(--gray-150);
+  background: var(--gray-10);
+}
+
+.lp-chapters-title {
+  margin: 0 0 12px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--gray-500);
+}
+
+.lp-chapter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  margin-bottom: 4px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--gray-700);
+  white-space: nowrap;
+}
+
+.lp-chapter-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gray-300);
+
+  &.done {
+    background: var(--color-success-500);
+  }
+  &.writing {
+    background: var(--main-500);
+    box-shadow: 0 0 0 3px var(--main-100);
+  }
+}
+
+.lp-doc {
+  padding: 18px 20px;
+}
+
+.lp-doc-heading {
+  width: 46%;
+  height: 14px;
+  margin-bottom: 16px;
+  border-radius: 4px;
+  background: var(--main-200);
+}
+
+.lp-line {
+  height: 9px;
+  margin-bottom: 10px;
+  border-radius: 4px;
+  background: var(--gray-100);
+}
+
+.lp-doc-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--main-50);
+  color: var(--main-700);
+  font-size: 11px;
+}
+
+.lp-float {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--gray-0);
+  border: 1px solid var(--gray-150);
+  box-shadow: 0 10px 28px var(--shadow-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-700);
+
+  svg {
+    color: var(--main-600);
+  }
+}
+
+.lp-float-tr {
+  top: -14px;
+  right: -10px;
+  color: var(--color-success-700);
+
+  svg {
+    color: var(--color-success-500);
+  }
+}
+
+.lp-float-bl {
+  bottom: -14px;
+  left: -10px;
+}
+
+/* ============ Sections ============ */
+.lp-section {
+  padding: 88px 0;
+
+  &[id] {
+    scroll-margin-top: 76px;
+  }
+}
+
+.lp-section-tint {
+  background: var(--gray-25);
+  border-top: 1px solid var(--gray-150);
+  border-bottom: 1px solid var(--gray-150);
+}
+
+.lp-section-head {
+  max-width: 640px;
+  margin: 0 auto 52px;
+  text-align: center;
+}
+
+.lp-kicker {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--main-600);
+}
+
+.lp-section-head h2 {
+  margin: 0 0 14px;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 700;
+  color: var(--gray-1000);
+}
+
+.lp-section-sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--gray-600);
+}
+
+/* Features */
+.lp-features-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.lp-feature {
+  padding: 26px 24px;
+  border: 1px solid var(--gray-150);
+  border-radius: 12px;
+  background: var(--gray-0);
+  transition:
+    box-shadow 0.25s ease,
+    transform 0.25s ease,
+    border-color 0.25s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: var(--main-200);
+    box-shadow: 0 14px 34px var(--shadow-2);
+  }
+
+  h3 {
+    margin: 16px 0 8px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--gray-600);
+  }
+}
+
+.lp-feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--main-50);
+  color: var(--main-600);
+}
+
+/* Workflow steps */
+.lp-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.lp-step {
+  position: relative;
+  padding: 22px 20px;
+  border-radius: 12px;
+  background: var(--gray-0);
+  border: 1px solid var(--gray-150);
+
+  & + .lp-step::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: -21px;
+    width: 22px;
+    height: 1px;
+    background: var(--gray-300);
+  }
+
+  h3 {
+    margin: 12px 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--gray-600);
+  }
+}
+
+.lp-step-head {
+  position: relative;
+  width: 44px;
+}
+
+.lp-step-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--main-50);
+  color: var(--main-600);
+}
+
+.lp-step-num {
+  position: absolute;
+  top: -8px;
+  right: -12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 2px solid var(--gray-0);
+  background: var(--main-600);
+  color: var(--gray-0);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scenarios */
+.lp-scenarios-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.lp-scenario {
+  padding: 24px 22px;
+  border: 1px solid var(--gray-150);
+  border-radius: 12px;
+  background: var(--gray-0);
+  transition:
+    box-shadow 0.25s ease,
+    transform 0.25s ease,
+    border-color 0.25s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    border-color: var(--second-200);
+    box-shadow: 0 14px 34px var(--shadow-2);
+
+    .lp-scenario-arrow {
+      color: var(--second-500);
+      transform: translate(2px, -2px);
+    }
+  }
+
+  h3 {
+    margin: 14px 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--gray-600);
+  }
+}
+
+.lp-scenario-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
 }
-.entry-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  flex-shrink: 0;
-}
-.entry-model {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--gray-600);
-}
-.primary-button {
+
+.lp-scenario-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  transition: border-color 180ms ease;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--second-50);
+  color: var(--second-600);
 }
-button.header-chat,
-button.header-chat:hover,
-button.header-chat:active,
-button.header-chat:focus-visible,
-button.primary-button,
-button.primary-button:hover,
-button.primary-button:active,
-button.primary-button:focus-visible {
-  background: var(--gray-10000);
-  border-color: var(--gray-10000);
+
+.lp-scenario-arrow {
+  color: var(--gray-300);
+  transition:
+    color 0.25s ease,
+    transform 0.25s ease;
+}
+
+/* ============ CTA ============ */
+.lp-cta-wrap {
+  padding: 40px 0 88px;
+}
+
+.lp-cta {
+  padding: 56px 40px;
+  border-radius: 16px;
+  text-align: center;
   color: var(--gray-0);
-  box-shadow: none;
+  background: linear-gradient(135deg, var(--main-800) 0%, var(--main-600) 100%);
+  box-shadow: 0 24px 60px rgba(var(--main-color-rgb), 0.35);
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: clamp(24px, 2.8vw, 32px);
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0 0 28px;
+    font-size: 15px;
+    color: var(--light-85);
+  }
 }
-.site-footer {
-  position: relative;
+
+.lp-cta-actions {
   display: flex;
-  align-items: center;
   justify-content: center;
-  min-height: 72px;
-  color: var(--gray-500);
-  font-size: 11px;
+  flex-wrap: wrap;
+  gap: 14px;
 }
-.site-footer p {
-  margin: 0;
-  overflow-wrap: anywhere;
+
+/* ============ Footer ============ */
+.lp-footer {
+  border-top: 1px solid var(--gray-150);
+  padding: 28px 0;
 }
-@media (max-width: 1200px) {
-  .page-width {
-    padding-inline: 56px;
-  }
-}
-@media (max-width: 900px) {
-  .page-width {
-    padding-inline: 40px;
-  }
-  .site-header {
-    min-height: 88px;
-  }
-  .header-actions {
-    gap: 10px;
-  }
-  .hero-title {
-    font-size: 26px;
-  }
-  .hero-title .title-accent {
-    font-size: 40px;
-  }
-  .home-main {
-    padding-block: 50px 80px;
-  }
-  .site-footer {
-    min-height: 70px;
+
+.lp-footer-inner {
+  text-align: center;
+
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--gray-500);
   }
 }
-@media (max-height: 760px) {
-  .site-header {
-    min-height: 84px;
-  }
-  .home-main {
-    padding-block: 36px 52px;
-  }
-  .hero-title {
-    margin-bottom: 30px;
-  }
-  .site-footer {
-    min-height: 64px;
+
+/* ============ Reveal animation ============ */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.55s ease-out,
+    transform 0.55s ease-out;
+  transition-delay: calc(var(--stagger, 0) * 60ms);
+
+  &.is-visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .entry-shell,
-  .primary-button {
+  .reveal {
+    opacity: 1;
+    transform: none;
     transition: none;
+  }
+}
+
+/* ============ Responsive ============ */
+@media (max-width: 1024px) {
+  .lp-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+
+  .lp-hero-sub {
+    max-width: 640px;
+  }
+
+  .lp-features-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-step + .lp-step::before {
+    display: none;
+  }
+
+  .lp-scenarios-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .lp-nav {
+    display: none;
+  }
+
+  .lp-header .lp-btn-ghost {
+    display: none;
+  }
+
+  .lp-brand-name {
+    font-size: 15px;
+  }
+
+  .lp-hero {
+    padding: 48px 0 56px;
+  }
+
+  .lp-hero-actions .lp-btn {
+    flex: 1 1 auto;
+  }
+
+  .lp-features-grid,
+  .lp-steps,
+  .lp-scenarios-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lp-section {
+    padding: 64px 0;
+  }
+
+  .lp-cta {
+    padding: 40px 24px;
+  }
+
+  .lp-float-tr {
+    right: 0;
+  }
+
+  .lp-float-bl {
+    left: 0;
   }
 }
 </style>
