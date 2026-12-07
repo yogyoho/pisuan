@@ -76,13 +76,24 @@ async def test_brand_info_uses_packaged_template_outside_project_directory(monke
 
     config = await system_router.load_info_config()
 
-    assert set(config) == {"branding", "footer"}
-    assert config["branding"] == {
-        "name": "语析",
-        "logo": "/favicon.svg",
-        "title": "让知识，成为行动。",
-        "login_bg": "",
+    # [pisuan-custom] 华宇交付模板：在 upstream branding/footer 之外回归
+    # organization / subtitle(s) / features / actions 品牌定制键
+    assert set(config) == {
+        "branding",
+        "organization",
+        "subtitle",
+        "subtitles",
+        "features",
+        "actions",
+        "footer",
     }
+    assert config["branding"] == {
+        "name": "CoalAgent",
+        "logo": "/favicon.svg",
+        "title": "华宇工程：矿山工程设计报告智能写作平台",
+        "login_bg": "/login-bg.jpg",
+    }
+    assert config["organization"]["name"] == "北京华宇工程有限公司"
     assert config["footer"]["copyright"].endswith("v0.7.3")
 
 

@@ -394,7 +394,7 @@ class GraphBuilder:
                 return stats
 
         except Exception as exc:
-            logger.error("构建知识图谱失败: {}", exc, exc_info=True)
+            logger.opt(exception=exc).error("构建知识图谱失败: {}", exc)
             return {"nodes_created": 0, "relationships_created": 0, "error": str(exc)}
 
     @staticmethod
@@ -434,7 +434,7 @@ class GraphBuilder:
             with driver.session() as session:
                 return session.execute_write(self._delete_document_graph, doc_id)
         except Exception as exc:
-            logger.warning(f"删除文档图谱失败: {doc_id}: {exc}", exc_info=True)
+            logger.opt(exception=exc).warning("删除文档图谱失败: {}: {}", doc_id, exc)
             return {"error": str(exc)}
 
     @staticmethod

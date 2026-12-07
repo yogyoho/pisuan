@@ -3317,7 +3317,7 @@ class DomainFactoryService:
                 result.setdefault("metadata", {"chapter": "", "tags": []})
 
                 logger.info(
-                    "模板生成成功: generalized 长度=%d, slots数量=%d",
+                    "模板生成成功: generalized 长度={}, slots数量={}",
                     len(result.get("generalized", "")),
                     len(result.get("slots", [])),
                 )
