@@ -214,6 +214,28 @@ export const useChatThreadsStore = defineStore('chatThreads', () => {
     })
   }
 
+  // [pisuan-custom] 硬删除对话：会话及全部关联历史彻底清除（与归档互补）。
+  const deleteThread = (threadId) => {
+    const currentGeneration = threadListGeneration
+    return withThreadListUpdate(async () => {
+      if (!threadId || currentGeneration !== threadListGeneration) return
+      try {
+        await threadApi.deleteThread(threadId)
+        if (currentGeneration !== threadListGeneration) return
+        threads.value = threads.value.filter((thread) => thread.id !== threadId)
+        // 删除后清理当前线程的本地草稿与最近会话指针。
+        threadDraftStore.remove(threadId)
+        if (useChatUIStore().lastThreadId === threadId) useChatUIStore().lastThreadId = null
+        return true
+      } catch (error) {
+        if (currentGeneration !== threadListGeneration) return
+        console.error('Failed to delete thread:', error)
+        handleChatError(error, 'delete')
+        throw error
+      }
+    })
+  }
+
   const removeThreadsByProject = (projectId) => {
     if (!projectId) return []
     const removedIds = []
@@ -286,6 +308,7 @@ export const useChatThreadsStore = defineStore('chatThreads', () => {
     loadMoreThreads,
     createThread,
     archiveThread,
+    deleteThread,
     removeThreadsByProject,
     updateThread
   }

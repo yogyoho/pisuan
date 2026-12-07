@@ -20,6 +20,7 @@ from yuxi.api.routers.public_v1.agents.schemas import (
 from yuxi.modules.agents.services.inputs import create_thread, thread_id_for_creation
 from yuxi.modules.agents.services.threads import (
     archive_thread,
+    delete_session_hard,
     get_queue_snapshot,
     get_session_resource,
     list_session_page,
@@ -209,6 +210,17 @@ async def archive_public_thread(
     """检查在途工作后归档 Thread，保留历史事实。"""
     await archive_thread(db=db, scope=context.scope, thread_id=session_id)
     return await get_session_resource(db=db, scope=context.scope, thread_id=session_id)
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def delete_public_thread(
+    session_id: str,
+    context: PublicAgentContext = Depends(require_public_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """[pisuan-custom] 硬删除会话及其全部关联历史（数据不可恢复，与归档互补）。"""
+    await delete_session_hard(db=db, scope=context.scope, thread_id=session_id)
+    return Response(status_code=204)
 
 
 @router.get("/sessions/{session_id}/queue")

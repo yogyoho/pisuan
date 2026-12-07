@@ -71,6 +71,13 @@
             >
               归档
             </a-menu-item>
+            <a-menu-item
+              key="delete"
+              :icon="h(Trash2, { size: 14 })"
+              @click.stop="$emit('delete-chat', chat.id)"
+            >
+              删除
+            </a-menu-item>
           </a-menu>
         </template>
         <span class="action-btn-wrapper">
@@ -88,7 +95,7 @@
 import { computed, h } from 'vue'
 import { SESSION_ACTIVITY_LABELS } from '@/modules/session/model/sessionActivity'
 import { message, Modal } from 'ant-design-vue'
-import { Archive, CircleAlert, MoreVertical, Pin, PinOff, SquarePen } from '@lucide/vue'
+import { Archive, CircleAlert, MoreVertical, Pin, PinOff, SquarePen, Trash2 } from '@lucide/vue'
 
 const props = defineProps({
   chat: { type: Object, required: true },
@@ -96,7 +103,7 @@ const props = defineProps({
   nested: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['select-chat', 'archive-chat', 'rename-chat', 'toggle-pin'])
+const emit = defineEmits(['select-chat', 'archive-chat', 'delete-chat', 'rename-chat', 'toggle-pin'])
 const activityLabel = computed(() => SESSION_ACTIVITY_LABELS[props.chat.status] || '')
 const isRunning = computed(() => props.chat.status === 'in_progress')
 const statusIndicator = computed(() => {

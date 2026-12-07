@@ -144,6 +144,7 @@
                         nested
                         @select-chat="$emit('select-chat', $event)"
                         @archive-chat="$emit('archive-chat', $event)"
+                        @delete-chat="$emit('delete-chat', $event)"
                         @rename-chat="$emit('rename-chat', $event)"
                         @toggle-pin="$emit('toggle-pin', $event)"
                       />
@@ -213,6 +214,7 @@
                   :current-chat-id="currentChatId"
                   @select-chat="$emit('select-chat', $event)"
                   @archive-chat="$emit('archive-chat', $event)"
+                  @delete-chat="$emit('delete-chat', $event)"
                   @rename-chat="$emit('rename-chat', $event)"
                   @toggle-pin="$emit('toggle-pin', $event)"
                 />
@@ -288,6 +290,7 @@ const props = defineProps({
 const emit = defineEmits([
   'select-chat',
   'archive-chat',
+  'delete-chat',
   'rename-chat',
   'toggle-pin',
   'load-more-chats',

@@ -176,6 +176,59 @@ async def archive_thread(*, db: AsyncSession, scope: ActorScope, thread_id: str)
     await db.commit()
 
 
+async def delete_session_hard(*, db: AsyncSession, scope: ActorScope, thread_id: str) -> None:
+    """[pisuan-custom] 硬删除会话及其全部关联历史（0.7.3 删除能力的真删实现）。
+
+    上游 0.8 只提供归档（数据保留）；本能力面向确需彻底清除数据的场景。
+    级联清单复用 e2e 资源清理（test/live_api_cleanup.py）验证过的事务：
+    协作事件/运行时、输入回执、附件、消息、输入、运行、轮次、定时运行、会话行。
+    仅删 DB 行——Project 与工作区文件可能与其他会话共享，一律保留。
+    """
+    from sqlalchemy import text
+
+    agent_session = await require_thread(db=db, scope=scope, thread_id=thread_id)
+    repo = SessionRepository(db)
+    if agent_session.parent_thread_id is None:
+        # 与归档共用 Project → 有序 Session 锁序。
+        project = await ProjectRepository(db).lock_active_for_user(agent_session.project_id, scope.uid)
+        if project is None:
+            raise StateConflictError("Project 已不可访问")
+        members = await repo.lock_tree_sessions(tree_root_thread_id=thread_id, uid=scope.uid, app_id=scope.app_id)
+    else:
+        agent_session = await require_thread(db=db, scope=scope, thread_id=thread_id, lock=True)
+        members = [agent_session]
+
+    member_thread_ids = [member.thread_id for member in members]
+    if await repo.has_unfinished_work(thread_ids=member_thread_ids, uid=scope.uid, app_id=scope.app_id):
+        raise StateConflictError("会话范围内仍有活跃执行或待处理输入，不能删除（请先停止运行）")
+
+    from sqlalchemy import bindparam
+
+    def _in(stmt: str):
+        return text(stmt).bindparams(bindparam("ids", expanding=True))
+
+    session_ids = [member.id for member in members]
+    run_ids = [str(row) for row in (await db.execute(_in("SELECT id FROM agent_runs WHERE thread_id IN :ids"), {"ids": member_thread_ids})).scalars()]
+    turn_ids = [str(row) for row in (await db.execute(_in("SELECT id FROM agent_turns WHERE thread_id IN :ids"), {"ids": member_thread_ids})).scalars()]
+    input_ids = [str(row) for row in (await db.execute(_in("SELECT id FROM agent_inputs WHERE thread_id IN :ids"), {"ids": member_thread_ids})).scalars()]
+    message_ids = [row for row in (await db.execute(_in("SELECT id FROM messages WHERE session_record_id IN :ids"), {"ids": session_ids})).scalars()]
+
+    thread_bind = {"ids": member_thread_ids}
+    await db.execute(_in("DELETE FROM session_cooperation_events WHERE tree_root_thread_id IN :ids OR sender_thread_id IN :ids OR recipient_thread_id IN :ids"), thread_bind)
+    await db.execute(_in("DELETE FROM session_cooperation_runtimes WHERE tree_root_thread_id IN :ids"), thread_bind)
+    await db.execute(_in("UPDATE sessions SET created_by_run_id = NULL WHERE id IN :ids"), {"ids": session_ids})
+    await db.execute(_in("DELETE FROM agent_input_receipts WHERE thread_id IN :ids"), thread_bind)
+    await db.execute(_in("DELETE FROM agent_attachments WHERE input_id IN :ids"), {"ids": input_ids})
+    await db.execute(_in("DELETE FROM messages WHERE id IN :ids"), {"ids": message_ids})
+    await db.execute(_in("UPDATE agent_turns SET current_run_id = NULL, result_run_id = NULL WHERE id IN :ids"), {"ids": turn_ids})
+    await db.execute(_in("DELETE FROM agent_inputs WHERE id IN :ids"), {"ids": input_ids})
+    await db.execute(_in("DELETE FROM agent_runs WHERE id IN :ids"), {"ids": run_ids})
+    await db.execute(_in("DELETE FROM agent_turns WHERE id IN :ids"), {"ids": turn_ids})
+    await db.execute(_in("DELETE FROM scheduled_agent_runs WHERE thread_id IN :ids"), thread_bind)
+    await db.execute(_in("DELETE FROM sessions WHERE id IN :ids"), {"ids": session_ids})
+    await db.commit()
+
+
 async def get_session_resource(*, db: AsyncSession, scope: ActorScope, thread_id: str, receipt=None) -> dict:
     """详情复用列表的批量事实与唯一 Session 投影。"""
     agent_session = await require_thread(db=db, scope=scope, thread_id=thread_id)

@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import { message } from 'ant-design-vue'
+import { message, Modal } from 'ant-design-vue'
 import { MessageCirclePlus, PanelLeft, Search } from '@lucide/vue'
 import { useChatThreadsStore } from '../model/chatThreads'
 import { useSessionRuntimeStore } from '../model/sessionRuntime'
@@ -224,6 +224,25 @@ const handleArchiveChat = async (threadId) => {
   }
 }
 
+// [pisuan-custom] 硬删除对话：0.7.3 删除能力的真删实现（归档保留数据，删除彻底清除）
+const handleDeleteChat = async (threadId) => {
+  if (!threadId) return
+  Modal.confirm({
+    title: '删除对话',
+    content: '删除后该对话及其全部历史数据将被彻底清除，不可恢复。确认删除？',
+    okText: '删除',
+    okType: 'danger',
+    cancelText: '取消',
+    async onOk() {
+      if (route.params.thread_id === threadId) {
+        await router.replace({ name: 'AgentComp' })
+      }
+      await chatThreadsStore.deleteThread(threadId)
+      message.success('对话已删除')
+    }
+  })
+}
+
 const handleRenameChat = async ({ chatId, title }) => {
   const state = runtime.peekThreadState(chatId)
   try {
@@ -374,6 +393,7 @@ const handleDeleteProject = async (projectId) => {
           :is-loading-more="isLoadingMoreThreads"
           @select-chat="handleSelectChat"
           @archive-chat="handleArchiveChat"
+          @delete-chat="handleDeleteChat"
           @rename-chat="handleRenameChat"
           @toggle-pin="handleTogglePinChat"
           @rename-project="handleRenameProject"
