@@ -84,9 +84,7 @@ def test_gate_slot_residue():
 def test_gate_table_placement():
     """摆位门四例：句中嵌 FAIL×3 + 独立行 PASS；连排标记/表后紧邻亦 PASS。"""
     with pytest.raises(ValueError, match="独立成行"):
-        build_output.validate_section(
-            "ch6_S01", "### 6.1 沉陷\n沉陷参数体系及其逐井输入条件以{{TABLE:subsidence_params}}\n"
-        )
+        build_output.validate_section("ch6_S01", "### 6.1 沉陷\n沉陷参数体系及其逐井输入条件以{{TABLE:subsidence_params}}\n")
     with pytest.raises(ValueError, match="独立成行"):
         build_output.validate_section("ch6_S01", "### 6.1 沉陷\n主要参数如下表所列：{{TABLE:subsidence_params}}\n")
     with pytest.raises(ValueError, match="句末标点收束"):
@@ -94,12 +92,8 @@ def test_gate_table_placement():
     ok = "### 6.1 沉陷\n主要参数如下表所列。\n{{TABLE:subsidence_params}}\n"
     build_output.validate_section("ch6_S01", ok)
     # 连排多表（prev=标记行）与表后紧跟表（prev=表行）均合法
-    build_output.validate_section(
-        "ch6_S01", "### 6.1 沉陷\n两类参数分别如下。\n{{TABLE:subsidence_params}}\n{{TABLE:subsidence_params}}\n"
-    )
-    build_output.validate_section(
-        "ch6_S01", "### 6.1 沉陷\n| a | b |\n|---|---|\n| 1 | 2 |\n{{TABLE:subsidence_params}}\n"
-    )
+    build_output.validate_section("ch6_S01", "### 6.1 沉陷\n两类参数分别如下。\n{{TABLE:subsidence_params}}\n{{TABLE:subsidence_params}}\n")
+    build_output.validate_section("ch6_S01", "### 6.1 沉陷\n| a | b |\n|---|---|\n| 1 | 2 |\n{{TABLE:subsidence_params}}\n")
 
 
 # ── ④ 表题行合并 ────────────────────────────────────────────────────────────

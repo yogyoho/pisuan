@@ -46,9 +46,7 @@ DELEGATE_RE = re.compile(
 )
 ORG_SENT_NOISE_RE = re.compile(r"(公告|第二次|基本|批复)")
 
-PROVENANCE_NOTE = (
-    "案例层统计：附件必备项为已批复语料在本 stage 内的出现率结论，不构成法规依据；法规必备性以条款库/标准库为准。"
-)
+PROVENANCE_NOTE = "案例层统计：附件必备项为已批复语料在本 stage 内的出现率结论，不构成法规依据；法规必备性以条款库/标准库为准。"
 
 
 def normalize_standard(code: str) -> str:
@@ -231,15 +229,11 @@ def build_attachment_checklist(slices_root: Path) -> dict:
         entry: dict = {"base_reports": n, "rids_without_items": sorted(set(per_rid) - set(base))}
         if n < 5:
             entry["insufficient_base"] = True
-            entry["observed"] = [
-                {"item": it, "freq": round(c / n, 4) if n else 0.0, "n_reports": c} for it, c in ranked
-            ]
+            entry["observed"] = [{"item": it, "freq": round(c / n, 4) if n else 0.0, "n_reports": c} for it, c in ranked]
         else:
             for tier, lo in (("required", 0.8), ("common", 0.3)):
                 entry[tier] = [
-                    {"item": it, "freq": round(c / n, 4), "n_reports": c}
-                    for it, c in ranked
-                    if lo <= c / n and (lo == 0.8 or c / n < 0.8)
+                    {"item": it, "freq": round(c / n, 4), "n_reports": c} for it, c in ranked if lo <= c / n and (lo == 0.8 or c / n < 0.8)
                 ]
         stages[stage_dir.name] = entry
     return {"provenance_note": PROVENANCE_NOTE, "stages": stages}
@@ -275,8 +269,7 @@ def main(argv: list[str] | None = None) -> int:
         help="显式传入封面侧车 JSON（无隐式默认：真相在 DB front_meta；samples_bank 下同名 json 仅为金样资产）",
     )
     ap.add_argument("--out-dir", default=None)
-    ap.add_argument("--add-variant", action="store_true",
-                    help="就地为现有 corpus_meta.json 补 variant 标注（零扰动幂等；不重建其余字段）")
+    ap.add_argument("--add-variant", action="store_true", help="就地为现有 corpus_meta.json 补 variant 标注（零扰动幂等；不重建其余字段）")
     args = ap.parse_args(argv)
     root = Path(args.slices_root)
     ann_path = Path(args.annotations) if args.annotations else root / "corpus_meta_annotations.json"

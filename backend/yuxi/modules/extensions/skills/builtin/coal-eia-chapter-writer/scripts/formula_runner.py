@@ -139,11 +139,7 @@ def _erf_dec(x: Decimal) -> Decimal:
         t = one / (one + Decimal("0.3275911") * x)
         poly = (
             (
-                (
-                    ((Decimal("1.061405429") * t + Decimal("-1.453152027")) * t + Decimal("1.421413741")) * t
-                    + Decimal("-0.284496736")
-                )
-                * t
+                (((Decimal("1.061405429") * t + Decimal("-1.453152027")) * t + Decimal("1.421413741")) * t + Decimal("-0.284496736")) * t
                 + Decimal("0.254829592")
             )
             * t
@@ -573,9 +569,7 @@ def _air_screen_core(params: dict) -> dict:
             sigma_z = c0 * (x_m**_SZ_D)
             if sigma_y <= 0 or sigma_z <= 0 or u <= 0:
                 return D0
-            return (
-                Q * Decimal("1e6") / (_PI50 * sigma_y * sigma_z * u) * (-h_eff * h_eff / (2 * sigma_z * sigma_z)).exp()
-            )
+            return Q * Decimal("1e6") / (_PI50 * sigma_y * sigma_z * u) * (-h_eff * h_eff / (2 * sigma_z * sigma_z)).exp()
 
         x_min, x_max, n = Decimal(100), Decimal(50000), 500
         dx = (x_max - x_min) / Decimal(n - 1)  # =100.0 精确——与原脚本同一搜索网格
@@ -607,9 +601,7 @@ def calc_air_screen(params: dict) -> dict:
         "wind_speed_ms": core["wind"],
         "max_conc_ugm3": q(core["max_conc"], "0.0001"),
         "max_conc_distance_m": q(core["max_conc_distance"], "0.1"),
-        "concentration_profile": [
-            {"distance_m": p["distance_m"], "concentration_ugm3": q(p["conc"], "0.0001")} for p in core["profile"]
-        ],
+        "concentration_profile": [{"distance_m": p["distance_m"], "concentration_ugm3": q(p["conc"], "0.0001")} for p in core["profile"]],
     }
 
 
@@ -687,9 +679,7 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
 
     # ── 13 表单守卫（bug-2223 同构：空白表单=缺失）──
     sp = data.form("subsidence_params")
-    if sp and not (
-        dec(sp.get("q")).is_finite() and dec(sp.get("b")).is_finite() and dec(sp.get("tan_beta")).is_finite()
-    ):
+    if sp and not (dec(sp.get("q")).is_finite() and dec(sp.get("b")).is_finite() and dec(sp.get("tan_beta")).is_finite()):
         sp = None
     per_mine = (sp or {}).get("per_mine") or []
 
@@ -712,15 +702,11 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
                 if q_rep.is_finite():
                     q_eff = q_rep
                 else:
-                    anomalies.append(
-                        f"subsidence {lbl} 重复采动=true 但 q_repeat_mining 未录入——按单次采动基值计算（需人工复核）"
-                    )
+                    anomalies.append(f"subsidence {lbl} 重复采动=true 但 q_repeat_mining 未录入——按单次采动基值计算（需人工复核）")
                 if tb_rep.is_finite():
                     tb_eff = tb_rep
                 else:
-                    anomalies.append(
-                        f"subsidence {lbl} 重复采动=true 但 tan_beta_repeat_mining 未录入——按基值计算（需人工复核）"
-                    )
+                    anomalies.append(f"subsidence {lbl} 重复采动=true 但 tan_beta_repeat_mining 未录入——按基值计算（需人工复核）")
             core = _subsidence_core({"q": q_eff, "b": dec(sp["b"]), "tan_beta": tb_eff, "m": m_, "H": h_, "alpha": al_})
             emit(
                 f"subsidence.W_max[{lbl}]",
@@ -915,25 +901,17 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
         emit("capacity:water.dilution_tpd", core["dilution_tpd"], "0.0001", "吨/天", "formula:capacity:water")
         emit("capacity:water.selfpurify_tpd", core["selfpurify_tpd"], "0.0001", "吨/天", "formula:capacity:water")
     elif _in("capacity:water"):
-        anomalies.append(
-            "14_water.receiving_water 不完整（river_flow/target_conc/background）——capacity:water 槽位未计算（缺参不编造）"
-        )
+        anomalies.append("14_water.receiving_water 不完整（river_flow/target_conc/background）——capacity:water 槽位未计算（缺参不编造）")
 
     bal = wf.get("balance") or {}
     dm = wf.get("demand") or {}
-    supply_items = bal.get("supply") or (
-        [{"name": "矿井涌水合计(XS12)", "volume_m3d": inflow_total}] if inflow_total else []
-    )
+    supply_items = bal.get("supply") or ([{"name": "矿井涌水合计(XS12)", "volume_m3d": inflow_total}] if inflow_total else [])
     demand_items = bal.get("demand") or [
-        {"name": k, "volume_m3d": dec(dm.get(k))}
-        for k in ("production", "domestic", "ecological")
-        if dec(dm.get(k)).is_finite()
+        {"name": k, "volume_m3d": dec(dm.get(k))} for k in ("production", "domestic", "ecological") if dec(dm.get(k)).is_finite()
     ]
     reuse_items, discharge_items = bal.get("reuse") or [], bal.get("discharge") or []
     if supply_items and demand_items and _in("water_balance"):
-        core = _water_balance_core(
-            {"supply": supply_items, "demand": demand_items, "reuse": reuse_items, "discharge": discharge_items}
-        )
+        core = _water_balance_core({"supply": supply_items, "demand": demand_items, "reuse": reuse_items, "discharge": discharge_items})
         emit(
             "water_balance.supply",
             core["total_supply"],
@@ -974,9 +952,7 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
         if ev.is_finite():
             emit("water_balance.evaporation", ev, "0.01", "m3/d", "form:14_water(水平衡表转录)")
     elif _in("water_balance"):
-        anomalies.append(
-            "14_water 需水/供水输入不完整——water_balance.supply/demand/deficit 槽位未计算（差额禁手填，缺参不编造）"
-        )
+        anomalies.append("14_water 需水/供水输入不完整——water_balance.supply/demand/deficit 槽位未计算（差额禁手填，缺参不编造）")
 
     # ── D3a capacity:air A 值法（GB/T 13201-91 待核实纪律）──
     af = data.form("air")
@@ -987,17 +963,8 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
         dec(_get(cap_in, "background")),
         dec(_get(cap_in, "a_value")),
     )
-    if (
-        ca_s.is_finite()
-        and ca_s > 0
-        and ca_cs.is_finite()
-        and ca_cb.is_finite()
-        and ca_a.is_finite()
-        and _in("capacity:air")
-    ):
-        core = _capacity_core(
-            {"type": "air", "area_km2": ca_s, "target_conc_ugm3": ca_cs, "background_conc_ugm3": ca_cb, "A_value": ca_a}
-        )
+    if ca_s.is_finite() and ca_s > 0 and ca_cs.is_finite() and ca_cb.is_finite() and ca_a.is_finite() and _in("capacity:air"):
+        core = _capacity_core({"type": "air", "area_km2": ca_s, "target_conc_ugm3": ca_cs, "background_conc_ugm3": ca_cb, "A_value": ca_a})
         emit(
             "capacity:air.capacity",
             core["capacity_10kt_per_year"],
@@ -1214,9 +1181,7 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
             )
             emit("air_screen.max_conc_distance", g_dist, "0.1", "m", "formula:air_screen", {"口径": "对应最大落地距离"})
     elif _in("air_screen"):
-        anomalies.append(
-            "15_air.boilers 缺失/空——air_screen 槽位未计算（仅锅炉点源适用；扬尘面源走源强取值禁硬套点源模型——XS7/能力边界）"
-        )
+        anomalies.append("15_air.boilers 缺失/空——air_screen 槽位未计算（仅锅炉点源适用；扬尘面源走源强取值禁硬套点源模型——XS7/能力边界）")
 
     # ── 派生值（禁手填——stage {{SLOT:}} 引用，source=derived）──
     sw_form = data.form("solid_waste")
@@ -1236,9 +1201,7 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
             },
         )
     elif sw_form:
-        anomalies.append(
-            "solid_waste.gangue_rate 或 mine_plan.total_scale_mt_a_after 缺失——solid_waste.gangue_generation 派生槽位未计算"
-        )
+        anomalies.append("solid_waste.gangue_rate 或 mine_plan.total_scale_mt_a_after 缺失——solid_waste.gangue_generation 派生槽位未计算")
 
     inv = data.form("investment")
     env, tot = dec(inv.get("env_investment")), dec(inv.get("total_investment"))
@@ -1255,9 +1218,7 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
             },
         )
     elif env.is_finite():
-        anomalies.append(
-            "investment.total_investment 未列——env_investment_ratio 派生槽位 skip 非 fail（XS9，横城实证）"
-        )
+        anomalies.append("investment.total_investment 未列——env_investment_ratio 派生槽位 skip 非 fail（XS9，横城实证）")
 
     # ── 静态转录（bug-4137）：stage forms JSON 族的顶层标量登记为 {family}.{field} 槽位──
     # stage sections 声明了静态 {{SLOT:family.field}}（如 mine_plan.total_scale_mt_a_before），
@@ -1286,9 +1247,7 @@ def compute(data: Data, only: frozenset[str] | None = None) -> tuple[dict, list[
 
 # ── 章级 scope（--chapters：消费 = 目标章 sections uses.formulas 并集；族集与 compute 块一一对应）──
 
-KNOWN_FAMILIES = frozenset(
-    {"subsidence", "fracture_zone", "capacity:water", "water_balance", "capacity:air", "noise", "air_screen"}
-)
+KNOWN_FAMILIES = frozenset({"subsidence", "fracture_zone", "capacity:water", "water_balance", "capacity:air", "noise", "air_screen"})
 
 # 公式族 → compute 块依赖的 data/ 表单族（事实清单与 compute 读数一一对应；_derived=派生常算块）。
 # 消费方：derive_globals 派生 global_families——compute 块增删表单读数时同步此表。
@@ -1340,9 +1299,7 @@ def write_state(path: Path, values: dict, anomalies: list[str]) -> None:
     # （唯一写者=本脚本）不得产出 LLM 直写特征形状。allow_nan=False 使 NaN/Inf 序列化即抛。
     for key, slot in values.items():
         if key in _JUNK_KEYS or not _SLOT_KEY_RE.match(key):
-            raise ValueError(
-                f"槽位键形非法 {key!r}（形如 subsidence.W_max / capacity:water.capacity / noise.point_level[50m]；bug-3036）"
-            )
+            raise ValueError(f"槽位键形非法 {key!r}（形如 subsidence.W_max / capacity:water.capacity / noise.point_level[50m]；bug-3036）")
         if not isinstance(slot, dict):
             raise ValueError(f"槽位 {key} 非对象——emit 是唯一合法形状来源（bug-3036）")
         disp = slot.get("display")
@@ -1445,11 +1402,7 @@ def cmd_check(args) -> int:
     except KeyError as e:
         issues.append({"severity": "fail", "check": "state_selfcheck", "detail": f"重算失败: {e}"})
     if args.anchors:  # 锚点回归（eval 回放断言）
-        anchors = (
-            json.loads(Path(args.anchors).read_text(encoding="utf-8"))
-            if args.anchors.endswith(".json")
-            else json.loads(args.anchors)
-        )
+        anchors = json.loads(Path(args.anchors).read_text(encoding="utf-8")) if args.anchors.endswith(".json") else json.loads(args.anchors)
         for k, expected in anchors.items():
             got = frozen.get(k)
             if got is None:
@@ -1534,9 +1487,7 @@ def cmd_impacted(args) -> int:
 def cmd_update(args) -> int:
     # 顺序铁律：先 impacted 后 update——--impacted-file 必须与本轮实际差分一致，否则拒绝执行
     if not args.impacted_file or not Path(args.impacted_file).exists():
-        print(
-            "[formula] 错误: update 要求 --impacted-file（先跑 impacted，顺序铁律——bug-2199 回归防线）", file=sys.stderr
-        )
+        print("[formula] 错误: update 要求 --impacted-file（先跑 impacted，顺序铁律——bug-2199 回归防线）", file=sys.stderr)
         return EXIT_ERROR
     prior = json.loads(Path(args.impacted_file).read_text(encoding="utf-8"))
     changes, fids, _ = _dryrun_diff(args)
@@ -1558,15 +1509,11 @@ def cmd_update(args) -> int:
             w.writerow(stage["forms"][fam]["columns"])
             for r in rows:
                 w.writerow([args.value if k == col else v for k, v in r.items()])
-        ingest.register_file(
-            Path(args.data_dir), stage["forms"][fam]["file"], fam, stage["forms"][fam].get("required", True), "csv"
-        )
+        ingest.register_file(Path(args.data_dir), stage["forms"][fam]["file"], fam, stage["forms"][fam].get("required", True), "csv")
     else:  # JSON 字段改参
         prefix, key = args.field.split(".", 1)
         fam = next(f for f, s in stage["forms"].items() if s["file"].split("_", 1)[0] == prefix)
-        ingest.write_form_values(
-            args.stage, args.data_dir, fam, {key: float(args.value) if is_num(args.value) else args.value}
-        )
+        ingest.write_form_values(args.stage, args.data_dir, fam, {key: float(args.value) if is_num(args.value) else args.value})
     values, anomalies = compute(_load(args))
     write_state(Path(args.output), values, anomalies)
     print(f"STATE_READY: {args.output} slots={len(values)}")
@@ -1579,9 +1526,7 @@ def cmd_update(args) -> int:
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(
-        description="coal-eia-report v2（T2 环评 5 域 Decimal 重写）— 冻结计算层（Decimal/ROUND_HALF_EVEN）"
-    )
+    p = argparse.ArgumentParser(description="coal-eia-report v2（T2 环评 5 域 Decimal 重写）— 冻结计算层（Decimal/ROUND_HALF_EVEN）")
     sub = p.add_subparsers(dest="command", required=True)
 
     e = sub.add_parser("execute", help="读 data/ 全量计算 → formula_state.json")

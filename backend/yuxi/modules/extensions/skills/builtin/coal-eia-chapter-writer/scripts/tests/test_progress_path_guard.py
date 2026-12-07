@@ -39,9 +39,7 @@ def _write_stage(tmp: Path) -> Path:
 def _init_ok(tmp: Path) -> Path:
     (tmp / "data").mkdir(parents=True, exist_ok=True)
     stage = _write_stage(tmp)
-    rc = progress.cmd_init(
-        Namespace(stage=str(stage), state_dir=str(tmp / "state"), data_dir=str(tmp / "data"), mode="chapter")
-    )
+    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(tmp / "state"), data_dir=str(tmp / "data"), mode="chapter"))
     assert rc == progress.EXIT_OK
     return tmp / "state"
 
@@ -58,9 +56,7 @@ def test_init_rejects_missing_data_dir(tmp_path):
     stage = _write_stage(tmp_path)
     rc, _, err = _capture(
         progress.cmd_init,
-        Namespace(
-            stage=str(stage), state_dir=str(tmp_path / "state"), data_dir=str(tmp_path / "no-such-data"), mode="chapter"
-        ),
+        Namespace(stage=str(stage), state_dir=str(tmp_path / "state"), data_dir=str(tmp_path / "no-such-data"), mode="chapter"),
     )
     assert rc == progress.EXIT_ERROR
     assert "不存在" in err

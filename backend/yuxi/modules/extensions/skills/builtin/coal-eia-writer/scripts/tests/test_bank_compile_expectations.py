@@ -7,7 +7,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
-
 from bank_compile import (
     QUANTITY_RE,
     SECTION_EXPECTATION_STAGES,
@@ -77,10 +76,7 @@ def test_unmapped_pool():
 def test_extract_sec_texts_subsection_folds_into_parent():
     """节文本切分：两段号 sec 的 span 到下一个两段号为止，三段号内容折叠进父节；
     单段号（章标题行）跳过。"""
-    seg = (
-        "## 6 声环境\n章引言\n### 6.5 声环境影响评价\n源强为 95 dB(A)。\n"
-        "#### 6.5.1 点源\n子节正文。\n### 6.6 固废\n六六正文。\n"
-    )
+    seg = "## 6 声环境\n章引言\n### 6.5 声环境影响评价\n源强为 95 dB(A)。\n#### 6.5.1 点源\n子节正文。\n### 6.6 固废\n六六正文。\n"
     texts = extract_sec_texts(seg)
     assert set(texts) == {"6.5", "6.6"}
     assert "点源" in texts["6.5"] and "源强为 95" in texts["6.5"]
@@ -102,10 +98,7 @@ def test_sections_sorted_deterministic():
 
 
 def _mk_db_segs(n: int) -> list[dict]:
-    return [
-        {"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"源强为 {90 + i} dB(A)。"}
-        for i in range(n)
-    ]
+    return [{"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"源强为 {90 + i} dB(A)。"} for i in range(n)]
 
 
 def test_range_intensive_unit_published():
@@ -120,10 +113,7 @@ def test_range_intensive_unit_published():
 
 def test_range_extensive_unit_skipped():
     """extensive 量（万t，随产能走）不发布原始区间——scale 归一前置未熟。"""
-    segs = [
-        {"rid": f"r{i}", "chapter": "3", "sec": "3.2", "title": "固废", "text": "矸石产生量为 12 万t。"}
-        for i in range(5)
-    ]
+    segs = [{"rid": f"r{i}", "chapter": "3", "sec": "3.2", "title": "固废", "text": "矸石产生量为 12 万t。"} for i in range(5)]
     doc = build_section_expectations(segs, {"矸石产生量": "solidwaste.gangue"}, stage="planning_eia")
     q = doc["sections"]["ch3_S02"]["expected_quantities"][0]
     assert "range" not in q
@@ -138,10 +128,7 @@ def test_range_min_reports_gate():
 
 def test_range_first_seen_unit_only():
     """同口径跨单位：range 只统计首见单位（%）的值，后见单位（mg/L）不混入同一分布。"""
-    segs = [
-        {"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"除尘效率为 {95 + i} %。"}
-        for i in range(5)
-    ]
+    segs = [{"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"除尘效率为 {95 + i} %。"} for i in range(5)]
     segs.append({"rid": "rZ", "chapter": "6", "sec": "6.5", "title": "声环境", "text": "除尘效率为 30 mg/L。"})
     doc = build_section_expectations(segs, {"除尘效率": "air.removal"}, stage="planning_eia")
     q = doc["sections"]["ch6_S05"]["expected_quantities"][0]
@@ -155,14 +142,8 @@ _CURATED_RANGE = {"p5": 90.0, "p50": 95.0, "p95": 99.0, "n_values": 12, "n_repor
 
 def _mk_curated_segs() -> list[dict]:
     """同节仅 3 报告（v1.1 门槛不足），同口径跨两节共 6 报告——curated 跨节发布的靶形。"""
-    segs = [
-        {"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"除尘效率为 {95 + i} %。"}
-        for i in range(3)
-    ]
-    segs += [
-        {"rid": f"r{i}", "chapter": "7", "sec": "7.1", "title": "措施", "text": f"除尘效率为 {96 + i} %。"}
-        for i in range(3, 6)
-    ]
+    segs = [{"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"除尘效率为 {95 + i} %。"} for i in range(3)]
+    segs += [{"rid": f"r{i}", "chapter": "7", "sec": "7.1", "title": "措施", "text": f"除尘效率为 {96 + i} %。"} for i in range(3, 6)]
     return segs
 
 
@@ -170,9 +151,7 @@ def test_curated_range_attached_cross_section():
     """curated range 挂到口径出现的每个节（v1.1 同节 distinct-rid<5 不发布，v1.2 覆盖发布）；
     curated 键走 _map_caliber 后缀归并（「主要除尘效率」→「除尘效率」）。"""
     curated = {"主要除尘效率": {"stage": "planning_eia", "caliber": "除尘效率", "unit": "%", "range": _CURATED_RANGE}}
-    doc = build_section_expectations(
-        _mk_curated_segs(), {"除尘效率": "air.removal"}, stage="planning_eia", curated=curated
-    )
+    doc = build_section_expectations(_mk_curated_segs(), {"除尘效率": "air.removal"}, stage="planning_eia", curated=curated)
     assert doc["version"] == "1.2"
     for key in ("ch6_S05", "ch7_S01"):
         q = doc["sections"][key]["expected_quantities"][0]
@@ -182,10 +161,7 @@ def test_curated_range_attached_cross_section():
 def test_curated_unit_mismatch_falls_back_to_v11():
     """curated unit 与节首见单位不一致 → 不挂（跨单位不混布），回落 v1.1 同节口径。"""
     curated = {"除尘效率": {"stage": "planning_eia", "caliber": "除尘效率", "unit": "mg/L", "range": _CURATED_RANGE}}
-    segs = [
-        {"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"除尘效率为 {95 + i} %。"}
-        for i in range(5)
-    ]
+    segs = [{"rid": f"r{i}", "chapter": "6", "sec": "6.5", "title": "声环境", "text": f"除尘效率为 {95 + i} %。"} for i in range(5)]
     doc = build_section_expectations(segs, {"除尘效率": "air.removal"}, stage="planning_eia", curated=curated)
     q = doc["sections"]["ch6_S05"]["expected_quantities"][0]
     assert q["range"]["n_values"] == 5 and q["range"]["n_values"] != _CURATED_RANGE["n_values"]
@@ -194,9 +170,7 @@ def test_curated_unit_mismatch_falls_back_to_v11():
 def test_curated_unmapped_caliber_skipped():
     """curated 口径未映射 forms 字段 → 跳过（stderr 告警），无 curated 命中时 version 回落 1.1。"""
     curated = {"不存在口径": {"stage": "planning_eia", "caliber": "不存在口径", "unit": "%", "range": _CURATED_RANGE}}
-    doc = build_section_expectations(
-        _mk_db_segs(5), {"源强": "noise.source_level"}, stage="planning_eia", curated=curated
-    )
+    doc = build_section_expectations(_mk_db_segs(5), {"源强": "noise.source_level"}, stage="planning_eia", curated=curated)
     q = doc["sections"]["ch6_S05"]["expected_quantities"][0]
     assert doc["version"] == "1.1" and q["caliber"] == "源强"
 

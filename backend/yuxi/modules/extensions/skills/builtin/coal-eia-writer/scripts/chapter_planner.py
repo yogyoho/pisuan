@@ -98,25 +98,42 @@ def build_manifest(stage: dict) -> dict:
         ]
         for s in sections:
             flat.append({"id": s["id"], "title": s["title"], "chapter": ch_id, "chapter_title": ch.get("title", ch_id)})
-        chapters.append({
-            "id": ch_id,
-            "title": ch.get("title", ch_id),
-            "type": ch_type,
-            "optional": bool(ch.get("optional")),
-            "formula_ids": list(ch.get("formulas", [])),
-            "contract_ids": list(ch.get("contracts", [])),
-            "form_families": list(ch.get("forms", [])),
-            "sections": sections,
-        })
-    chapters.insert(0, {
-        "id": "front_matter", "title": "前置部分", "type": "table",
-        "formula_ids": [], "contract_ids": [], "form_families": ["project"], "sections": [],
-    })
-    chapters.append({
-        "id": APPENDIX_ID, "title": "合规性附录", "type": "table",
-        "formula_ids": [], "contract_ids": [], "form_families": [], "sections": [],
-        "always_dependent": True,
-    })
+        chapters.append(
+            {
+                "id": ch_id,
+                "title": ch.get("title", ch_id),
+                "type": ch_type,
+                "optional": bool(ch.get("optional")),
+                "formula_ids": list(ch.get("formulas", [])),
+                "contract_ids": list(ch.get("contracts", [])),
+                "form_families": list(ch.get("forms", [])),
+                "sections": sections,
+            }
+        )
+    chapters.insert(
+        0,
+        {
+            "id": "front_matter",
+            "title": "前置部分",
+            "type": "table",
+            "formula_ids": [],
+            "contract_ids": [],
+            "form_families": ["project"],
+            "sections": [],
+        },
+    )
+    chapters.append(
+        {
+            "id": APPENDIX_ID,
+            "title": "合规性附录",
+            "type": "table",
+            "formula_ids": [],
+            "contract_ids": [],
+            "form_families": [],
+            "sections": [],
+            "always_dependent": True,
+        }
+    )
     always = [c for c in (proj,) if c] + [APPENDIX_ID]
     return {
         "version": 3,
@@ -306,7 +323,9 @@ def main() -> int:
         manifest = build_manifest(stage)
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)
         Path(args.output).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"MANIFEST_READY: {args.output} chapters={len(manifest['chapters']) - 2} sections={len(manifest['sections'])}（projection={manifest['projection_chapter']}）")
+        print(
+            f"MANIFEST_READY: {args.output} chapters={len(manifest['chapters']) - 2} sections={len(manifest['sections'])}（projection={manifest['projection_chapter']}）"
+        )
         return 0
 
     if args.command == "deps":
@@ -316,7 +335,9 @@ def main() -> int:
         Path(args.output).write_text(json.dumps(deps, ensure_ascii=False, indent=2), encoding="utf-8")
         n_cons = sum(len(v) for kind in deps["consumers"].values() for v in kind.values())
         lint = deps["lint"]
-        print(f"DEPS_READY: {args.output} consumers_edges={n_cons} owners={sum(len(v) for kind in deps['owners'].values() for v in kind.values())}")
+        print(
+            f"DEPS_READY: {args.output} consumers_edges={n_cons} owners={sum(len(v) for kind in deps['owners'].values() for v in kind.values())}"
+        )
         if lint["orphan_contracts"]:
             print(f"LINT_ORPHAN_CONTRACTS: {lint['orphan_contracts']}（声明在册但零 uses 消费——确认是否漏引用或删除声明）")
         if lint["dangling_slots"]:
@@ -334,8 +355,12 @@ def main() -> int:
         deps = json.loads(Path(args.deps).read_text(encoding="utf-8"))
     split = lambda s: [x.strip() for x in (s or "").split(",") if x.strip()]
     result = impacted_sections(
-        split(args.formulas), split(args.families), manifest, deps,
-        affected_slots=split(args.slots), affected_contracts=split(args.contracts),
+        split(args.formulas),
+        split(args.families),
+        manifest,
+        deps,
+        affected_slots=split(args.slots),
+        affected_contracts=split(args.contracts),
     )
     out = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:

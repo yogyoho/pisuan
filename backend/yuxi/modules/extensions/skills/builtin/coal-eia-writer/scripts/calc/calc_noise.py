@@ -53,12 +53,14 @@ def calc_noise(params: dict) -> dict:
         day_ok = predicted <= day_limit
         night_ok = predicted <= night_limit
 
-        predictions.append({
-            "distance_m": round(d, 1),
-            "predicted_dBA": round(predicted, 1),
-            "day_compliant": day_ok,
-            "night_compliant": night_ok,
-        })
+        predictions.append(
+            {
+                "distance_m": round(d, 1),
+                "predicted_dBA": round(predicted, 1),
+                "day_compliant": day_ok,
+                "night_compliant": night_ok,
+            }
+        )
 
     # 计算达标最大距离（反向求解）
     def max_compliant_distance(limit_dba: float) -> float:
@@ -136,10 +138,7 @@ def main():
         for p in result["predictions"]:
             day_str = "达标" if p["day_compliant"] else "超标"
             night_str = "达标" if p["night_compliant"] else "超标"
-            lines.append(
-                f"  {p['distance_m']:.0f}m: {p['predicted_dBA']:.1f} dB(A) "
-                f"(昼间{day_str}, 夜间{night_str})"
-            )
+            lines.append(f"  {p['distance_m']:.0f}m: {p['predicted_dBA']:.1f} dB(A) (昼间{day_str}, 夜间{night_str})")
         lines.append("")
         d_day = result["max_compliant_distance_day_m"]
         d_night = result["max_compliant_distance_night_m"]

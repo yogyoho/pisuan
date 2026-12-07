@@ -9,8 +9,6 @@ import sys
 from argparse import Namespace
 from pathlib import Path
 
-import pytest
-
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import formula_runner
@@ -27,7 +25,9 @@ STAGE = {
 }
 
 SUBS = {
-    "q": 0.6, "b": 0.25, "tan_beta": 2.0,
+    "q": 0.6,
+    "b": 0.25,
+    "tan_beta": 2.0,
     "per_mine": [{"mine": "甲矿", "seam": "2号层", "m": 2.0, "H": 300, "alpha": 5, "repeat_mining": False}],
 }
 

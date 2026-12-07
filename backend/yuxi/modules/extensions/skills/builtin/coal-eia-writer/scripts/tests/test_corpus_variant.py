@@ -13,9 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
-
 import corpus_meta
+from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
 
 
 def test_judge_variant_rules():
@@ -26,7 +25,9 @@ def test_judge_variant_rules():
     assert j("project_eia_underground", None)[0] == "needs_review"
     assert j("project_eia_openpit", "环境影响报告书")[0] == "needs_review"
     assert j("project_eia_underground", "巴拉素矿井及选煤厂调整建设规模（10.0Mt/a调整至15.0Mt/a）环境影响报告书") == (
-        "expansion", "标题含调整/改扩标记")
+        "expansion",
+        "标题含调整/改扩标记",
+    )
     assert j("project_eia_underground", "白岩子矿区郭家台二号煤矿项目环境影响报告书")[0] == "new"
     assert j("post_eia", None) == ("not_applicable", "post/tracking 不分变体")
     assert j("tracking_eia", "…跟踪评价报告书")[0] == "not_applicable"

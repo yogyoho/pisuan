@@ -212,18 +212,12 @@ def build_section_packs(
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(
-        description="stage+章节 → samples_bank 同章真实切片包（bug-4147；范例挑选卡候选/取件）"
-    )
+    ap = argparse.ArgumentParser(description="stage+章节 → samples_bank 同章真实切片包（bug-4147；范例挑选卡候选/取件）")
     default_refs = refs_root()
     ap.add_argument("--references-dir", default=str(default_refs))
-    ap.add_argument(
-        "--stage", required=True, help="stages/*.json 路径或裸 stage id（如 planning_eia；路径自动取回 id）"
-    )
+    ap.add_argument("--stage", required=True, help="stages/*.json 路径或裸 stage id（如 planning_eia；路径自动取回 id）")
     ap.add_argument("--chapter", required=True, help="章 id，如 ch2（bank_index 章键）")
-    ap.add_argument(
-        "--out", help="落盘路径（章包/候选 JSON；建议 state/sample_fragments_<ch>.md 或 candidates_<ch>.json）"
-    )
+    ap.add_argument("--out", help="落盘路径（章包/候选 JSON；建议 state/sample_fragments_<ch>.md 或 candidates_<ch>.json）")
     ap.add_argument(
         "--per-section",
         action="store_true",
@@ -231,9 +225,7 @@ def main() -> int:
     )
     ap.add_argument("--out-dir", help="节包落盘目录（与 --per-section 同用；建议 state/fragment_packs/<ch>）")
     ap.add_argument("--max-chars", type=int, default=12000, help="包正文字符预算（缺省 12000）")
-    ap.add_argument(
-        "--candidates", type=int, metavar="N", help="列 top-N 候选摘要 JSON 到 --out（范例挑选卡数据面，不取件）"
-    )
+    ap.add_argument("--candidates", type=int, metavar="N", help="列 top-N 候选摘要 JSON 到 --out（范例挑选卡数据面，不取件）")
     ap.add_argument(
         "--content-dir",
         help="候选逐份整章原文导出目录（范例挑选卡内容面——供用户点开通读比对后再选；与 --candidates 同用）",
@@ -270,9 +262,7 @@ def main() -> int:
                     file=sys.stderr,
                 )
                 return 1
-        manifest, rid = build_section_packs(
-            bank, stage, a.chapter, a.max_chars, Path(a.references_dir), Path(a.out_dir), a.report_id
-        )
+        manifest, rid = build_section_packs(bank, stage, a.chapter, a.max_chars, Path(a.references_dir), Path(a.out_dir), a.report_id)
         if not manifest:
             print(
                 f"SAMPLE_FRAGMENTS_EMPTY: {stage}/{a.chapter} 无样例切片或切不出 ### 节——节级降级用章包，如实告知用户",
@@ -299,9 +289,7 @@ def main() -> int:
             Path(a.content_dir) if a.content_dir else None,
         )
         if rc == 2:
-            print(
-                f"SAMPLE_FRAGMENTS_EMPTY: {stage}/{a.chapter} 无样例切片——降级范式文档并如实告知用户", file=sys.stderr
-            )
+            print(f"SAMPLE_FRAGMENTS_EMPTY: {stage}/{a.chapter} 无样例切片——降级范式文档并如实告知用户", file=sys.stderr)
             return 2
         extra = f" · 候选全文 x{len(cands)} → {a.content_dir}" if a.content_dir else ""
         print(f"SAMPLE_CANDIDATES_OK: {len(cands)} 份候选 → {a.out}{extra}（呈用户挑选后 fragment-choice 落账）")

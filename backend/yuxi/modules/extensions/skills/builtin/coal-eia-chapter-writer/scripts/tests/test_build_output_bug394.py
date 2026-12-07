@@ -132,9 +132,7 @@ def test_gate_inline_marker_fails():
 
 def test_gate_incomplete_lead_in_fails():
     with pytest.raises(ValueError, match="句末标点"):
-        build_output.validate_section(
-            "ch6_S02", "### 6.2 参数\n本节所依据的沉陷参数体系及其逐井输入条件以\n{{TABLE:subsidence_params}}\n"
-        )
+        build_output.validate_section("ch6_S02", "### 6.2 参数\n本节所依据的沉陷参数体系及其逐井输入条件以\n{{TABLE:subsidence_params}}\n")
 
 
 def test_gate_legal_placements_pass():

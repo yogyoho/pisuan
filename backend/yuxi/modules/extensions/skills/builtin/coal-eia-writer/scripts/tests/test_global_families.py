@@ -14,10 +14,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
-
 import derive_globals
 import ingest
+from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
 
 # ── mini fixture：3 章 5 族——shared1/shared2 跨章，solo_a/solo_c 单章，freeze_only 单章但被派生块依赖 ──
 
@@ -55,8 +54,17 @@ def test_derive_real_planning_eia():
     got = derive_globals.derive(exp, st)
     for fam in ("subsidence_params", "water", "air", "noise", "solid_waste", "mine_plan", "investment"):
         assert fam in got, fam
-    for fam in ("eco", "economy", "monitoring", "planning_indicators", "projection",
-                "measures", "public_participation", "standards_confirm", "sensitive_targets"):
+    for fam in (
+        "eco",
+        "economy",
+        "monitoring",
+        "planning_indicators",
+        "projection",
+        "measures",
+        "public_participation",
+        "standards_confirm",
+        "sensitive_targets",
+    ):
         assert fam not in got, fam
 
 
@@ -93,19 +101,27 @@ def test_write_globals_zero_disturb_and_idempotent(tmp_path):
 
 # ── ingest check --global-only：门1 全局包模式只校 global_families ──
 
+
 @pytest.fixture()
 def check_env(tmp_path, monkeypatch):
     refs = tmp_path / "references"
     refs.mkdir()
-    (refs / "data_expectations.json").write_text(
-        json.dumps({"global_families": ["shared1"]}, ensure_ascii=False), encoding="utf-8")
+    (refs / "data_expectations.json").write_text(json.dumps({"global_families": ["shared1"]}, ensure_ascii=False), encoding="utf-8")
     monkeypatch.setattr(derive_globals, "EXPECTATIONS_PATH", refs / "data_expectations.json")
 
     stage = tmp_path / "stage.json"
-    stage.write_text(json.dumps({"forms": {
-        "shared1": {"file": "01_shared1.json", "fields": [{"name": "x", "required": True}]},
-        "solo_p": {"file": "09_solo_p.json", "fields": [{"name": "y", "required": True}]},
-    }}, ensure_ascii=False), encoding="utf-8")
+    stage.write_text(
+        json.dumps(
+            {
+                "forms": {
+                    "shared1": {"file": "01_shared1.json", "fields": [{"name": "x", "required": True}]},
+                    "solo_p": {"file": "09_solo_p.json", "fields": [{"name": "y", "required": True}]},
+                }
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     return tmp_path, stage
 
 
@@ -134,9 +150,9 @@ def test_check_global_only_complete(check_env, capsys):
     d = tmp / "data"
     d.mkdir()
     (d / "01_shared1.json").write_text(json.dumps({"x": 1}), encoding="utf-8")
-    (d / "state_manifest.json").write_text(json.dumps(
-        {"version": 1, "files": {"01_shared1.json": {"sha256": ingest.sha256_file(d / "01_shared1.json")}}}),
-        encoding="utf-8")
+    (d / "state_manifest.json").write_text(
+        json.dumps({"version": 1, "files": {"01_shared1.json": {"sha256": ingest.sha256_file(d / "01_shared1.json")}}}), encoding="utf-8"
+    )
     rc = ingest.cmd_check(_check_args(tmp, stage, global_only=True))
     out = capsys.readouterr().out
     assert rc == ingest.EXIT_OK and "GATE1_COMPLETE" in out

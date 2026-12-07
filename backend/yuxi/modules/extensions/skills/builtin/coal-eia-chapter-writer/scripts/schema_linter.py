@@ -101,7 +101,7 @@ def lint_stage(stage_path: Path) -> dict:
         # L5 枚举值卫生
         if ftype.startswith(ENUM_PREFIX):
             seen: set[str] = set()
-            for seg in ENUM_SEP_RE.split(ftype[len(ENUM_PREFIX):]):
+            for seg in ENUM_SEP_RE.split(ftype[len(ENUM_PREFIX) :]):
                 seg = seg.strip()
                 if not seg:
                     continue

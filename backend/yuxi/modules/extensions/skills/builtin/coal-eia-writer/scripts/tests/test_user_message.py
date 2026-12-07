@@ -26,10 +26,26 @@ def _capture(fn, *a) -> tuple[int, str, str]:
         rc = fn(*a)
     return rc, so.getvalue(), se.getvalue()
 
+
 # banlist（原 SKILL.md 禁用词清单，现为测试承担）——USER_MESSAGE 行禁出现
 BANLIST = [
-    "BLOCKED", "DRAFTED", "VERIFIED", "gate", "派发", "额度", "折算", "地板", "冻结",
-    "落盘", "收口", "记账", "落账", "降档", "裁决", "协商单", "回环",
+    "BLOCKED",
+    "DRAFTED",
+    "VERIFIED",
+    "gate",
+    "派发",
+    "额度",
+    "折算",
+    "地板",
+    "冻结",
+    "落盘",
+    "收口",
+    "记账",
+    "落账",
+    "降档",
+    "裁决",
+    "协商单",
+    "回环",
 ]
 
 STAGE_TITLED = {
@@ -63,7 +79,7 @@ def _capture(fn, *a) -> tuple[int, str, str]:
 
 
 def _user_messages(out: str) -> list[str]:
-    return [ln[len("USER_MESSAGE: "):] for ln in out.splitlines() if ln.startswith("USER_MESSAGE: ")]
+    return [ln[len("USER_MESSAGE: ") :] for ln in out.splitlines() if ln.startswith("USER_MESSAGE: ")]
 
 
 def _plan(sd: Path, ch: str = "ch2") -> None:

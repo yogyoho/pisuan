@@ -55,6 +55,7 @@ NEAR_MISS = Decimal("0.02")  # ±2% 内但非精确 = 疑似同源改写
 
 # ── 数值池（SL2 溯源目标）───────────────────────────────────────────────────
 
+
 def numeric_pool(data: fr.Data, state: dict) -> set[Decimal]:
     pool: set[Decimal] = set()
 
@@ -96,24 +97,24 @@ def numeric_pool(data: fr.Data, state: dict) -> set[Decimal]:
 
 
 WHITELIST_PATTERNS = [
-    r"\d{4}[-年/.]\d{1,2}[-月/.]\d{1,2}日?",          # 日期
-    r"\d{4}年",                                        # 年份
-    r"[表图]\s*\d+\s*[-–—]\s*\d+",                     # 表8-2 / 图6-1
-    r"\d+\.\d+\.\d+(?:\.\d+)*",                        # 小节号 8.6.1
-    r"(?m)^\s*[-*]\s*\d+(?:\.\d+)*\s",                 # 目录/列表行首编号
-    r"(?m)^#{1,4}\s*\d+(?:\.\d+)*\s",                  # 标题编号
-    r"[0-9a-f]{40,}",                                  # SHA-256 摘要（合规附录）
-    r"(?:ZK|TC|PD|KD|YD|CM|XL)[-\s]?\d+",              # 工程编号
+    r"\d{4}[-年/.]\d{1,2}[-月/.]\d{1,2}日?",  # 日期
+    r"\d{4}年",  # 年份
+    r"[表图]\s*\d+\s*[-–—]\s*\d+",  # 表8-2 / 图6-1
+    r"\d+\.\d+\.\d+(?:\.\d+)*",  # 小节号 8.6.1
+    r"(?m)^\s*[-*]\s*\d+(?:\.\d+)*\s",  # 目录/列表行首编号
+    r"(?m)^#{1,4}\s*\d+(?:\.\d+)*\s",  # 标题编号
+    r"[0-9a-f]{40,}",  # SHA-256 摘要（合规附录）
+    r"(?:ZK|TC|PD|KD|YD|CM|XL)[-\s]?\d+",  # 工程编号
     r"(?:GB|HJ|MT|TD)(?:/T)?\s?\d{3,5}(?:[-—]\d{4})?",  # 标准代号（GB 12348-2008/HJ/T 166-2004）——CC3 保证在册（bug-3232）
-    r"1\s*[：:]\s*\d+(?:\.\d+)?",                      # 比例尺 1:10000 / 1:2000（bug-3060 真实数据实测）
-    r"[〔\[]\d{4}[〕\]]\s*\d{2,6}\s*号",                # 文号 〔2024〕0088号
+    r"1\s*[：:]\s*\d+(?:\.\d+)?",  # 比例尺 1:10000 / 1:2000（bug-3060 真实数据实测）
+    r"[〔\[]\d{4}[〕\]]\s*\d{2,6}\s*号",  # 文号 〔2024〕0088号
     r"(?i)(?:GB|DZ|YS|HY|QB|Ch|TB)[A-Z]*(?:\s*/\s*[A-Z]+)+\s*\d{3,5}(?:\s*[-—~～]\s*\d{2,4})?",  # 标准代号 DZ/T 0141
-    r"(?:合计|共计|累计|总计)\s*\d+(?:\.\d+)?",          # 显式聚合标签后的数（合计560m——分项和，P0-1 审计要求的呈现形态）
+    r"(?:合计|共计|累计|总计)\s*\d+(?:\.\d+)?",  # 显式聚合标签后的数（合计560m——分项和，P0-1 审计要求的呈现形态）
     r"(?:DZ|GB|HG|YD|MT|TD)/[A-Z]?\s*\d+(?:[.\-–]\d+)+",  # 规范编号
-    r"[A-Z]{1,4}\d{3,6}[A-Za-z0-9\-]*",                # 证号/图号等字母前缀码
+    r"[A-Z]{1,4}\d{3,6}[A-Za-z0-9\-]*",  # 证号/图号等字母前缀码
     r"\d+(?:\.\d+)?°(?:\d{1,2}′?)?(?:\d{1,2}″?)?[NSEW]",  # 经纬度
-    r"\d+(?:\.\d+)?[‰]",                               # 千分比（叙述罕见，直接豁免）
-    r"第?\s*[一二三四五六七八九十]+\s*[章节条款]",         # 中文序号
+    r"\d+(?:\.\d+)?[‰]",  # 千分比（叙述罕见，直接豁免）
+    r"第?\s*[一二三四五六七八九十]+\s*[章节条款]",  # 中文序号
     # 历史分类编码（332/333/111b/122b/2M22/331/334、B+C+D）——红线 P4 要求原样保留，
     # 属结构性编码而非量测数值，豁免溯源（否则 CC2 保留义务与 SL2 打架）
     r"(?<![\dA-Za-z.])(?:1[0-9]{2}b?|2[MS][0-9]{2}|3[0-9]{2}|[A-E]\+[A-E](?:\+[A-E])?)(?![\dA-Za-z.])",
@@ -122,7 +123,9 @@ WHITELIST_PATTERNS = [
 WHITELIST_RE = [re.compile(p) for p in WHITELIST_PATTERNS]
 NUM_RE = re.compile(r"\d+(?:\.\d+)?")
 SEC_HEAD_RE = re.compile(r"^#{1,4}\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?\s")
-CAPTION_RE = re.compile(r"^(?:\*\*)?([表图])\s*(\d+)\s*[-–—]\s*(\d+)")  # 可选 ** 前缀：机器粗体表题「**表 X-Y …**」入声明集（bug-395：只认裸行首则 1128 张机表全漏，正文引用全误报未声明）
+CAPTION_RE = re.compile(
+    r"^(?:\*\*)?([表图])\s*(\d+)\s*[-–—]\s*(\d+)"
+)  # 可选 ** 前缀：机器粗体表题「**表 X-Y …**」入声明集（bug-395：只认裸行首则 1128 张机表全漏，正文引用全误报未声明）
 REF_RE = re.compile(r"([表图])\s*(\d+)\s*[-–—]\s*(\d+)")
 STD_CITE_RE = re.compile(r"([A-Z]{1,4}(?:/[A-Z])?)\s*(\d{3,5})\s*[-–—]\s*(\d{4})")
 HIST_MODERN_RE = re.compile(r"(33[23]|111b|122b|B\+C\+D)[^)。；\n]{0,6}[（(][^)）]{0,16}(现|相当|等同|对应)")
@@ -146,6 +149,7 @@ def numbered_chapters(chapters: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 # ── 四类检查 ────────────────────────────────────────────────────────────────
+
 
 class Report:
     def __init__(self):
@@ -256,7 +260,7 @@ def check_xs(rep: Report, chapters: list[tuple[str, str]], state: dict, data: fr
             if sv == sv.to_integral_value() and abs(sv) <= SMALL_INT_EXEMPT:
                 continue
             for m in re.finditer(r"(?<![\d.])" + re.escape(disp) + r"(?![\d.])", body):
-                lm = lab_re.search(body[max(0, m.start() - 12): m.start()])
+                lm = lab_re.search(body[max(0, m.start() - 12) : m.start()])
                 if lm:
                     label_map.setdefault(lm.group(1), set()).add(disp)
     conflict = {lab: sorted(ds) for lab, ds in sorted(label_map.items()) if len(ds) > 1}
@@ -264,8 +268,11 @@ def check_xs(rep: Report, chapters: list[tuple[str, str]], state: dict, data: fr
     # 那类伪造是 SL2 的辖区）；槽位纯化报告里同标签绑不同 display = 不同口径槽位（分矿体/分类别/
     # 全区）的合法并立，真实数据下 fail 全为误报（实测 7 组全是 L8/L9/S1 族内分 scope）。N27 的
     # 「手写冲突」保护由 SL2（不可溯源数值）承担。降为口径复核提示。
-    rep.add("XS6", "pass" if not conflict else "warn",
-            "跨章同指标标签数值唯一" if not conflict else f"同标签多值（口径复核提示——均为槽位注入，非冲突）: {conflict}")
+    rep.add(
+        "XS6",
+        "pass" if not conflict else "warn",
+        "跨章同指标标签数值唯一" if not conflict else f"同标签多值（口径复核提示——均为槽位注入，非冲突）: {conflict}",
+    )
 
 
 def check_fc(rep: Report, state: dict, data: fr.Data) -> None:
@@ -287,8 +294,9 @@ def check_fc(rep: Report, state: dict, data: fr.Data) -> None:
     # FC2 L10 仅在有历史备案时存在
     has_l10 = any(k.startswith("L10.") for k in V)
     has_prior = bool(data.form("prior_estimate").get("split_extent"))
-    rep.add("FC2", "pass" if has_l10 == has_prior else "fail",
-            f"L10 槽位存在={has_l10} vs 15 历史备案存在={has_prior}（无备案不得产 0 值差量）")
+    rep.add(
+        "FC2", "pass" if has_l10 == has_prior else "fail", f"L10 槽位存在={has_l10} vs 15 历史备案存在={has_prior}（无备案不得产 0 值差量）"
+    )
     # FC3 S1 分组自洽 n_all ≥ n_industrial + n_low
     n_all, n_i, n_l = val("S1.n"), val("S1.n_industrial"), val("S1.n_low")
     if n_all is not None:
@@ -315,9 +323,13 @@ def check_fc(rep: Report, state: dict, data: fr.Data) -> None:
             want = po * fr.WAN * val("L11.ag_grade") / fr.THOUSAND
             # bug-3059：绝对 1 kg 容差只在小矿规模成立——大矿 L9 分类量各自 0.01 万吨四舍五入，
             # 组合噪声随规模线性放大（899 万吨级实测 48738 vs 48726，差 0.02%）。改相对容差 0.1%
-            #（下限 1 kg）——真错值（错品位/错矿石量）差 % 级，门的缉假力不受损。
+            # （下限 1 kg）——真错值（错品位/错矿石量）差 % 级，门的缉假力不受损。
             tol = max(Decimal(1), abs(pi) * Decimal("0.001"))
-            rep.add("FC6", "pass" if abs(want - pi) <= tol else "fail", f"L11 工业伴生Ag {pi} vs 重算 {want.quantize(Decimal('1'))}（容差 {tol.quantize(Decimal('0.1'))} kg）")
+            rep.add(
+                "FC6",
+                "pass" if abs(want - pi) <= tol else "fail",
+                f"L11 工业伴生Ag {pi} vs 重算 {want.quantize(Decimal('1'))}（容差 {tol.quantize(Decimal('0.1'))} kg）",
+            )
     # FC7 E 链关系
     eco = data.form("economics")
     if eco:
@@ -325,13 +337,16 @@ def check_fc(rep: Report, state: dict, data: fr.Data) -> None:
         dil = fr.dec((eco.get("rates") or {}).get("dilution_rate", 0)) / fr.HUNDRED  # P5 ledger A：显式 null 子对象守卫（or {}）
         if c_u is not None and c_m is not None:
             want = c_u * (1 - dil)
-            rep.add("FC7", "pass" if abs(want - c_m) <= Decimal("0.01") else "fail", f"E2.C_mined {c_m} vs {want.quantize(Decimal('0.01'))}")
+            rep.add(
+                "FC7", "pass" if abs(want - c_m) <= Decimal("0.01") else "fail", f"E2.C_mined {c_m} vs {want.quantize(Decimal('0.01'))}"
+            )
         p_conc = val("E4.price_conc")
         if p_conc is not None:
             conc = eco.get("concentrate") or {}  # P5 ledger A：显式 null 子对象守卫（or {}）
             prices = eco.get("prices") or {}  # P5 ledger A：同款守卫
-            want = fr.dec(prices.get("cu_yuan_t", 0)) * fr.dec(conc.get("grade_cu_pct", 0)) / fr.HUNDRED \
-                + (fr.dec(prices.get("ag_yuan_kg", 0)) or fr.dec(prices.get("ag_yuan_per_g", 0)) * fr.THOUSAND) / fr.THOUSAND * fr.dec(conc.get("grade_ag_gpt", 0))
+            want = fr.dec(prices.get("cu_yuan_t", 0)) * fr.dec(conc.get("grade_cu_pct", 0)) / fr.HUNDRED + (
+                fr.dec(prices.get("ag_yuan_kg", 0)) or fr.dec(prices.get("ag_yuan_per_g", 0)) * fr.THOUSAND
+            ) / fr.THOUSAND * fr.dec(conc.get("grade_ag_gpt", 0))
             rep.add("FC7", "pass" if abs(want - p_conc) <= Decimal(1) else "fail", f"E4 {p_conc} vs {want.quantize(Decimal('1'))}")
     # FC8 L13 占比
     st = val("L13.share_TM")
@@ -354,13 +369,17 @@ def check_fc(rep: Report, state: dict, data: fr.Data) -> None:
         bads = []
         for k, v in pot.items():
             unit = str(v.get("unit") or "")
-            mult = Decimal(10**8) if ("亿" in unit or k.endswith("_yi")) else \
-                Decimal(10**4) if ("万" in unit or k.endswith(("_wan", "_wy"))) else Decimal(1)
+            mult = (
+                Decimal(10**8)
+                if ("亿" in unit or k.endswith("_yi"))
+                else Decimal(10**4)
+                if ("万" in unit or k.endswith(("_wan", "_wy")))
+                else Decimal(1)
+            )
             r = fr.dec(v["value"]) * mult / implied
             if not (Decimal("0.1") <= r <= Decimal(10)):
                 bads.append(f"{k}={v['display']}")
-        rep.add("FC9", "pass" if not bads else "fail",
-                f"potential 量级 sanity {len(pot)} 项 vs 独立重算（10×带宽）: 超带 {bads or '无'}")
+        rep.add("FC9", "pass" if not bads else "fail", f"potential 量级 sanity {len(pot)} 项 vs 独立重算（10×带宽）: 超带 {bads or '无'}")
     elif pot:
         rep.add("FC9", "pass", f"potential 槽位 {len(pot)} 个但量级输入不全——跳过（缺 L9/E4/品位）")
 
@@ -370,7 +389,9 @@ def check_cc(rep: Report, chapters: list[tuple[str, str]], state: dict, data: fr
     # CC1 变化系数档次
     p13 = data.form("industrial_params")
     rng = (p13.get("grade_variation_coeff_range") or []) if p13 else []
-    cvs = [fr.dec(v.get("value")) for k, v in state.get("values", {}).items() if k.startswith("S2.Cv[") and fr.dec(v.get("value")).is_finite()]
+    cvs = [
+        fr.dec(v.get("value")) for k, v in state.get("values", {}).items() if k.startswith("S2.Cv[") and fr.dec(v.get("value")).is_finite()
+    ]
     if not cvs:
         pass
     elif len(rng) >= 2:
@@ -389,8 +410,13 @@ def check_cc(rep: Report, chapters: list[tuple[str, str]], state: dict, data: fr
             for x in re.findall(r"特高品位[^。]{0,40}?(\d+)\s*[-～至]\s*(\d+)\s*倍", str(t.get("text", t.get("summary", "")))):
                 allowed.update(range(int(x[0]), int(x[1]) + 1))
         if allowed:
-            rep.add("CC1", "pass" if mult in allowed else ("manual" if not allowed else "fail"),
-                    f"特高品位倍数 {mult}；standards_index 允许 {sorted(allowed)}" if mult not in allowed else f"特高品位倍数 {mult} 在标准档内")
+            rep.add(
+                "CC1",
+                "pass" if mult in allowed else ("manual" if not allowed else "fail"),
+                f"特高品位倍数 {mult}；standards_index 允许 {sorted(allowed)}"
+                if mult not in allowed
+                else f"特高品位倍数 {mult} 在标准档内",
+            )
         else:
             rep.add("CC1", "manual", "standards_index 无特高品位倍数条款——需人工对照")
     elif p13:
@@ -407,10 +433,12 @@ def check_cc(rep: Report, chapters: list[tuple[str, str]], state: dict, data: fr
     else:
         known = set()
         # bug-3060：同 CC1——顶层键 standards 优先（tier1/items 为旧形状兼容）。
-        for t in (standards if isinstance(standards, list) else standards.get("standards", standards.get("tier1", standards.get("items", [])))):
+        for t in (
+            standards if isinstance(standards, list) else standards.get("standards", standards.get("tier1", standards.get("items", [])))
+        ):
             if isinstance(t, dict):
                 known.add(str(t.get("code", "")))
-                known.add(f"{t.get('code','')} {t.get('year','')}".strip())
+                known.add(f"{t.get('code', '')} {t.get('year', '')}".strip())
         unknown = sorted(c for c in cites if c.replace(" ", "") not in {k.replace(" ", "") for k in known if k})
         rep.add("CC3", "pass" if not unknown else "fail", f"规范引用 {sorted(cites)}；未入库: {unknown or '无'}")
 
@@ -437,8 +465,7 @@ def check_sl3(rep: Report, chapters: list[tuple[str, str]], data: fr.Data, stage
     for rx in WHITELIST_RE:
         stripped = rx.sub(" ", stripped)
     leaked = sorted({tok for tok in NUM_RE.findall(stripped) if fr.dec(tok) in snums and fr.dec(tok) not in pool})
-    rep.add("SL3", "pass" if not leaked else "fail",
-            f"范文数值指纹抽检（样例库 {len(snums)} 个≥100 数值）: 泄漏 {leaked or '无'}")
+    rep.add("SL3", "pass" if not leaked else "fail", f"范文数值指纹抽检（样例库 {len(snums)} 个≥100 数值）: 泄漏 {leaked or '无'}")
     if snames:
         blob = json.dumps(data.forms, ensure_ascii=False, default=str) + json.dumps(data.csvs, ensure_ascii=False, default=str)
         strange = sorted(n for n in snames if n in full and n not in blob)
@@ -451,7 +478,11 @@ def check_sl(rep: Report, chapters: list[tuple[str, str]], pool: set[Decimal]) -
     # SL1 槽位残留 = 0（宽匹配，N19：双括号严匹配曾漏「{SLOT:k}」单开括号与
     # 「{{SLOT:k}单位}」错配收形共 93 处穿透进终稿——凡 \{+SLOT:/TABLE: 一律残留）
     residue = re.findall(r"\{+(?:SLOT|TABLE):[^{}]*(?:\}+[^{}\n]*\}|\}*)", full)
-    rep.add("SL1", "pass" if not residue else "fail", f"{{{{SLOT:}}}}/{{{{TABLE:}}}} 残留 {len(residue)} 处" + (f": {residue[:5]}" if residue else ""))
+    rep.add(
+        "SL1",
+        "pass" if not residue else "fail",
+        f"{{{{SLOT:}}}}/{{{{TABLE:}}}} 残留 {len(residue)} 处" + (f": {residue[:5]}" if residue else ""),
+    )
     # SL2 数值溯源
     stripped = full
     for rx in WHITELIST_RE:
@@ -599,15 +630,28 @@ def _contract_exact_match(rep: Report, c: dict, chapters: list[tuple[str, str]])
                 continue
             bad_labels = [x for x in labeled if want_label and _norm_sem(x) != _norm_sem(want_label)]
             if bad_labels:
-                rep.add(cid, "fail", f"{where} 口径标签冲突：章「{t}」出现 {v}|{'/'.join(sorted(set(bad_labels)))} ≠ 期望「{want_label}」（D4 口径绑定）")
+                rep.add(
+                    cid,
+                    "fail",
+                    f"{where} 口径标签冲突：章「{t}」出现 {v}|{'/'.join(sorted(set(bad_labels)))} ≠ 期望「{want_label}」（D4 口径绑定）",
+                )
                 continue
             if n_bare and want_label:
                 other = {x for x in labeled if _norm_sem(x) != _norm_sem(want_label)}
                 dual = other | {x for x in _iter_all_labels(domain, v) if _norm_sem(x) != _norm_sem(want_label)}
                 if dual:
-                    rep.add(cid, "fail", f"{where} 章内裸值 {n_bare} 处且全书并存口径 {sorted(dual)}——无标签跨口径歧义 FAIL（逐处补 |{want_label}）")
+                    rep.add(
+                        cid,
+                        "fail",
+                        f"{where} 章内裸值 {n_bare} 处且全书并存口径 {sorted(dual)}——无标签跨口径歧义 FAIL（逐处补 |{want_label}）",
+                    )
                     continue
-            rep.add(cid, "pass", f"{where} 章「{t}」在场 {len(labeled)} 标注 + {n_bare} 裸值" + ("" if not want_label or not n_bare else "（全书无冲突口径，裸值容忍）"))
+            rep.add(
+                cid,
+                "pass",
+                f"{where} 章「{t}」在场 {len(labeled)} 标注 + {n_bare} 裸值"
+                + ("" if not want_label or not n_bare else "（全书无冲突口径，裸值容忍）"),
+            )
         if not want_label:
             all_labels = {x for t, hit in targets if hit for x in _value_occurrences(hit[1], v)[0]}
             if len(all_labels) > 1:
@@ -636,8 +680,13 @@ def _contract_echo(rep: Report, c: dict, chapters: list[tuple[str, str]]) -> Non
             rep.add(cid, "fail", f"呼应目标章「{t}」不在场——义务链断裂（源→目标章缺失）")
             continue
         missing = [e for e in entities if e not in hit[1]]
-        rep.add(cid, "pass" if not missing else "fail",
-                f"章「{t}」呼应义务 {len(entities)} 实体逐项在场" if not missing else f"章「{t}」缺源清单实体: {missing[:6]}——影响识别→措施/风险→应急/预测→结论呼应义务（D11）")
+        rep.add(
+            cid,
+            "pass" if not missing else "fail",
+            f"章「{t}」呼应义务 {len(entities)} 实体逐项在场"
+            if not missing
+            else f"章「{t}」缺源清单实体: {missing[:6]}——影响识别→措施/风险→应急/预测→结论呼应义务（D11）",
+        )
 
 
 def check_contracts(rep: Report, chapters: list[tuple[str, str]], contracts: dict, stage_ids: set[str]) -> None:
@@ -674,8 +723,10 @@ def check_contracts(rep: Report, chapters: list[tuple[str, str]], contracts: dic
 
 # ── 主流程 ──────────────────────────────────────────────────────────────────
 
-def run_checks(report_path: Path, data_dir: Path, stage_path: Path, state_path: Path,
-               standards_path: Path | None, contracts_path: Path | None = None) -> dict:
+
+def run_checks(
+    report_path: Path, data_dir: Path, stage_path: Path, state_path: Path, standards_path: Path | None, contracts_path: Path | None = None
+) -> dict:
     text = report_path.read_text(encoding="utf-8")
     stage = json.loads(stage_path.read_text(encoding="utf-8"))
     state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -708,19 +759,29 @@ def main() -> int:
     p.add_argument("--contracts", help="references/consistency_contracts.json（可选——环评注册表门，T4 维护）")
     p.add_argument("--output", required=True)
     args = p.parse_args()
-    result = run_checks(Path(args.report), Path(args.data_dir), Path(args.stage), Path(args.state),
-                        Path(args.standards) if args.standards else None,
-                        Path(args.contracts) if args.contracts else None)
+    result = run_checks(
+        Path(args.report),
+        Path(args.data_dir),
+        Path(args.stage),
+        Path(args.state),
+        Path(args.standards) if args.standards else None,
+        Path(args.contracts) if args.contracts else None,
+    )
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     Path(args.output).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     s = result["summary"]
-    print(f"CONSISTENCY_READY: {args.output} pass={s['pass']} warn={s['warn']} manual={s['manual']} skip={s.get('skip', 0)} fail={s['fail']}")
+    print(
+        f"CONSISTENCY_READY: {args.output} pass={s['pass']} warn={s['warn']} manual={s['manual']} skip={s.get('skip', 0)} fail={s['fail']}"
+    )
     for i in result["items"]:
         if i["severity"] not in ("pass", "skip"):
             print(f"  [{i['severity'].upper()}] {i['contract']}: {i['detail']}")
     skips = [i for i in result["items"] if i["severity"] == "skip"]
     if skips:
-        print(f"  [SKIP x{len(skips)}] 条件激活未命中（单列统计非 FAIL）: " + "; ".join(f"{i['contract']}: {i['detail'][:48]}" for i in skips[:6]))
+        print(
+            f"  [SKIP x{len(skips)}] 条件激活未命中（单列统计非 FAIL）: "
+            + "; ".join(f"{i['contract']}: {i['detail'][:48]}" for i in skips[:6])
+        )
     if s["fail"]:
         return EXIT_FAIL
     if s["manual"]:

@@ -208,9 +208,7 @@ class SessionService:
                 raise DocxLiveError(f"段落 {index} 的 base_rev 必须是整数")
             current_rev = int(para_revs.get(str(index)) or 0)
             if base_rev != current_rev:
-                conflicts.append(
-                    {"p": index, "text": doc.paragraph_text(index), "rev": current_rev}
-                )
+                conflicts.append({"p": index, "text": doc.paragraph_text(index), "rev": current_rev})
             else:
                 normalized.append((index, text))
 
@@ -220,10 +218,18 @@ class SessionService:
         # 同一段出现多次时以最后一次为准
         normalized = list({index: (index, text) for index, text in normalized}.values())
         if not normalized:
-            return {"seq": self.store.head_seq(), "op": "user_edit", "by": by,
-                    "touched": [], "contents": {}, "revs": {},
-                    "outline": doc.outline(), "paragraphs": total,
-                    "doc_rev": int(revs.get("doc_rev") or 0), "word_delta": 0}
+            return {
+                "seq": self.store.head_seq(),
+                "op": "user_edit",
+                "by": by,
+                "touched": [],
+                "contents": {},
+                "revs": {},
+                "outline": doc.outline(),
+                "paragraphs": total,
+                "doc_rev": int(revs.get("doc_rev") or 0),
+                "word_delta": 0,
+            }
 
         touched: list[int] = []
         for index, text in normalized:
@@ -255,9 +261,7 @@ class SessionService:
 
         if op == "insert_paragraph":
             index = _require_int(params, "index")
-            new_index = doc.insert_paragraph_after(
-                index, _require_str(params, "text"), style=params.get("style")
-            )
+            new_index = doc.insert_paragraph_after(index, _require_str(params, "text"), style=params.get("style"))
             return [new_index]
 
         if op == "append_paragraph":
@@ -314,9 +318,7 @@ def _split_blocks(body: str) -> list[str]:
     return [block for block in blocks if block]
 
 
-def _bump_revs(
-    store: SessionStore, revs: dict, doc: DocxDocument, touched: list[int], *, structural: bool
-) -> tuple[int, dict]:
+def _bump_revs(store: SessionStore, revs: dict, doc: DocxDocument, touched: list[int], *, structural: bool) -> tuple[int, dict]:
     """推进段落版本表并落盘，返回 (新 doc_rev, 新段落版本表)。
 
     - 文本级改动：只推进被触碰的段；

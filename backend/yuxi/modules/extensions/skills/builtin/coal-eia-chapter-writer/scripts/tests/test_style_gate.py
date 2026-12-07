@@ -35,6 +35,7 @@ def _base_with_num_min(minimum: float) -> dict:
     base["chapters"]["ch2"]["num_per_k"]["min"] = minimum
     return base
 
+
 OK_DRAFT = (
     "## 2.1 概况\n"
     "规划面积为86平方公里，见表2-1。评价范围内含三个井田与一处集中工业场地，"

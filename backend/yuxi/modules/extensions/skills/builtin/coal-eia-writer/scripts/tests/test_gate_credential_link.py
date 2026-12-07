@@ -43,17 +43,13 @@ def _init(tmp: Path) -> Path:
     (tmp / "data").mkdir(parents=True, exist_ok=True)
     stage = tmp / "stage.json"
     stage.write_text(json.dumps(STAGE, ensure_ascii=False), encoding="utf-8")
-    rc = progress.cmd_init(
-        Namespace(stage=str(stage), state_dir=str(tmp / "state"), data_dir=str(tmp / "data"), mode="chapter")
-    )
+    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(tmp / "state"), data_dir=str(tmp / "data"), mode="chapter"))
     assert rc == progress.EXIT_OK
     return tmp / "state"
 
 
 def _mark(sd: Path, chapter: str, status: str) -> int:
-    return progress.cmd_mark(
-        Namespace(chapter=chapter, status=status, sections=None, state_dir=str(sd), gate=None, detail="")
-    )
+    return progress.cmd_mark(Namespace(chapter=chapter, status=status, sections=None, state_dir=str(sd), gate=None, detail=""))
 
 
 def _gate(sd: Path, chapters: str) -> int:
@@ -84,9 +80,7 @@ def _plan(sd: Path, chapter: str) -> int:
 
 def _choice(sd: Path, chapter: str, none: bool = False) -> int:
     """范例卡落账（卡B）：真走 cmd_fragment_choice 契约；none=True = 用户显式不用范例（P10 豁免）。"""
-    return progress.cmd_fragment_choice(
-        Namespace(state_dir=str(sd), chapter=chapter, report_id=None if none else "027-2025-11", none=none)
-    )
+    return progress.cmd_fragment_choice(Namespace(state_dir=str(sd), chapter=chapter, report_id=None if none else "027-2025-11", none=none))
 
 
 def _credentials(sd: Path, chapter: str) -> None:
@@ -169,6 +163,7 @@ def test_handedited_verified_without_credential_cannot_review(tmp_path, capsys):
 
 # ── P0-3 双卡凭据守卫（红线 P13 脚本强制）：无计划卡/范例卡不得进写作 ──────────
 
+
 def test_mark_draft_requires_plan_card(tmp_path, capsys):
     """有范例卡、无计划卡 → mark DRAFTED 拒绝（评审 P0-3 用例 1）。"""
     sd = _init(tmp_path)
@@ -219,10 +214,11 @@ def test_full_mode_mark_draft_needs_no_cards(tmp_path):
     stage = tmp_path / "stage.json"
     stage.write_text(json.dumps(STAGE, ensure_ascii=False), encoding="utf-8")
     sd = tmp_path / "state"
-    assert progress.cmd_init(
-        Namespace(stage=str(stage), state_dir=str(sd), data_dir=str(tmp_path / "data"), mode="full")
-    ) == progress.EXIT_OK
-    assert progress.cmd_mark(
-        Namespace(chapter="ch2", status="DRAFTED", sections=None, state_dir=str(sd), gate=None, detail="")
-    ) == progress.EXIT_OK
+    assert (
+        progress.cmd_init(Namespace(stage=str(stage), state_dir=str(sd), data_dir=str(tmp_path / "data"), mode="full")) == progress.EXIT_OK
+    )
+    assert (
+        progress.cmd_mark(Namespace(chapter="ch2", status="DRAFTED", sections=None, state_dir=str(sd), gate=None, detail=""))
+        == progress.EXIT_OK
+    )
     assert _doc(sd)["chapters"]["ch2"]["status"] == "DRAFTED"

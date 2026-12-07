@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """calibrate.py — 从样例章节统计深度基线，生成 depth_targets.json（深度目标门的 targets）。
 
 用法：
@@ -10,6 +9,7 @@
 - 输出确定性幂等：sort_keys、无时间戳——同输入必同字节。
 - 样例缺节号标题 → rc=1 绝不静默产出空 targets（维护者脚本，崩溃即停）。
 """
+
 import argparse
 import json
 import re

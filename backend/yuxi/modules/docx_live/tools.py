@@ -24,10 +24,10 @@ from langgraph.prebuilt.tool_node import ToolRuntime
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.docx_live import DocxLiveError, SessionService
 from yuxi.modules.docx_live.store import SessionStore
 from yuxi.modules.extensions.tools.registry import tool
-from yuxi.infrastructure.observability.logging import logger
 
 DEFAULT_DOC_FILENAME = os.getenv("DOCX_LIVE_DEFAULT_FILENAME", "报告.docx")
 
@@ -224,13 +224,7 @@ def docx_replace_paragraph(
         logger.warning(f"docx_replace_paragraph failed: {exc}")
         return Command(update={"messages": [ToolMessage(content=f"替换失败：{exc}", tool_call_id=tool_call_id)]})
 
-    return Command(
-        update={
-            "messages": [
-                ToolMessage(content=f"已替换第 {index} 段", tool_call_id=tool_call_id)
-            ]
-        }
-    )
+    return Command(update={"messages": [ToolMessage(content=f"已替换第 {index} 段", tool_call_id=tool_call_id)]})
 
 
 APPEND_SECTION_DESCRIPTION = """
@@ -276,9 +270,7 @@ def docx_append_section(
     """在文档末尾追加段落或标题。"""
     try:
         session_id = _ensure_session(runtime)
-        result = SessionService(session_id).apply(
-            "append_paragraph", {"text": text, "heading_level": int(heading_level or 0)}
-        )
+        result = SessionService(session_id).apply("append_paragraph", {"text": text, "heading_level": int(heading_level or 0)})
     except DocxLiveError as exc:
         return Command(update={"messages": [ToolMessage(content=f"追加失败：{exc}", tool_call_id=tool_call_id)]})
     except Exception as exc:  # noqa: BLE001

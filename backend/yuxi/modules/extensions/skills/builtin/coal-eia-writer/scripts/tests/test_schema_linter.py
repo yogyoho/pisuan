@@ -85,12 +85,9 @@ def test_l4_composite_bare_english(tmp_path):
         "geo": {
             "label": "地理族",
             "fields": [
-                {"name": "coords", "label": "经纬度范围", "type": "object",
-                 "fields": ["lon_min", "lon_max", "lat_min", "lat_max"]},
-                {"name": "climate", "label": "气象要素", "type": "object",
-                 "fields": ["气温", "降水"]},
-                {"name": "mines", "label": "井田清单", "type": "array<object>",
-                 "fields": ["name 井田名", "scale_before 原能力"]},
+                {"name": "coords", "label": "经纬度范围", "type": "object", "fields": ["lon_min", "lon_max", "lat_min", "lat_max"]},
+                {"name": "climate", "label": "气象要素", "type": "object", "fields": ["气温", "降水"]},
+                {"name": "mines", "label": "井田清单", "type": "array<object>", "fields": ["name 井田名", "scale_before 原能力"]},
             ],
         }
     }
@@ -108,10 +105,14 @@ def test_l4_family_labels_mapping_rescues(tmp_path):
         "fam1": {
             "label": "族一",
             "fields": [
-                {"name": "mapped", "label": "映射列", "type": "object",
-                 "fields": ["code_a", "code_b"], "labels": {"code_a": "甲列"}},
-                {"name": "renamed", "label": "旁挂映射", "type": "object",
-                 "fields": ["code_c", "code_d"], "renamed_labels": {"code_c": "丙列"}},
+                {"name": "mapped", "label": "映射列", "type": "object", "fields": ["code_a", "code_b"], "labels": {"code_a": "甲列"}},
+                {
+                    "name": "renamed",
+                    "label": "旁挂映射",
+                    "type": "object",
+                    "fields": ["code_c", "code_d"],
+                    "renamed_labels": {"code_c": "丙列"},
+                },
             ],
         }
     }
@@ -153,14 +154,19 @@ def test_l5_enum_hygiene(tmp_path):
 def test_cli_report_and_exit(tmp_path, capsys):
     """CLI：违规 → exit 1 + JSON 摘要含各 stage 计数。"""
     from schema_linter import main_with_args
+
     refs = tmp_path / "references" / "stages"
     refs.mkdir(parents=True)
-    (refs / "stage_a.json").write_text(json.dumps(
-        {"stage": "a", "forms": {"f": {"label": "族", "fields": [{"name": "x", "type": "string"}]}}},
-        ensure_ascii=False), encoding="utf-8")
-    (refs / "stage_b.json").write_text(json.dumps(
-        {"stage": "b", "forms": {"f": {"label": "族", "fields": [{"name": "y", "label": "乙", "type": "string"}]}}},
-        ensure_ascii=False), encoding="utf-8")
+    (refs / "stage_a.json").write_text(
+        json.dumps({"stage": "a", "forms": {"f": {"label": "族", "fields": [{"name": "x", "type": "string"}]}}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    (refs / "stage_b.json").write_text(
+        json.dumps(
+            {"stage": "b", "forms": {"f": {"label": "族", "fields": [{"name": "y", "label": "乙", "type": "string"}]}}}, ensure_ascii=False
+        ),
+        encoding="utf-8",
+    )
     rc = main_with_args(["--references", str(tmp_path / "references")])
     assert rc == 1
     out = json.loads(capsys.readouterr().out)
@@ -171,11 +177,16 @@ def test_cli_report_and_exit(tmp_path, capsys):
 def test_cli_clean_exit_zero(tmp_path, capsys):
     """无违规 → exit 0，total=0。"""
     from schema_linter import main_with_args
+
     refs = tmp_path / "references" / "stages"
     refs.mkdir(parents=True)
-    (refs / "clean.json").write_text(json.dumps(
-        {"stage": "clean", "forms": {"f": {"label": "族", "fields": [{"name": "a", "label": "甲", "type": "string"}]}}},
-        ensure_ascii=False), encoding="utf-8")
+    (refs / "clean.json").write_text(
+        json.dumps(
+            {"stage": "clean", "forms": {"f": {"label": "族", "fields": [{"name": "a", "label": "甲", "type": "string"}]}}},
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     rc = main_with_args(["--references", str(tmp_path / "references")])
     assert rc == 0
     out = json.loads(capsys.readouterr().out)

@@ -45,9 +45,7 @@ def test_collecting_choice_missing_guidance_paths(tmp_path):
 def test_collecting_choice_present_guidance_paths(tmp_path):
     """已选态：节包注入路径=state/fragment_packs/ch2（斜杠子目录）。"""
     (tmp_path / "plan_ch2.json").write_text("{}", encoding="utf-8")
-    (tmp_path / "fragment_choice_ch2.json").write_text(
-        json.dumps({"chapter": "ch2", "report_id": "004-2-2021-1"}), encoding="utf-8"
-    )
+    (tmp_path / "fragment_choice_ch2.json").write_text(json.dumps({"chapter": "ch2", "report_id": "004-2-2021-1"}), encoding="utf-8")
     out = progress.next_action_chapter(_mk_doc(), tmp_path)
     assert "state/fragment_packs/ch2" in out
     assert "fragment_packs_" not in out

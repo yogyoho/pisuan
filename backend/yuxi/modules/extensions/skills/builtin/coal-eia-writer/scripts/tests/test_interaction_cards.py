@@ -28,8 +28,7 @@ def _init(tmp: Path, mode: str = "chapter") -> Path:
     (tmp / "data").mkdir(parents=True, exist_ok=True)
     stage = tmp / "stage.json"
     stage.write_text(json.dumps(STAGE, ensure_ascii=False), encoding="utf-8")
-    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(tmp / "state"),
-                                     data_dir=str(tmp / "data"), mode=mode))
+    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(tmp / "state"), data_dir=str(tmp / "data"), mode=mode))
     assert rc == progress.EXIT_OK
     return tmp / "state"
 
@@ -37,19 +36,19 @@ def _init(tmp: Path, mode: str = "chapter") -> Path:
 def _plan(sd: Path, ch: str = "ch2", depth: str = "full", target: int | None = None, notes: str = "") -> int:
     card = sd.parent / f"card_{ch}_{depth}.md"
     card.write_text(f"# 计划卡 {ch}\n要点…", encoding="utf-8")
-    return progress.cmd_plan_confirm(Namespace(
-        chapter=ch, summary_file=str(card), notes=notes, depth=depth, target=target,
-        state_dir=str(sd)))
+    return progress.cmd_plan_confirm(
+        Namespace(chapter=ch, summary_file=str(card), notes=notes, depth=depth, target=target, state_dir=str(sd))
+    )
 
 
 def _choice(sd: Path, ch: str = "ch2", report_id: str | None = None, none: bool = False) -> int:
-    return progress.cmd_fragment_choice(Namespace(
-        chapter=ch, report_id=report_id, none=none, state_dir=str(sd)))
+    return progress.cmd_fragment_choice(Namespace(chapter=ch, report_id=report_id, none=none, state_dir=str(sd)))
 
 
 def _next(sd: Path) -> str:
     import io
     from contextlib import redirect_stdout
+
     buf = io.StringIO()
     with redirect_stdout(buf):
         rc = progress.cmd_next(Namespace(state_dir=str(sd)))
@@ -131,15 +130,16 @@ def test_next_with_choice_notes_injection(tmp_path):
 def test_depth_mode_compact_not_enforced(tmp_path):
     """篇幅模式贯通（build_output）：compact 不拦；custom 用用户目标；无 plan 零回归。"""
     import build_output
+
     dm = build_output.plan_depth_mode(tmp_path, "ch2")
     assert dm is None  # 无 plan 工件 → 既有强制语义
     (tmp_path / "plan_ch2.json").write_text(
-        json.dumps({"depth": {"mode": "compact", "target": None}}, ensure_ascii=False), encoding="utf-8")
+        json.dumps({"depth": {"mode": "compact", "target": None}}, ensure_ascii=False), encoding="utf-8"
+    )
     dm = build_output.plan_depth_mode(tmp_path, "ch2")
     eff, floor = build_output.validate_chapter_depth("ch2", "很短。", {"chapters": {"ch2": {"floor_chars": 1000}}}, depth_mode=dm)
     assert floor == 0  # 精简版：规则不启用
-    (tmp_path / "plan_ch2.json").write_text(
-        json.dumps({"depth": {"mode": "custom", "target": 50}}, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "plan_ch2.json").write_text(json.dumps({"depth": {"mode": "custom", "target": 50}}, ensure_ascii=False), encoding="utf-8")
     dm = build_output.plan_depth_mode(tmp_path, "ch2")
     try:
         build_output.validate_chapter_depth("ch2", "很短。", None, depth_mode=dm)
@@ -148,8 +148,7 @@ def test_depth_mode_compact_not_enforced(tmp_path):
         assert "50" in str(e) and "用户指定" in str(e)
     eff, floor = build_output.validate_chapter_depth("ch2", "字" * 60, None, depth_mode=dm)
     assert floor == 50
-    (tmp_path / "plan_ch2.json").write_text(
-        json.dumps({"depth": {"mode": "bogus"}}, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "plan_ch2.json").write_text(json.dumps({"depth": {"mode": "bogus"}}, ensure_ascii=False), encoding="utf-8")
     try:
         build_output.plan_depth_mode(tmp_path, "ch2")
         raise AssertionError("mode 非法应报错")

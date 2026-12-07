@@ -189,10 +189,23 @@ def build_seed(stage: dict, stage_relpath: str, floors: dict[str, int], depth_re
 
 IMPORTER_FIELDS = ("title", "purpose", "generation_hint")  # _import_template_outline 逐字段读取
 TEMPLATE_SECTION_FIELDS = {
-    "id", "title", "level", "required", "purpose", "children", "content_contract",
-    "generation_hint", "example_snippet", "full_section_example", "compliance_rules",
-    "rag_sources", "table_schemas", "figure_requirements", "formula_references",
-    "calc_script_bindings", "sub_section_profile",
+    "id",
+    "title",
+    "level",
+    "required",
+    "purpose",
+    "children",
+    "content_contract",
+    "generation_hint",
+    "example_snippet",
+    "full_section_example",
+    "compliance_rules",
+    "rag_sources",
+    "table_schemas",
+    "figure_requirements",
+    "formula_references",
+    "calc_script_bindings",
+    "sub_section_profile",
 }
 
 

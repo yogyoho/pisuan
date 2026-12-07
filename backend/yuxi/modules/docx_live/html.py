@@ -71,11 +71,9 @@ def render_html(document, *, title: str = "", revs: dict | None = None) -> str:
 
     doc_title = escape(title) if title else ""
     return (
-        "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+        '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
         f"<title>{doc_title}</title><style>{STYLE}</style></head>"
-        f'<body><article class="eia-doc" data-title="{doc_title}" spellcheck="false">'
-        + "".join(body)
-        + "</article></body></html>"
+        f'<body><article class="eia-doc" data-title="{doc_title}" spellcheck="false">' + "".join(body) + "</article></body></html>"
     )
 
 

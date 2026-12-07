@@ -10,10 +10,10 @@ from yuxi.api.routers.agents.threads import router as web_threads_router
 from yuxi.api.routers.agents.tracing import trace_router
 from yuxi.api.routers.background_jobs import background_jobs
 from yuxi.api.routers.dashboard import dashboard as dashboard_routes
+from yuxi.api.routers.docx_live import docx_live
 from yuxi.api.routers.domain_factory.domain_entity_builder_router import domain_entity_builder
 from yuxi.api.routers.domain_factory.domain_factory_router import domain_factory
 from yuxi.api.routers.domain_factory.regulation_library_router import regulation_library
-from yuxi.api.routers.docx_live import docx_live
 from yuxi.api.routers.extensions.devices import devices
 from yuxi.api.routers.extensions.mcp import mcp
 from yuxi.api.routers.extensions.skills import skills, user_skills

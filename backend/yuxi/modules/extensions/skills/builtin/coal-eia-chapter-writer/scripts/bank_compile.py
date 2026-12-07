@@ -97,9 +97,7 @@ RANGE_MIN_REPORTS = 5
 def _json_write(path: Path, doc) -> None:
     """确定性 JSON 落盘：sort_keys + 末尾换行 + 强制 \\n（Windows 字节级幂等）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
-    )
+    path.write_text(json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
 
 
 def _heading_title(line: str) -> str:
@@ -145,9 +143,7 @@ def slice_report(text: str) -> tuple[list[dict], list[str]]:
     for s in slices:
         by_ch.setdefault(s["chapter"], []).append(s)
     dup = sorted(ch for ch, blocks in by_ch.items() if len(blocks) > 1)
-    kept = [
-        blocks[0] if len(blocks) == 1 else max(blocks, key=lambda s: s["end"] - s["start"]) for blocks in by_ch.values()
-    ]
+    kept = [blocks[0] if len(blocks) == 1 else max(blocks, key=lambda s: s["end"] - s["start"]) for blocks in by_ch.values()]
     kept.sort(key=lambda s: s["start"])
     for i, s in enumerate(kept):
         end = kept[i + 1]["start"] if i + 1 < len(kept) else len(text)
@@ -237,9 +233,7 @@ def extract_sec_texts(seg: str) -> dict[str, str]:
     三段号+（子节）内容随 span 折叠进父节（子节文本语义上属于所在节正文）；
     单段号（章标题行）跳过——章引言量极少，深度门管章级，此处只做节级。"""
     spans = [(m.group(2), m.start()) for m in SEC_RE.finditer(seg) if m.group(2).count(".") == 1]
-    return {
-        sec: seg[start : (spans[i + 1][1] if i + 1 < len(spans) else len(seg))] for i, (sec, start) in enumerate(spans)
-    }
+    return {sec: seg[start : (spans[i + 1][1] if i + 1 < len(spans) else len(seg))] for i, (sec, start) in enumerate(spans)}
 
 
 def _map_caliber(label: str, forms_label_map: dict) -> tuple[str, str] | None:
@@ -298,9 +292,7 @@ def _load_curated(refs: Path) -> dict[str, dict[str, dict]]:
     return out
 
 
-def build_section_expectations(
-    seg_infos, forms_label_map: dict, stage: str, curated: dict[str, dict] | None = None
-) -> dict:
+def build_section_expectations(seg_infos, forms_label_map: dict, stage: str, curated: dict[str, dict] | None = None) -> dict:
     """节级数值-口径清单（spec §4.2）。seg_infos: [{rid, chapter, sec, title, text}]。
 
     corpus_freq=报告覆盖率（提及该 caliber 的报告数/该节报告总数，distinct-rid——
@@ -339,9 +331,7 @@ def build_section_expectations(
                 caliber, field = mapped
                 sec_label_rids[key][caliber].add(si["rid"])
                 sec_label_unit[key].setdefault(caliber, unit)
-                sec_label_values.setdefault(key, {}).setdefault(caliber, {}).setdefault(unit, []).append(
-                    float(m.group(2))
-                )
+                sec_label_values.setdefault(key, {}).setdefault(caliber, {}).setdefault(unit, []).append(float(m.group(2)))
             elif len(unmapped) < 200:
                 unmapped.append(
                     {
@@ -531,9 +521,7 @@ def main_with_args(argv: list[str]) -> int:
         if dup:
             # 2026-10-08 裁决：整份跳过会使 31/31 coal 报告不可编译（局部编号序列
             # 是体裁内在结构），改为 slice_report 内保留最长块；此处告警留痕，绝不静默
-            print(
-                f"[bank_compile] {rid} 重复章号 {'/'.join(dup)}——保留最长块消解，弃置碎片并入前块 seg", file=sys.stderr
-            )
+            print(f"[bank_compile] {rid} 重复章号 {'/'.join(dup)}——保留最长块消解，弃置碎片并入前块 seg", file=sys.stderr)
         for s in slices:
             chapter, seg, secs = s["chapter"], s["seg"], s["secs"]
             total_slices += 1
@@ -575,9 +563,7 @@ def main_with_args(argv: list[str]) -> int:
         pruned = _prune_stale_slices(refs, manifest_pairs)
         print(f"PRUNED: {pruned} stale slice(s)")
     # 6) forms_catalog：切片文本三形态统计（表引导句 + 数值引用），给写手正样本
-    catalog = build_forms_catalog(
-        [(e["report_id"], text_map[e["report_id"]]) for e in reports if e["report_id"] in text_map]
-    )
+    catalog = build_forms_catalog([(e["report_id"], text_map[e["report_id"]]) for e in reports if e["report_id"] in text_map])
     _json_write(refs / "paradigms" / "forms_catalog.json", catalog)
     tl = catalog["forms"]["table_lead"]["stats"]
     print(

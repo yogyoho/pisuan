@@ -18,14 +18,15 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
+
 from yuxi.api.dependencies.auth import get_required_user
+from yuxi.infrastructure.observability.logging import logger
 from yuxi.modules.docx_live import DocxLiveError, SessionService
 from yuxi.modules.docx_live.html import render_html
 from yuxi.modules.docx_live.ops import DocxDocument
 from yuxi.modules.docx_live.service import DocxLiveConflictError
 from yuxi.modules.docx_live.store import SessionStore
 from yuxi.modules.identity.models import User
-from yuxi.infrastructure.observability.logging import logger
 
 docx_live = APIRouter(prefix="/docx-live", tags=["docx-live"])
 
@@ -221,9 +222,7 @@ async def edit_paragraphs(
     detail 里带每段的最新文本与版本，前端据此刷新该段而不是丢输入。
     """
     try:
-        return _service(session_id).edit_paragraphs(
-            [edit.model_dump() for edit in payload.edits], by=payload.by
-        )
+        return _service(session_id).edit_paragraphs([edit.model_dump() for edit in payload.edits], by=payload.by)
     except DocxLiveConflictError as exc:
         raise HTTPException(
             status_code=409,

@@ -335,9 +335,7 @@ def next_action(doc: dict, state_dir: Path) -> str:
 
     # FINAL
     blocked = sorted(c for c, s in chs.items() if s["status"] == "BLOCKED")
-    gate_cmd = _self_cmd(
-        "run-stage", "finalize", "--state-dir", sd, "--outputs-dir", '"<OUTPUTS>"', "--task", '"<本轮用户指令一句话>"'
-    )
+    gate_cmd = _self_cmd("run-stage", "finalize", "--state-dir", sd, "--outputs-dir", '"<OUTPUTS>"', "--task", '"<本轮用户指令一句话>"')
     if blocked:
         lines += [
             f"[NEXT] 终验（分级交付）: 已批准降档 {blocked}",
@@ -451,8 +449,7 @@ def next_action_chapter(doc: dict, state_dir: Path) -> str:
                 + ".md 取章包，再 --per-section --out-dir state/fragment_packs/"
                 + current
                 + " 按节切包（bug P1-5）——派发每节注入对应节包，节包缺失退章包",
-                f"USER_MESSAGE: 正在收集{_ch_label(doc, current)}的资料与同类报告范例，"
-                "稍后请您挑选参考范例（也可选择不用范例）。",
+                f"USER_MESSAGE: 正在收集{_ch_label(doc, current)}的资料与同类报告范例，稍后请您挑选参考范例（也可选择不用范例）。",
             ]
         else:
             choice = json.loads(choice_p.read_text(encoding="utf-8"))
@@ -465,8 +462,7 @@ def next_action_chapter(doc: dict, state_dir: Path) -> str:
                 (
                     f"USER_MESSAGE: 正在组织编写{_ch_label(doc, current)}，将以您选定的范例为参照；编写期间无需您操作。"
                     if rid is not None
-                    else f"USER_MESSAGE: 正在组织编写{_ch_label(doc, current)}"
-                    "（按您的选择不使用参考范例）；编写期间无需您操作。"
+                    else f"USER_MESSAGE: 正在组织编写{_ch_label(doc, current)}（按您的选择不使用参考范例）；编写期间无需您操作。"
                 ),
             ]
         lines += [
@@ -514,11 +510,7 @@ def builtin_stage_missing_assets(stage_arg: str) -> list[Path]:
         return []
     refs = builtin_stages.parent
     stem = stage_resolved.stem
-    return [
-        d / f"{stem}.json"
-        for d in (Path("paradigms") / "roles", Path("style_targets"))
-        if not (refs / d / f"{stem}.json").is_file()
-    ]
+    return [d / f"{stem}.json" for d in (Path("paradigms") / "roles", Path("style_targets")) if not (refs / d / f"{stem}.json").is_file()]
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -596,9 +588,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     save(state_dir, doc)
     n = len(doc["chapters"])
     extra = "（分章模式：逐章 COLLECTING→gate→review→确认卡）" if args.mode == "chapter" else ""
-    print(
-        f"PROGRESS_INIT: {n} 章 {n_sections} 节全部 PENDING（{', '.join(doc['chapters'])}）→ 下一步 progress.py next{extra}"
-    )
+    print(f"PROGRESS_INIT: {n} 章 {n_sections} 节全部 PENDING（{', '.join(doc['chapters'])}）→ 下一步 progress.py next{extra}")
     return EXIT_OK
 
 
@@ -663,9 +653,7 @@ def cmd_mark(args: argparse.Namespace) -> int:
 
     # ── 节批量记账（两层模型改造点④：原子批量——任一未知/非法全批拒绝，bug-3048）──
     if args.sections:
-        wanted = list(
-            dict.fromkeys(x.strip() for x in args.sections.split(",") if x.strip())
-        )  # 去重保序——重复 id 不重复记账
+        wanted = list(dict.fromkeys(x.strip() for x in args.sections.split(",") if x.strip()))  # 去重保序——重复 id 不重复记账
         if not wanted:
             print("[progress] --sections 为空", file=sys.stderr)
             return EXIT_ERROR
@@ -820,8 +808,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
     if bad_paths:
         detail = "；".join(f"{k}={doc[k]}" for k in bad_paths)
         print(
-            f"[progress] 账面路径不在盘: {detail}"
-            "——工作区被移动或 init 记错路径；先停 run 修账（progress.json 单写者）再跑门",
+            f"[progress] 账面路径不在盘: {detail}——工作区被移动或 init 记错路径；先停 run 修账（progress.json 单写者）再跑门",
             file=sys.stderr,
         )
         return EXIT_ERROR
@@ -840,9 +827,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
         # P0-3 双卡凭据守卫（防绕过 mark 直接跑门）：缺凭据章说明状态乱序（PENDING 章不该
         # 出现在门的待跑列表），快速失败整批拒——与 mark 同语义，补卡后重跑。
         no_cred = [
-            ch
-            for ch in wanted
-            if not (state_dir / f"plan_{ch}.json").exists() or not (state_dir / f"fragment_choice_{ch}.json").exists()
+            ch for ch in wanted if not (state_dir / f"plan_{ch}.json").exists() or not (state_dir / f"fragment_choice_{ch}.json").exists()
         ]
         if no_cred:
             for ch in no_cred:
@@ -927,15 +912,11 @@ def cmd_gate(args: argparse.Namespace) -> int:
     if ok:
         um_parts.append(f"{_chs_label(doc, ok)}质量校验通过。")
     for ch in failed:
-        um_parts.append(
-            f"{_ch_label(doc, ch)}质量校验未通过：{fail_msgs.get(ch, '')}——将按差距修订后重写，无需您操作。"
-        )
+        um_parts.append(f"{_ch_label(doc, ch)}质量校验未通过：{fail_msgs.get(ch, '')}——将按差距修订后重写，无需您操作。")
     if um_parts:
         print(f"USER_MESSAGE: {' '.join(um_parts)}")
     if skipped:
-        print(
-            f"[progress] 门过但未推进（状态机不允许直接 {skipped}；先 mark DRAFTED 复活）: {skipped}", file=sys.stderr
-        )
+        print(f"[progress] 门过但未推进（状态机不允许直接 {skipped}；先 mark DRAFTED 复活）: {skipped}", file=sys.stderr)
     return EXIT_ERROR if failed else EXIT_OK
 
 
@@ -960,13 +941,9 @@ def cmd_delivered(args: argparse.Namespace) -> int:
     if unknown:
         print(f"[progress] 未知节 {unknown}", file=sys.stderr)
         return EXIT_ERROR
-    not_verified = [
-        f"{sid}({ent['status']})" for sid, (ch, ent) in zip(wanted, resolved) if ent["status"] != "VERIFIED"
-    ]
+    not_verified = [f"{sid}({ent['status']})" for sid, (ch, ent) in zip(wanted, resolved) if ent["status"] != "VERIFIED"]
     if not_verified:
-        print(
-            f"[progress] 交付回执拒绝（仅 VERIFIED 节可交付，原子全批拒绝）: {'; '.join(not_verified)}", file=sys.stderr
-        )
+        print(f"[progress] 交付回执拒绝（仅 VERIFIED 节可交付，原子全批拒绝）: {'; '.join(not_verified)}", file=sys.stderr)
         return EXIT_ERROR
     fresh = 0
     for sid, (ch, ent) in zip(wanted, resolved):
@@ -982,9 +959,7 @@ def cmd_delivered(args: argparse.Namespace) -> int:
 
 def _run_py(script: str, *cmd_args: str) -> int:
     """子进程跑同目录脚本，stdout/stderr 原样透传（BUILD_READY/CHAPTER_GATE_PASS 等交付粘贴行不丢失）。"""
-    return subprocess.run(
-        [sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / script), *cmd_args]
-    ).returncode
+    return subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).resolve().parent / script), *cmd_args]).returncode
 
 
 def cmd_run_stage(args: argparse.Namespace) -> int:
@@ -1000,8 +975,7 @@ def cmd_run_stage(args: argparse.Namespace) -> int:
     if bad_paths:
         detail = "；".join(f"{k}={doc[k]}" for k in bad_paths)
         print(
-            f"[progress] 账面路径不在盘: {detail}"
-            "——工作区被移动或 init 记错路径；先停 run 修账（progress.json 单写者）再跑 finalize/freeze",
+            f"[progress] 账面路径不在盘: {detail}——工作区被移动或 init 记错路径；先停 run 修账（progress.json 单写者）再跑 finalize/freeze",
             file=sys.stderr,
         )
         return EXIT_ERROR
@@ -1010,9 +984,7 @@ def cmd_run_stage(args: argparse.Namespace) -> int:
         print("[progress] run-stage finalize 需要 --outputs-dir（交付目录）", file=sys.stderr)
         return EXIT_ERROR
     if args.stage_name == "freeze":
-        rc = _run_py(
-            "chapter_planner.py", "manifest", "--stage", stage, "--output", str(state_dir / "chapter_manifest.json")
-        )
+        rc = _run_py("chapter_planner.py", "manifest", "--stage", stage, "--output", str(state_dir / "chapter_manifest.json"))
         if rc:
             return rc
         print(
@@ -1183,9 +1155,7 @@ def cmd_confirm_chapter(args: argparse.Namespace) -> int:
     state_dir = Path(args.state_dir)
     doc = load(state_dir)
     if doc.get("mode") != "chapter":
-        print(
-            "[progress] confirm-chapter 仅分章模式（init --mode chapter）——full 批量管线无逐章确认卡", file=sys.stderr
-        )
+        print("[progress] confirm-chapter 仅分章模式（init --mode chapter）——full 批量管线无逐章确认卡", file=sys.stderr)
         return EXIT_ERROR
     ch_id = args.chapter
     if ch_id not in doc["chapters"]:
@@ -1326,9 +1296,7 @@ def main() -> int:
     sp.add_argument("--wave", type=int, required=True, help="交付波次（D6 分波回执）")
     sp.add_argument("--state-dir", required=True)
     sp.set_defaults(fn=cmd_delivered)
-    sp = sub.add_parser(
-        "run-stage", help="固定脚本序列合并一次 bash：freeze=manifest+execute；finalize=build→consistency→snapshot"
-    )
+    sp = sub.add_parser("run-stage", help="固定脚本序列合并一次 bash：freeze=manifest+execute；finalize=build→consistency→snapshot")
     sp.add_argument("stage_name", choices=["freeze", "finalize"])
     sp.add_argument(
         "--chapters",

@@ -18,26 +18,33 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
-
 import derive_globals
 import ingest
+from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
 
 # ── mini stage：ch2 引用 mine_plan 槽位（无公式）；ch3 只引用非全局族 geography；
 #    ch6 引用 water 槽位/表 + mine_plan 槽位 + 消费公式 capacity:water ──
 
 STAGE = {
     "chapters": {
-        "ch2": {"sections": [
-            {"uses": {"formulas": []}, "contract": "总规模 {{SLOT:mine_plan.total_scale_mt_a_after}} Mt/a"},
-        ]},
-        "ch3": {"sections": [
-            {"uses": {"formulas": []}, "contract": "地貌 {{SLOT:geography.relief}}"},
-        ]},
-        "ch6": {"sections": [
-            {"uses": {"formulas": ["capacity:water"]},
-             "contract": "涌水 {{SLOT:water_balance.q}}，见表{{TABLE:water}}，井田数 {{SLOT:mine_plan.mine_count}}"},
-        ]},
+        "ch2": {
+            "sections": [
+                {"uses": {"formulas": []}, "contract": "总规模 {{SLOT:mine_plan.total_scale_mt_a_after}} Mt/a"},
+            ]
+        },
+        "ch3": {
+            "sections": [
+                {"uses": {"formulas": []}, "contract": "地貌 {{SLOT:geography.relief}}"},
+            ]
+        },
+        "ch6": {
+            "sections": [
+                {
+                    "uses": {"formulas": ["capacity:water"]},
+                    "contract": "涌水 {{SLOT:water_balance.q}}，见表{{TABLE:water}}，井田数 {{SLOT:mine_plan.mine_count}}",
+                },
+            ]
+        },
     },
     "forms": {
         "mine_plan": {"file": "01_mine_plan.json"},
@@ -69,31 +76,32 @@ def test_scope_globals_unknown_chapter_fallback():
 
 # ── cmd_check --chapters 集成：只校目标章引用的全局族 ──
 
+
 @pytest.fixture()
 def scope_env(tmp_path, monkeypatch):
     refs = tmp_path / "references"
     refs.mkdir()
     (refs / "data_expectations.json").write_text(
-        json.dumps({"global_families": ["mine_plan", "water", "air"]}, ensure_ascii=False), encoding="utf-8")
+        json.dumps({"global_families": ["mine_plan", "water", "air"]}, ensure_ascii=False), encoding="utf-8"
+    )
     monkeypatch.setattr(derive_globals, "EXPECTATIONS_PATH", refs / "data_expectations.json")
 
     stage = tmp_path / "stage.json"
-    stage.write_text(json.dumps({"chapters": STAGE["chapters"], "forms": STAGE["forms"]}, ensure_ascii=False),
-                     encoding="utf-8")
+    stage.write_text(json.dumps({"chapters": STAGE["chapters"], "forms": STAGE["forms"]}, ensure_ascii=False), encoding="utf-8")
 
     data = tmp_path / "data"
     data.mkdir()
     (data / "01_mine_plan.json").write_text(json.dumps({"x": "1"}), encoding="utf-8")  # 只有 mine_plan 就绪
     # bug-3229 外来文件守卫：data/ 文件须登记（与 test_global_families 同法）
-    (data / "state_manifest.json").write_text(json.dumps(
-        {"version": 1, "files": {"01_mine_plan.json": {"sha256": ingest.sha256_file(data / "01_mine_plan.json")}}}),
-        encoding="utf-8")
+    (data / "state_manifest.json").write_text(
+        json.dumps({"version": 1, "files": {"01_mine_plan.json": {"sha256": ingest.sha256_file(data / "01_mine_plan.json")}}}),
+        encoding="utf-8",
+    )
     return tmp_path, stage
 
 
 def _check_args(tmp: Path, stage: Path, chapters: str | None) -> Namespace:
-    return Namespace(stage=str(stage), data_dir=str(tmp / "data"), output=None,
-                     global_only=True, chapters=chapters)
+    return Namespace(stage=str(stage), data_dir=str(tmp / "data"), output=None, global_only=True, chapters=chapters)
 
 
 def test_check_scoped_only_mine_plan_required(scope_env, capsys):

@@ -172,15 +172,11 @@ def main_with_args(argv: list[str]) -> int:
         )
     out = refs / "samples_bank" / "front_matter.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(entries, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8", newline="\n"
-    )
+    out.write_text(json.dumps(entries, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8", newline="\n")
     if args.workdir:
         log_path = Path(args.workdir) / "front_extract_excluded.json"
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        log_path.write_text(
-            json.dumps(excluded, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
-        )
+        log_path.write_text(json.dumps(excluded, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     print(f"FRONT_EXTRACT: {len(entries)} report(s) -> {out}；排除 {len(excluded)}")
     return 0 if entries else 1
 

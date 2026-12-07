@@ -152,8 +152,7 @@ def _render_chapter(stage: dict, ch_id: str, stds: dict, formulas: list[dict]) -
     L = [
         f"# 第{i}章「{ch.get('title', ch_id)}」编写说明",
         "",
-        "> 本说明由系统按报告结构契约自动生成：这一章怎么写、依据哪些标准、"
-        "涉及哪些计算、需要哪些资料、每节的上下文衔接。",
+        "> 本说明由系统按报告结构契约自动生成：这一章怎么写、依据哪些标准、涉及哪些计算、需要哪些资料、每节的上下文衔接。",
         "",
         "## 一、本章定位与上下文",
         "",
@@ -287,9 +286,7 @@ def _render_request(stage: dict, fams: list[str], csv_paths: list[Path], formula
     for fam in known:
         spec = forms[fam]
         users = _formula_fam_users(fam, formulas)
-        chs = "、".join(
-            f"第{int(c[2:])}章" for c in spec.get("chapters", []) if str(c).startswith("ch") and c[2:].isdigit()
-        )
+        chs = "、".join(f"第{int(c[2:])}章" for c in spec.get("chapters", []) if str(c).startswith("ch") and c[2:].isdigit())
         use = ("供「" + "」「".join(users[:3]) + "」等计算使用") if users else "报告编写直接引用"
         tail = f"；{chs}要用" if chs else ""
         req = "必需" if spec.get("required") else "可选"
@@ -388,11 +385,7 @@ def _render_calc(stage: dict, state: dict, ch_id: str, fx_doc: dict) -> str:
         desc = key.split(".", 1)[1]
         for f in formulas:
             hit = next(
-                (
-                    o
-                    for o in f.get("outputs", [])
-                    if key == o.get("name") or key.startswith(o.get("name", "\0").split("[")[0])
-                ),
+                (o for o in f.get("outputs", []) if key == o.get("name") or key.startswith(o.get("name", "\0").split("[")[0])),
                 None,
             )
             if hit:

@@ -224,8 +224,7 @@ def main_with_args(argv: list[str]) -> int:
             }
         )
     (workdir / "manifest.json").write_text(
-        json.dumps(merge_manifest(list(manifest.values()), updates), ensure_ascii=False, indent=2, sort_keys=True)
-        + "\n",
+        json.dumps(merge_manifest(list(manifest.values()), updates), ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
         newline="\n",
     )

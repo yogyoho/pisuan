@@ -73,8 +73,7 @@ def calc_sigma(stability: str, x_m: float) -> tuple:
     return sigma_y, sigma_z
 
 
-def gaussian_ground_conc(Q_gs: float, u: float, H_eff: float,
-                         sigma_y: float, sigma_z: float) -> float:
+def gaussian_ground_conc(Q_gs: float, u: float, H_eff: float, sigma_y: float, sigma_z: float) -> float:
     """
     高斯烟羽地面轴线浓度 (μg/m³):
     C = Q / (π * σy * σz * u) * exp(-H²/(2σz²))
@@ -127,17 +126,16 @@ def calc_air_screen(params: dict) -> dict:
             max_conc_dist = x_m
 
     # 3. 生成浓度剖面（对数间距采样）
-    profile_distances = [
-        50, 100, 200, 300, 500, 800, 1000, 1500, 2000, 3000,
-        5000, 8000, 10000, 15000, 20000, 30000, 50000
-    ]
+    profile_distances = [50, 100, 200, 300, 500, 800, 1000, 1500, 2000, 3000, 5000, 8000, 10000, 15000, 20000, 30000, 50000]
     for d in profile_distances:
         sigma_y, sigma_z = calc_sigma(stability, d)
         C = gaussian_ground_conc(Q, u, H_eff, sigma_y, sigma_z)
-        profile.append({
-            "distance_m": d,
-            "concentration_ugm3": round(C, 4),
-        })
+        profile.append(
+            {
+                "distance_m": d,
+                "concentration_ugm3": round(C, 4),
+            }
+        )
 
     result = {
         "plume_rise_m": round(delta_H, 2),
@@ -165,8 +163,7 @@ def main():
         sys.exit(1)
 
     # 参数校验
-    required = ["emission_rate_gs", "stack_height_m", "stack_diameter_m",
-                "exit_velocity_ms", "exit_temp_K"]
+    required = ["emission_rate_gs", "stack_height_m", "stack_diameter_m", "exit_velocity_ms", "exit_temp_K"]
     missing = [k for k in required if k not in params]
     if missing:
         print(json.dumps({"error": f"缺少必要参数: {', '.join(missing)}"}), file=sys.stderr)

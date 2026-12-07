@@ -34,15 +34,13 @@ def _init(tmp: Path, mode: str = "chapter") -> Path:
     (tmp / "data").mkdir(parents=True, exist_ok=True)
     stage = tmp / "stage.json"
     stage.write_text(json.dumps(STAGE, ensure_ascii=False), encoding="utf-8")
-    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(tmp / "state"),
-                                     data_dir=str(tmp / "data"), mode=mode))
+    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(tmp / "state"), data_dir=str(tmp / "data"), mode=mode))
     assert rc == progress.EXIT_OK
     return tmp / "state"
 
 
 def _mark(sd: Path, chapter: str, status: str, sections: str | None = None) -> int:
-    return progress.cmd_mark(Namespace(chapter=chapter, status=status, sections=sections,
-                                       state_dir=str(sd), gate=None, detail=""))
+    return progress.cmd_mark(Namespace(chapter=chapter, status=status, sections=sections, state_dir=str(sd), gate=None, detail=""))
 
 
 def _gate(sd: Path, chapters: str | None = None) -> int:
@@ -52,6 +50,7 @@ def _gate(sd: Path, chapters: str | None = None) -> int:
 def _next(sd: Path) -> str:
     import io
     from contextlib import redirect_stdout
+
     buf = io.StringIO()
     with redirect_stdout(buf):
         rc = progress.cmd_next(Namespace(state_dir=str(sd)))
@@ -79,19 +78,17 @@ def _doc(sd: Path) -> dict:
 def _plan_card(sd: Path, ch: str = "ch2") -> int:
     card = sd.parent / f"card_{ch}.md"
     card.write_text(f"# 计划卡 {ch}", encoding="utf-8")
-    return progress.cmd_plan_confirm(Namespace(chapter=ch, summary_file=str(card), notes="",
-                                               depth="full", target=None, state_dir=str(sd)))
+    return progress.cmd_plan_confirm(Namespace(chapter=ch, summary_file=str(card), notes="", depth="full", target=None, state_dir=str(sd)))
 
 
 def _creds(sd: Path, ch: str) -> None:
     """补齐双卡凭据（P0-3 起 mark DRAFTED/gate 前置）：计划卡 + 范例卡真走落账契约。"""
     assert _plan_card(sd, ch) == progress.EXIT_OK
-    assert progress.cmd_fragment_choice(
-        Namespace(chapter=ch, report_id="027-2025-11", none=False, state_dir=str(sd))
-    ) == progress.EXIT_OK
+    assert progress.cmd_fragment_choice(Namespace(chapter=ch, report_id="027-2025-11", none=False, state_dir=str(sd))) == progress.EXIT_OK
 
 
 # ── 全链：计划卡→PENDING→DRAFTED→(gate)→VERIFIED→REVIEWED→CONFIRMED ──
+
 
 def test_full_chain_to_confirmed(tmp_path, stub_gate, capsys):
     sd = _init(tmp_path)
@@ -99,9 +96,9 @@ def test_full_chain_to_confirmed(tmp_path, stub_gate, capsys):
     assert "计划卡" in out and "plan-confirm" in out  # 首站：计划卡先行（交互卡点，红线 P13）
     assert "batch_task" not in out  # 未确认计划前禁派发
     assert _plan_card(sd) == progress.EXIT_OK
-    assert progress.cmd_fragment_choice(
-        Namespace(chapter="ch2", report_id="027-2025-11", none=False, state_dir=str(sd))
-    ) == progress.EXIT_OK
+    assert (
+        progress.cmd_fragment_choice(Namespace(chapter="ch2", report_id="027-2025-11", none=False, state_dir=str(sd))) == progress.EXIT_OK
+    )
     out = _next(sd)
     assert "COLLECTING" in out and "ch2" in out and "模板推荐" in out  # 计划确认后：汇集+模板推荐+派发
     assert "ch3" not in out.split("ch2_S01")[0] or "ch3" not in out  # 单章聚焦，不并派后章
@@ -154,6 +151,7 @@ def test_confirmed_rework_via_mark_draft(tmp_path, stub_gate):
 
 # ── BLOCKED 不阻后续章 ──
 
+
 def test_blocked_does_not_block_later_chapters(tmp_path, stub_gate):
     sd = _init(tmp_path)
     _creds(sd, "ch2")
@@ -180,6 +178,7 @@ def test_blocked_does_not_block_later_chapters(tmp_path, stub_gate):
 
 # ── key_points 增量合并幂等 ──
 
+
 def test_key_points_incremental_merge_idempotent(tmp_path, stub_gate):
     sd = _init(tmp_path)
     for ch, hl in (("ch2", "规模 15.0Mt/a"), ("ch3", "现状调查结论 A")):
@@ -202,6 +201,7 @@ def test_key_points_incremental_merge_idempotent(tmp_path, stub_gate):
 
 # ── 守卫：mark 不可达 CONFIRMED / REVIEWED 章级专属 / VERIFIED 禁手动不破 ──
 
+
 def test_mark_guards(tmp_path, capsys):
     sd = _init(tmp_path)
     assert _mark(sd, "ch2", "CONFIRMED") != progress.EXIT_OK  # 唯一通道 confirm-chapter
@@ -218,6 +218,7 @@ def test_confirm_requires_reviewed(tmp_path):
 
 
 # ── full 默认零变化 ──
+
 
 def test_full_mode_default_unchanged(tmp_path):
     sd = _init(tmp_path, mode="full")

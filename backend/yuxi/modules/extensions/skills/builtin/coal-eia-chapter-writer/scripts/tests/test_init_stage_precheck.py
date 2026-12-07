@@ -13,9 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
-
 import progress
+from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
 
 REFS = refs_root()
 STAGE = {
@@ -44,8 +43,12 @@ def test_custom_stage_outside_package_skips_precheck(tmp_path):
 
 def test_init_rejects_disabled_builtin_stage(capsys):
     rc = progress.cmd_init(
-        Namespace(stage=str(REFS / "stages" / "post_eia.json"), state_dir=str(tmp_state := Path("/nonexistent-precheck-tmp") / "s"),
-                  data_dir=None, mode="chapter")
+        Namespace(
+            stage=str(REFS / "stages" / "post_eia.json"),
+            state_dir=str(tmp_state := Path("/nonexistent-precheck-tmp") / "s"),
+            data_dir=None,
+            mode="chapter",
+        )
     )
     assert rc == progress.EXIT_ERROR
     err = capsys.readouterr().err

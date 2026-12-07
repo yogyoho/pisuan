@@ -7,6 +7,7 @@
 CLI 用法：
     python paradigm_role.py --stage planning_eia --section ch6_S01
 """
+
 from __future__ import annotations
 
 import argparse

@@ -117,9 +117,7 @@ class PaddleOCRVLLocalParser(DocumentEngine):
 
     def __init__(self, base_url: str | None = None, model: str | None = None):
         # 默认地址面向 Docker 容器访问宿主服务；宿主本机进程可配 127.0.0.1:8111
-        self.base_url = (
-            base_url or os.getenv("PADDLEOCR_VL_LOCAL_BASE_URL") or "http://host.docker.internal:8111/v1"
-        ).rstrip("/")
+        self.base_url = (base_url or os.getenv("PADDLEOCR_VL_LOCAL_BASE_URL") or "http://host.docker.internal:8111/v1").rstrip("/")
         self.model = model or os.getenv("PADDLEOCR_VL_LOCAL_MODEL", "PaddleOCR-VL-1.6-GGUF.gguf")
         self.chat_url = f"{self.base_url}/chat/completions"
 
@@ -141,19 +139,13 @@ class PaddleOCRVLLocalParser(DocumentEngine):
             "details": {"status_code": response.status_code},
         }
 
-    def process_file(
-        self, file_path: str, output_dir: Path | None = None, params: dict[str, Any] | None = None
-    ) -> str:
+    def process_file(self, file_path: str, output_dir: Path | None = None, params: dict[str, Any] | None = None) -> str:
         if not os.path.exists(file_path):
-            raise DocumentParserException(
-                f"File not found: {file_path}", self.get_service_name(), "file_not_found"
-            )
+            raise DocumentParserException(f"File not found: {file_path}", self.get_service_name(), "file_not_found")
 
         file_ext = Path(file_path).suffix.lower()
         if not self.supports_file_type(file_ext):
-            raise DocumentParserException(
-                f"Unsupported file type: {file_ext}", self.get_service_name(), "unsupported_file_type"
-            )
+            raise DocumentParserException(f"Unsupported file type: {file_ext}", self.get_service_name(), "unsupported_file_type")
 
         try:
             start_time = time.time()
@@ -166,10 +158,7 @@ class PaddleOCRVLLocalParser(DocumentEngine):
                 content = self._process_image(file_path, params)
 
             processing_time = time.time() - start_time
-            logger.info(
-                f"PaddleOCR-VL local finished: {os.path.basename(file_path)} - "
-                f"{len(content)} chars ({processing_time:.2f}s)"
-            )
+            logger.info(f"PaddleOCR-VL local finished: {os.path.basename(file_path)} - {len(content)} chars ({processing_time:.2f}s)")
             return content
         except DocumentParserException:
             raise

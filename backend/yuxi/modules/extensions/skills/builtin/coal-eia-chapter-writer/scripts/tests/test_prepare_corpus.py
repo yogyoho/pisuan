@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from prepare_corpus import SEC_LINE_RE, is_toc_line, merge_manifest, strip_toc, table_to_gfm, promote_headings
+from prepare_corpus import SEC_LINE_RE, is_toc_line, merge_manifest, promote_headings, strip_toc, table_to_gfm
 
 
 def test_sec_line_levels():

@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bank_compile import classify_table_lead, build_forms_catalog
+from bank_compile import build_forms_catalog, classify_table_lead
 
 
 def test_classify_table_lead():
@@ -47,7 +47,7 @@ def test_build_forms_catalog():
     assert tl["stats"]["standalone_caption"] == 0.5
     assert tl["examples"][0]["report_id"] == "rid1"  # complete 正样本入池
     nc = cat["forms"]["numeric_citation"]
-    assert nc["stats"]["exact_with_unit"] == 1.0   # 两句数值均带 dB(A)
+    assert nc["stats"]["exact_with_unit"] == 1.0  # 两句数值均带 dB(A)
     assert {e["report_id"] for e in nc["examples"]} == {"rid1", "rid2"}
 
 

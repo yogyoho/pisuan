@@ -28,11 +28,7 @@ BANK = {
 
 LONG_A = (
     "【矿种】coal｜【阶段】planning_eia｜【report_id】A｜【节号】2\n\n"
-    "### 2.1 第一节\n"
-    + ("甲段叙述句。" * 50)
-    + "\n\n### 2.2 第二节\n"
-    + ("乙段叙述句。" * 50)
-    + "\n\n### 2.3 第三节\n尾段\n"
+    "### 2.1 第一节\n" + ("甲段叙述句。" * 50) + "\n\n### 2.2 第二节\n" + ("乙段叙述句。" * 50) + "\n\n### 2.3 第三节\n尾段\n"
 )
 
 
@@ -69,9 +65,7 @@ def _main(args: Namespace) -> int:
             return 1
         rid_arg = getattr(args, "report_id", None)
         if rid_arg:
-            valid = {
-                c["report_id"] for c in sf.pick_candidates(bank, stage, args.chapter, 10**9, Path(args.references_dir))
-            }
+            valid = {c["report_id"] for c in sf.pick_candidates(bank, stage, args.chapter, 10**9, Path(args.references_dir))}
             if rid_arg not in valid:
                 print(f"SAMPLE_FRAGMENTS_FAIL: 候选中无报告 {rid_arg}", file=sys.stderr)
                 return 1
@@ -79,9 +73,7 @@ def _main(args: Namespace) -> int:
         if not out_dir:
             print("SAMPLE_FRAGMENTS_FAIL: --per-section 需 --out-dir（节包落盘目录）", file=sys.stderr)
             return 1
-        manifest, rid = sf.build_section_packs(
-            bank, stage, args.chapter, args.max_chars, Path(args.references_dir), Path(out_dir), rid_arg
-        )
+        manifest, rid = sf.build_section_packs(bank, stage, args.chapter, args.max_chars, Path(args.references_dir), Path(out_dir), rid_arg)
         if not manifest:
             print(f"SAMPLE_FRAGMENTS_EMPTY: {stage}/{args.chapter} 无样例切片或切不出 ### 节", file=sys.stderr)
             return 2
@@ -106,9 +98,7 @@ def _main(args: Namespace) -> int:
         return 0
     rid_arg = getattr(args, "report_id", None)
     if rid_arg:
-        valid = {
-            c["report_id"] for c in sf.pick_candidates(bank, stage, args.chapter, 10**9, Path(args.references_dir))
-        }
+        valid = {c["report_id"] for c in sf.pick_candidates(bank, stage, args.chapter, 10**9, Path(args.references_dir))}
         if rid_arg not in valid:
             print(f"SAMPLE_FRAGMENTS_FAIL: 候选中无报告 {rid_arg}", file=sys.stderr)
             return 1
@@ -262,9 +252,7 @@ def test_report_id_pick_and_unknown_rc1(tmp_path):
 def test_stage_path_normalized_to_id(tmp_path):
     """bug-4154：--stage 传 stages/*.json 路径（全脚本口径）自动取回 id 命中样例库——此前路径被当 id 查找，误判库空。"""
     refs = _refs(tmp_path)
-    rc, out, _ = _run(
-        tmp_path, refs, tag="spath", candidates=3, stage="/skills/coal-eia-writer/references/stages/planning_eia.json"
-    )
+    rc, out, _ = _run(tmp_path, refs, tag="spath", candidates=3, stage="/skills/coal-eia-writer/references/stages/planning_eia.json")
     assert rc == 0
     cands = json.loads(out.read_text(encoding="utf-8"))
     assert [c["report_id"] for c in cands] == ["A", "B"]

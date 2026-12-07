@@ -101,11 +101,12 @@ def diff_rows(expected: list[dict], actual: list[dict]) -> list[str]:
             diffs.append(f"DIFF row {i}: 树缺行 stage={exp['sid']} level={exp['level']} title={exp['title']!r}")
             continue
         if exp["level"] != act["level"]:
-            diffs.append(f"DIFF row {i}: 层级不符 stage={exp['sid']} level={exp['level']} vs 树 level={act['level']} title={act['title']!r}")
+            diffs.append(
+                f"DIFF row {i}: 层级不符 stage={exp['sid']} level={exp['level']} vs 树 level={act['level']} title={act['title']!r}"
+            )
         if norm_title(exp["title"]) != norm_title(act["title"]):
             diffs.append(
-                f"DIFF row {i}: 标题不符 stage={exp['sid']} 期望={exp['title']!r} vs 树={act['title']!r} "
-                f"chapter_id={act['chapter_id']}"
+                f"DIFF row {i}: 标题不符 stage={exp['sid']} 期望={exp['title']!r} vs 树={act['title']!r} chapter_id={act['chapter_id']}"
             )
     return diffs
 

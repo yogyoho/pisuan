@@ -48,6 +48,7 @@ MAPPING_RELPATH = "state/mapping.json"  # file_hashes 中的键形
 def _now_iso() -> str:
     try:
         import datetime
+
         return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     except Exception:
         return "unknown"
@@ -109,7 +110,12 @@ def cmd_save(args: argparse.Namespace) -> int:
 
     changelog = list(prev.get("changelog", []) or prev.get("change_log", []) or [])
     entry = {"version": new_version, "task": args.task, "timestamp": _now_iso()}
-    for opt_key, cli_val in (("value_diffs", args.diff), ("affected", args.affected), ("note", args.note), ("standards_selected", args.standards)):
+    for opt_key, cli_val in (
+        ("value_diffs", args.diff),
+        ("affected", args.affected),
+        ("note", args.note),
+        ("standards_selected", args.standards),
+    ):
         if not cli_val:
             continue
         try:
@@ -195,7 +201,7 @@ def cmd_show(args: argparse.Namespace) -> int:
         return EXIT_TAMPERED
     print(f"SNAPSHOT_VERIFIED: {len(hashes)} files intact")
     # OV#8 版本指纹比对：快照产出脚本 vs 当前副本——漂移只警告，rc 不变
-    #（副本债工具可见；快照数据本身未被旁改，hash 门语义不受影响）。
+    # （副本债工具可见；快照数据本身未被旁改，hash 门语义不受影响）。
     fps = snap.get("script_fingerprints") or {}
     if fps:
         drift: list[str] = []
@@ -206,7 +212,9 @@ def cmd_show(args: argparse.Namespace) -> int:
             elif sha256_file(cur)[:FP_LEN] != fp:
                 drift.append(f"{name}: {fp} → {sha256_file(cur)[:FP_LEN]}")
         if drift:
-            print(f"SNAPSHOT_SCRIPT_DRIFT: {len(drift)}/{len(fps)} 脚本副本指纹漂移（OV#8——快照由旧版脚本产出，副本同步约定可能被绕过；rc 不变）")
+            print(
+                f"SNAPSHOT_SCRIPT_DRIFT: {len(drift)}/{len(fps)} 脚本副本指纹漂移（OV#8——快照由旧版脚本产出，副本同步约定可能被绕过；rc 不变）"
+            )
             for d in drift:
                 print(f"  DRIFT: {d}")
         else:

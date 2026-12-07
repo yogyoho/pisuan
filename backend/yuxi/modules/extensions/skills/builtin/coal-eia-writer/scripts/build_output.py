@@ -140,9 +140,7 @@ def render_front_matter(stage: dict, data_dir: Path) -> str:
     cover_map = {
         "矿区名": proj.get("project_name", ""),
         "报告题名（矿种组合+阶段+报告）": (
-            f"{proj.get('commodity', '')}{proj.get('stage', '') or stage.get('stage', '')}报告"
-            if proj.get("commodity")
-            else ""
+            f"{proj.get('commodity', '')}{proj.get('stage', '') or stage.get('stage', '')}报告" if proj.get("commodity") else ""
         ),
         "编制单位": proj.get("undertaking_unit", ""),
         "年月": "",
@@ -182,9 +180,7 @@ def render_front_matter(stage: dict, data_dir: Path) -> str:
                 lines.append("|---|---|---|---|")
                 for i, it in enumerate(items, 1):
                     if isinstance(it, dict):
-                        lines.append(
-                            f"| {i} | {it.get('no', '')} | {it.get('title', '')} | {it.get('scale', it.get('note', ''))} |"
-                        )
+                        lines.append(f"| {i} | {it.get('no', '')} | {it.get('title', '')} | {it.get('scale', it.get('note', ''))} |")
                     else:
                         lines.append(f"| {i} |  | {it} |  |")
             lines.append("")
@@ -202,8 +198,7 @@ def _md_table(header: list[str], rows: list[list[str]]) -> str:
     bad = [h for h in header if "|" in h]
     if bad:
         raise ValueError(
-            f"表头含 '|'（markdown 表分隔符，整表必裂）: {bad}"
-            "——stage forms 列定义枚举分隔改用 '/'，CSV 表头清理竖线（bug-393）"
+            f"表头含 '|'（markdown 表分隔符，整表必裂）: {bad}——stage forms 列定义枚举分隔改用 '/'，CSV 表头清理竖线（bug-393）"
         )
     out = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     out += ["| " + " | ".join(c.replace("|", "\\|") for c in r) + " |" for r in rows]
@@ -271,10 +266,7 @@ def _family_header(cols: list[str], stage: dict, spec: dict, fam: str) -> list[s
     colmap = _family_colmap(stage, spec)
     missing = [c for c in cols if _EN_KEY.match(c) and c not in colmap]
     if missing:
-        raise ValueError(
-            f"TABLE {fam!r} 行表列缺中文 label: {missing}"
-            "——补 stage forms fields 列定义（bug-366：渲染不得裸出英文键名）"
-        )
+        raise ValueError(f"TABLE {fam!r} 行表列缺中文 label: {missing}——补 stage forms fields 列定义（bug-366：渲染不得裸出英文键名）")
     return [colmap.get(c, c) for c in cols]
 
 
@@ -346,8 +338,7 @@ def render_family(fam: str, stage: dict, data_dir: Path) -> str:
             missing = [k for k in scalars if _EN_KEY.match(k) and k not in scalar_labels]
             if missing:
                 raise ValueError(
-                    f"TABLE {fam!r} 标量字段缺中文 label: {missing}"
-                    "——补 stage forms fields 定义（bug-366：键值表禁裸出英文键名）"
+                    f"TABLE {fam!r} 标量字段缺中文 label: {missing}——补 stage forms fields 定义（bug-366：键值表禁裸出英文键名）"
                 )
             parts.append(
                 f"**{TBLNO} {label}**\n\n"
@@ -357,9 +348,7 @@ def render_family(fam: str, stage: dict, data_dir: Path) -> str:
             if isinstance(v, list) and v and not k.startswith("_"):
                 k_label = _family_labels(stage).get(spec.get("file"), ({}, {}))[0].get(k, k)
                 cols = list(v[0].keys()) if isinstance(v[0], dict) else [k_label]
-                rows = [
-                    [_scalar_cell(x.get(c, "")) for c in cols] if isinstance(x, dict) else [_scalar_cell(x)] for x in v
-                ]
+                rows = [[_scalar_cell(x.get(c, "")) for c in cols] if isinstance(x, dict) else [_scalar_cell(x)] for x in v]
                 parts.append(f"\n**{TBLNO} {k_label}**\n\n" + _md_table(_family_header(cols, stage, spec, fam), rows))
         return "\n\n".join(parts) or "（表单无内容）"
     return str(doc)  # 点号路径命中标量 → 单值直出
@@ -370,9 +359,7 @@ def render_family(fam: str, stage: dict, data_dir: Path) -> str:
 
 def render_compliance_appendix(consistency: dict | None, state: dict, state_path: Path) -> str:
     lines = ["## 合规性附录（脚本自动生成）", ""]
-    lines.append(
-        f"- 数值冻结层：formula_state.json（SHA-256 `{sha256_file(state_path)}`，槽位 {len(state.get('values', {}))} 个）"
-    )
+    lines.append(f"- 数值冻结层：formula_state.json（SHA-256 `{sha256_file(state_path)}`，槽位 {len(state.get('values', {}))} 个）")
     for a in state.get("anomalies", []):
         lines.append(f"- ⚠ 计算异常必读：{a}")
     lines.append("")
@@ -385,9 +372,7 @@ def render_compliance_appendix(consistency: dict | None, state: dict, state_path
         lines.append("")
         non_pass = [i for i in consistency.get("items", []) if i.get("severity") not in ("pass", "skip")]
         if non_pass:
-            lines.append(
-                _md_table(["级别", "合约", "详情"], [[i["severity"], i["contract"], i["detail"]] for i in non_pass])
-            )
+            lines.append(_md_table(["级别", "合约", "详情"], [[i["severity"], i["contract"], i["detail"]] for i in non_pass]))
         elif s.get("skip", 0):
             lines.append(f"全部激活合约通过（{s.get('skip', 0)} 条条件激活未命中记 skip）。")
         else:
@@ -419,17 +404,13 @@ def validate_section(sid: str, text: str) -> None:
     """节稿形状门（两层模型改造点①：派发单元=节，形状是拼装与归因的前提）。"""
     first = next((ln for ln in text.splitlines() if ln.strip()), "")
     if not first.startswith("### "):
-        raise ValueError(
-            f"节稿首行必须是 `### <编号> 节标题`（当前: {first[:40]!r}）——章标题由拼装注入，节稿禁写 #/## 级标题"
-        )
+        raise ValueError(f"节稿首行必须是 `### <编号> 节标题`（当前: {first[:40]!r}）——章标题由拼装注入，节稿禁写 #/## 级标题")
     for ln in text.splitlines():
         s = ln.strip()
         if s.startswith("#") and not s.startswith("###"):
             raise ValueError(f"含章级标题 {s[:24]!r}——节稿只允许 ###/#### 级（章标题由拼装按 stage 注入）")
         if s.startswith(RESERVED_HEADINGS):
-            raise ValueError(
-                f"含脚本保留标题 {s[:24]!r}——前置部分与合规性附录由 build_output 统一渲染（bug-2220 同构）"
-            )
+            raise ValueError(f"含脚本保留标题 {s[:24]!r}——前置部分与合规性附录由 build_output 统一渲染（bug-2220 同构）")
     heads = [ln.strip() for ln in text.splitlines() if ln.strip().startswith("### ")]
     if len(heads) > 1:
         raise ValueError(
@@ -452,9 +433,7 @@ def _validate_table_placement(sid: str, text: str) -> None:
         if not m:
             continue
         if ln.strip() != m.group(0):
-            raise ValueError(
-                f"节 {sid} 第 {i + 1} 行：{{{{TABLE:…}}}} 须独立成行且一行一个（句中嵌入会在注入时切断行文，bug-394）"
-            )
+            raise ValueError(f"节 {sid} 第 {i + 1} 行：{{{{TABLE:…}}}} 须独立成行且一行一个（句中嵌入会在注入时切断行文，bug-394）")
         prev = next((lines[j].strip() for j in range(i - 1, -1, -1) if lines[j].strip()), "")
         if (
             prev
@@ -473,9 +452,7 @@ def validate_section_title(sid: str, text: str, want: str) -> None:
     """节题相符门（目录语义的节级形态——序/编号不校验，语义相符即可）。"""
     head = next((ln.strip()[4:] for ln in text.splitlines() if ln.strip().startswith("### ")), "")
     if not _sem_match(head, want):
-        raise ValueError(
-            f"首个 ### 标题「{head[:24]}」≠ stage 节题「{want}」——派发契约：节稿以 stage 节题开头（编号自由，语义须相符）"
-        )
+        raise ValueError(f"首个 ### 标题「{head[:24]}」≠ stage 节题「{want}」——派发契约：节稿以 stage 节题开头（编号自由，语义须相符）")
 
 
 # ── 深度门（geo bug-2223 语义节级化）────────────────────────────────────────
@@ -597,8 +574,7 @@ def validate_style_gate(stage_id: str, ch_id: str, text: str, targets_path: Path
         errors.append(f"表密度 {m['tbl_per_10k']:.1f}/万字 < 下限 {tbl['min']}（偏薄）")
     if m["fig_refs"] < ent["fig_table_ref_min"]:
         errors.append(
-            f"文表联动 {m['fig_refs']} 处 < 下限 {ent['fig_table_ref_min']}"
-            f"（正文须以由表/见表/详见表/如表引用本章表格，禁文表割裂）"
+            f"文表联动 {m['fig_refs']} 处 < 下限 {ent['fig_table_ref_min']}（正文须以由表/见表/详见表/如表引用本章表格，禁文表割裂）"
         )
     body_e = style_targets._eff(style_targets._strip_tables(text))
     for p in targets.get("banned_phrases", []):
@@ -645,9 +621,7 @@ def validate_toc_chapters(stage: dict, actual: list[tuple[str, str]], absent_ch:
     for ch_id, title in actual:
         hits = [cid for cid, t, _o in stage_chs if _sem_match(title, t)]
         if not hits:
-            errors.append(
-                f"章 {ch_id}: 契约外自创章「{title[:24]}」（不得超集——stage 章集是唯一目录契约，禁自创/并章）"
-            )
+            errors.append(f"章 {ch_id}: 契约外自创章「{title[:24]}」（不得超集——stage 章集是唯一目录契约，禁自创/并章）")
             continue
         dup = [h for h in hits if h in matched]
         if dup:
@@ -656,9 +630,7 @@ def validate_toc_chapters(stage: dict, actual: list[tuple[str, str]], absent_ch:
     missing = [f"{cid}「{t}」" for cid, t, opt in stage_chs if not opt and cid not in matched and cid not in absent]
     if missing:
         errors.append(
-            "目录覆盖门 FAIL：必备章缺席 "
-            + ", ".join(missing)
-            + "（必备集须全覆盖、序无关；可选章/条件开关章缺席 = ABSENT 豁免合法）"
+            "目录覆盖门 FAIL：必备章缺席 " + ", ".join(missing) + "（必备集须全覆盖、序无关；可选章/条件开关章缺席 = ABSENT 豁免合法）"
         )
     return errors
 
@@ -680,9 +652,7 @@ def load_depth(path: Path) -> dict | None:
         return None
 
 
-def resolve_targets(
-    args_targets: str | None, stage_path: Path, data_dir: Path | str | None = None
-) -> tuple[dict | None, Path]:
+def resolve_targets(args_targets: str | None, stage_path: Path, data_dir: Path | str | None = None) -> tuple[dict | None, Path]:
     """深度基线装载（章级 floor_chars 形状 {"chapters":{"ch6":{"floor_chars":N,…}}}）：
     显式 --targets 优先（非技能基准高声警告并记入 delivery_manifest——geo 反绕语义保留）；
     缺省 references/depth_targets/<stage_id>.json——stage 文档的 stage_id 字段优先、文件名 stem 兜底
@@ -809,9 +779,7 @@ def plan_depth_mode(state_dir: Path, ch_id: str) -> dict | None:
     depth = plan.get("depth") or {}
     mode = depth.get("mode")
     if mode not in ("full", "compact", "custom"):
-        raise ValueError(
-            f"plan_{ch_id}.json depth.mode 非法: {mode!r}（合法 full/compact/custom——progress.py plan-confirm 是唯一写者）"
-        )
+        raise ValueError(f"plan_{ch_id}.json depth.mode 非法: {mode!r}（合法 full/compact/custom——progress.py plan-confirm 是唯一写者）")
     return {"mode": mode, "target": depth.get("target")}
 
 
@@ -835,9 +803,7 @@ def validate_chapter_depth(
         if target > 0:
             floor, note = target, "（用户指定篇幅目标）"
     if eff < floor:
-        raise ValueError(
-            f"L2 深度门 FAIL：章有效字符 {eff} < 章地板 {floor}{note}（一期绝对地板，缺数写 [待确认] 不砍段；逐要素成段扩写）"
-        )
+        raise ValueError(f"L2 深度门 FAIL：章有效字符 {eff} < 章地板 {floor}{note}（一期绝对地板，缺数写 [待确认] 不砍段；逐要素成段扩写）")
     return eff, floor
 
 
@@ -851,14 +817,8 @@ def load_state_and_check(state_dir: Path) -> tuple[dict, dict | None]:
     manual_numeric: list[str] = []
     for key, slot in state.get("values", {}).items():
         if not isinstance(slot, dict):
-            raise ValueError(
-                f"formula_state 槽位 {key} 不是对象（数值裸写=手改特征，formula_runner 是唯一写者，bug-2223）"
-            )
-        if (
-            isinstance(slot.get("value"), (int, float))
-            and not isinstance(slot.get("value"), bool)
-            and "source" not in slot
-        ):
+            raise ValueError(f"formula_state 槽位 {key} 不是对象（数值裸写=手改特征，formula_runner 是唯一写者，bug-2223）")
+        if isinstance(slot.get("value"), (int, float)) and not isinstance(slot.get("value"), bool) and "source" not in slot:
             raise ValueError(
                 f"formula_state 槽位 {key} 缺 source 键——疑似手改（formula_runner 是唯一写者，数字永不经过 LLM，bug-2223）。改数请走 ingest.py forms → formula_runner execute，勿直接编辑 formula_state.json"
             )
@@ -928,9 +888,7 @@ def make_inject(
 
         text = SLOT_DEFORM_CLOSE_RE.sub(r"{{SLOT:\1}}\2", text)  # {{SLOT:k}m} → {{SLOT:k}}m
         text = SLOT_DEFORM_OPEN_RE.sub(r"{{SLOT:\1}}", text)  # {SLOT:k} → {{SLOT:k}}
-        return _assign_table_numbers(
-            re.sub(r"\n{3,}", "\n\n", TABLE_RE.sub(table_sub, SLOT_RE.sub(slot_sub, text))), ctx
-        )
+        return _assign_table_numbers(re.sub(r"\n{3,}", "\n\n", TABLE_RE.sub(table_sub, SLOT_RE.sub(slot_sub, text))), ctx)
 
     return inject
 
@@ -1115,9 +1073,7 @@ def build_chapter(
     return raw_text, injected, rows, errors
 
 
-def run_chapter_gate(
-    stage: dict, data_dir: Path, state_dir: Path, ch_id: str, targets: dict | None, *, emit_doc: bool = False
-) -> None:
+def run_chapter_gate(stage: dict, data_dir: Path, state_dir: Path, ch_id: str, targets: dict | None, *, emit_doc: bool = False) -> None:
     """--chapter 单章全门（两层模型改造点③：门对象 = 拼装章稿）。
 
     节级门（形状/节题/深度/槽位/残留）逐节跑 → 错误**归因到节**一行一节（OV#7）；
@@ -1171,9 +1127,7 @@ def run_chapter_gate(
     if slot_errors:
         errors.append("槽位 display 非法（空/非标量，bug-3036）:\n  " + "\n  ".join(sorted(slot_errors)))
     if errors:
-        raise ValueError(
-            f"{ch_id} 单章门 FAIL（{len(errors)} 项，一次报齐——按节归因修复后重跑）:\n" + "\n".join(errors)
-        )
+        raise ValueError(f"{ch_id} 单章门 FAIL（{len(errors)} 项，一次报齐——按节归因修复后重跑）:\n" + "\n".join(errors))
     n_absent = sum(1 for s in stage_secs if s["id"] in absent_sections)
     if dm and dm["mode"] == "compact":
         src_desc = "用户选择精简篇幅（篇幅规则未启用）"
@@ -1272,18 +1226,14 @@ def assemble(
             continue
         try:
             validate_chapter(ch_id, raw)
-            eff, _floor = validate_chapter_depth(
-                ch_id, injected, targets, stage=stage, depth_mode=plan_depth_mode(state_dir, ch_id)
-            )
+            eff, _floor = validate_chapter_depth(ch_id, injected, targets, stage=stage, depth_mode=plan_depth_mode(state_dir, ch_id))
         except ValueError as e:
             thin = sorted(rows, key=lambda r: r["eff"])
             breakdown = "\n".join(f"  节 {r['id']}: eff {r['eff']}" for r in thin)
             errors.append(f"章 {ch_id}: {e}" + (f"\n{breakdown}" if breakdown and "L2" in str(e) else ""))
             continue
         if effective_chars(injected) < 1000:
-            errors.append(
-                f"章 {ch_id}: 章最小有效字符门 FAIL：{effective_chars(injected)} <1000（geo bug-2223 章级保留）"
-            )
+            errors.append(f"章 {ch_id}: 章最小有效字符门 FAIL：{effective_chars(injected)} <1000（geo bug-2223 章级保留）")
             continue
         parts.append(injected)
         actual.append((ch_id, stage["chapters"][ch_id].get("title", ch_id)))
@@ -1298,9 +1248,7 @@ def assemble(
     if unknown_keys:
         errors.append(f"未知槽位 key（不在 formula_state.values，FAIL 阻断）: {sorted(unknown_keys)}")
     if slot_errors:
-        errors.append(
-            "槽位 display 非法（空/非标量，bug-3036 空槽静默渲染根治）:\n  " + "\n  ".join(sorted(slot_errors))
-        )
+        errors.append("槽位 display 非法（空/非标量，bug-3036 空槽静默渲染根治）:\n  " + "\n  ".join(sorted(slot_errors)))
     if errors:
         raise ValueError(f"{len(errors)} 项未过门（一次报齐，逐项修完再重跑——勿修一章跑一轮）:\n" + "\n".join(errors))
     return "\n\n".join(parts) + "\n", toc_stats
@@ -1324,11 +1272,7 @@ def approved_chapters(progress: dict) -> set[str]:
     if not isinstance(appr, list):
         raise ValueError(f"downgrade_approvals 结构损坏（手改特征）——progress.py 是唯一写者: {appr!r}")
     for a in appr:
-        if (
-            not isinstance(a, dict)
-            or not isinstance(a.get("chapters", []), list)
-            or not all(isinstance(c, str) for c in a["chapters"])
-        ):
+        if not isinstance(a, dict) or not isinstance(a.get("chapters", []), list) or not all(isinstance(c, str) for c in a["chapters"]):
             raise ValueError(f"downgrade_approvals 结构损坏（手改特征）——progress.py 是唯一写者: {a!r}")
         out.update(a["chapters"])
     return out
@@ -1338,9 +1282,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description="coal-eia-report v2 — 单次原子组装 + 章门（两层模型：节稿拼章稿）")
     p.add_argument("--stage", required=True)
     p.add_argument("--data-dir", required=True)
-    p.add_argument(
-        "--state-dir", required=True, help="state/（sections/ + chapters/ + formula_state.json + progress.json）"
-    )
+    p.add_argument("--state-dir", required=True, help="state/（sections/ + chapters/ + formula_state.json + progress.json）")
     p.add_argument(
         "--targets",
         help="章级深度基线 depth_targets/<stage>.json 路径（chapters[].floor_chars）；缺省探测技能基准，缺失走默认地板 30000——仅调试换基准",
@@ -1371,9 +1313,7 @@ def main() -> int:
         stage = json.loads(Path(args.stage).read_text(encoding="utf-8"))
         targets, targets_src = resolve_targets(args.targets, Path(args.stage), data_dir=Path(args.data_dir))
         if args.chapter:
-            run_chapter_gate(
-                stage, Path(args.data_dir), Path(args.state_dir), args.chapter, targets, emit_doc=args.emit_doc
-            )
+            run_chapter_gate(stage, Path(args.data_dir), Path(args.state_dir), args.chapter, targets, emit_doc=args.emit_doc)
             return EXIT_OK
         # ── bug-2223 交付名门：文件名规范 + outputs/ 无管线外散文件 ──
         out_path = Path(args.output)
@@ -1499,9 +1439,7 @@ def main() -> int:
         manifest["partial"] = partial  # 仅 --allow-partial 模式加 → 全量 build manifest 字节不变
     m_path = out_path.parent / "delivery_manifest.json"
     m_wrote = atomic_write(m_path, json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
-    print(
-        f"BUILD_READY: {args.output} bytes={len(content.encode('utf-8'))} {'written' if wrote else 'unchanged(skip, idempotent)'}"
-    )
+    print(f"BUILD_READY: {args.output} bytes={len(content.encode('utf-8'))} {'written' if wrote else 'unchanged(skip, idempotent)'}")
     print(f"MANIFEST_READY: {m_path} {'written' if m_wrote else 'unchanged(skip, idempotent)'}")
     s = c_result["summary"]
     print(

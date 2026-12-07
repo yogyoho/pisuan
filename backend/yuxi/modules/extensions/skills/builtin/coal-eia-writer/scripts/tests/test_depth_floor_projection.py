@@ -14,9 +14,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
-
 import build_output
+from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
 
 STAGE_CH2 = {
     "stage_id": "calib_stage",  # 合成 stage id：不与真注册表（planning_eia）撞标定记录
@@ -91,9 +90,7 @@ def test_floor_direct_when_projection_covers_sample(bank_cache, monkeypatch):
 
 def test_floor_direct_without_bank(bank_cache, monkeypatch):
     monkeypatch.setitem(build_output._BANK_CACHE, "bank", {})  # bank 无数据（缺失/损坏同路径）→ 直通
-    floor, base, note = build_output.chapter_floor_scaled(
-        STAGE_CH2, "ch2", {"chapters": {"ch2": {"floor_chars": 1000}}}
-    )
+    floor, base, note = build_output.chapter_floor_scaled(STAGE_CH2, "ch2", {"chapters": {"ch2": {"floor_chars": 1000}}})
     assert floor == base == 1000 and note == ""
 
 

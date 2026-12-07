@@ -94,10 +94,12 @@ def calc_subsidence(params: dict) -> dict:
             # W(x) = W_max/2 * [1 + erf(-x*sqrt(pi)/(2r))]
             arg = -x * math.sqrt(math.pi) / (2.0 * r)
             W_x = W_max / 2.0 * (1.0 + erf_approx(arg))
-            profile.append({
-                "x_m": round(x, 2),
-                "W_mm": round(W_x, 2),
-            })
+            profile.append(
+                {
+                    "x_m": round(x, 2),
+                    "W_mm": round(W_x, 2),
+                }
+            )
         result["profile"] = profile
 
     return result

@@ -113,9 +113,7 @@ FORMULAS = {
             "name": "概率积分法地表沉陷预测",
             "chapter": "ch2_S02",
             "expr": "W_max = q × m × cosα",
-            "inputs": [
-                {"name": "q", "desc": "下沉系数", "unit": "-", "source": "subsidence_params（param_source 必填）"}
-            ],
+            "inputs": [{"name": "q", "desc": "下沉系数", "unit": "-", "source": "subsidence_params（param_source 必填）"}],
             "outputs": [{"name": "subsidence.W_max", "desc": "最大下沉值", "unit": "mm"}],
             "slots": ["{{SLOT:subsidence.W_max}}"],
             "note": "多工作面需叠加（XS4）",
@@ -208,9 +206,7 @@ def test_outline_unknown_stage_rc1(tmp_path):
 def test_chapter_renders(tmp_path):
     fx = _fixtures(tmp_path)
     out = tmp_path / "brief_ch2.md"
-    ns = Namespace(
-        stage=str(fx["stage"]), standards_file=str(fx["std"]), formulas_file=str(fx["fx"]), chapter="ch2", out=str(out)
-    )
+    ns = Namespace(stage=str(fx["stage"]), standards_file=str(fx["std"]), formulas_file=str(fx["fx"]), chapter="ch2", out=str(out))
     rc, so, _ = _capture(briefing.cmd_chapter, ns)
     assert rc == briefing.EXIT_OK and "BRIEF_CHAPTER_OK" in so
     text = out.read_text(encoding="utf-8")

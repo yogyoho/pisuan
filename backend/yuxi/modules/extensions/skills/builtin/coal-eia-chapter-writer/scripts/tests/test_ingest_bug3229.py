@@ -58,7 +58,17 @@ def env(tmp_path: Path) -> tuple[Path, Path, Path]:
 
 def _forms(stage: Path, data_dir: Path, family: str, values: dict) -> int:
     return ingest.main(
-        ["forms", "--stage", str(stage), "--data-dir", str(data_dir), "--family", family, "--values", json.dumps(values, ensure_ascii=False)]
+        [
+            "forms",
+            "--stage",
+            str(stage),
+            "--data-dir",
+            str(data_dir),
+            "--family",
+            family,
+            "--values",
+            json.dumps(values, ensure_ascii=False),
+        ]
     )
 
 

@@ -11,7 +11,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _paths import refs_root  # 同目录上一级：references 根解析（P2-8 单源化回落）
-
 from paradigm_role import LEGAL_ROLES, resolve
 
 REFS = refs_root()
@@ -84,9 +83,7 @@ def test_illegal_role_value_rejected_by_loader():
     with tempfile.TemporaryDirectory() as td:
         roles_dir = Path(td) / "paradigms" / "roles"
         roles_dir.mkdir(parents=True)
-        (roles_dir / "planning_eia.json").write_text(
-            json.dumps({"roles": {"ch1_S01": "typo_role"}}, ensure_ascii=False), encoding="utf-8"
-        )
+        (roles_dir / "planning_eia.json").write_text(json.dumps({"roles": {"ch1_S01": "typo_role"}}, ensure_ascii=False), encoding="utf-8")
         try:
             resolve(Path(td), "planning_eia", "ch1_S01")
         except ValueError:

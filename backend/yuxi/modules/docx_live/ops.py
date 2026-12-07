@@ -123,9 +123,7 @@ class DocxDocument:
         anchor._p.addnext(new_para._p)
         return index + 1
 
-    def append_paragraph(
-        self, text: str, *, style: str | None = None, heading_level: int = 0
-    ) -> int:
+    def append_paragraph(self, text: str, *, style: str | None = None, heading_level: int = 0) -> int:
         """在文末追加一段。heading_level>0 时套用 Heading N 样式（构建新章节用）。
 
         style 显式给定优先；其次是 heading_level；都没有则用正文默认样式。

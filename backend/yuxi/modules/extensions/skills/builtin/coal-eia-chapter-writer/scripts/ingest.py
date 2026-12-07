@@ -47,6 +47,7 @@ MANIFEST_NAME = "state_manifest.json"
 
 # ── 通用小件 ────────────────────────────────────────────────────────────────
 
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     h.update(path.read_bytes())
@@ -140,12 +141,16 @@ def load_stage(stage_path: Path) -> dict:
         if alt.exists():
             p = alt
         else:
-            print(f"[ingest] 错误: 找不到阶段 schema '{stage_path}'（内置路径 {alt} 也不存在）。用法: --stage references/stages/exploration.json，或裸名 exploration）", file=sys.stderr)
+            print(
+                f"[ingest] 错误: 找不到阶段 schema '{stage_path}'（内置路径 {alt} 也不存在）。用法: --stage references/stages/exploration.json，或裸名 exploration）",
+                file=sys.stderr,
+            )
             raise SystemExit(EXIT_ERROR)
     return json.loads(p.read_text(encoding="utf-8"))
 
 
 # ── 表单族定位：族名 ↔ data/ 文件名（如 industrial ↔ 13_industrial_params.json）──
+
 
 def family_filename(spec: dict) -> str:
     # bug-3208: projection 等派生视图族 file=None(非用户表单)，返回空串由调用方跳过
@@ -224,6 +229,7 @@ def prediction_prereq_errors(stage: dict, data_dir: Path, family: str) -> list[s
 
 # ── schema 校验 ─────────────────────────────────────────────────────────────
 
+
 def coerce_type(field_def: dict, key: str, value) -> tuple[bool, object, str]:
     """按 schema 字段定义做类型矫正。返回 (ok, coerced, err)。"""
     t = field_def.get("type", "string")
@@ -280,6 +286,7 @@ def validate_values(spec: dict, values: dict) -> list[str]:
 
 # ── 点分键归并（F5: 对象族子键有权威 schema 名，终结 agent 猜键→静默 0）────
 
+
 def _object_field_names(spec: dict) -> set[str]:
     return {f["name"] for f in spec.get("fields", []) if f.get("type") == "object"}
 
@@ -298,7 +305,7 @@ def _expand_dotted(values: dict, spec: dict) -> dict:
         if dot and prefix in obj_names:
             cur = out.get(prefix)
             cur = dict(cur) if isinstance(cur, dict) else {}
-            cur[key[len(prefix) + 1:]] = val
+            cur[key[len(prefix) + 1 :]] = val
             out[prefix] = cur
         else:
             out[key] = val
@@ -328,6 +335,7 @@ def _get_dotted(doc: dict, name: str):
 
 
 # ── 子命令: forms ───────────────────────────────────────────────────────────
+
 
 def blank_json(spec: dict, family: str) -> str:
     doc = {
@@ -361,7 +369,9 @@ def cmd_forms(args) -> int:
     # bug-2217: --values/--rows 传了但为空串（典型: --values "$(cat 不存在的文件)" 静默展开）
     # 此前落入空白生成路径——配 --force 直接把 data/ 全部表单重置为空白，已收集数据全丢（页面实测）。
     if args.values is not None and not args.values.strip():
-        print("[ingest] 错误: --values 是空字符串（常见于 $(cat 文件不存在) 静默展开为空）。请检查取值命令后重传完整 JSON。", file=sys.stderr)
+        print(
+            "[ingest] 错误: --values 是空字符串（常见于 $(cat 文件不存在) 静默展开为空）。请检查取值命令后重传完整 JSON。", file=sys.stderr
+        )
         return EXIT_ERROR
     if args.rows is not None and not args.rows.strip():
         print("[ingest] 错误: --rows 是空字符串。请检查取值命令后重传完整 JSON 数组。", file=sys.stderr)
@@ -405,7 +415,7 @@ def cmd_forms(args) -> int:
             return EXIT_OK
         # JSON 族
         if args.values is None:
-            print(f"[ingest] 错误: JSON 表单用 --values '{{...}}'", file=sys.stderr)
+            print("[ingest] 错误: JSON 表单用 --values '{...}'", file=sys.stderr)
             return EXIT_ERROR
         values = json.loads(args.values)
         spec = {**spec, "_stage": Path(args.stage).stem or "exploration"}  # bug-3061: schema 标签=文件名，非 stage 中文名
@@ -429,7 +439,10 @@ def cmd_forms(args) -> int:
     if args.family and only is None:
         only = {args.family}
     if args.force and only is None:
-        print("[ingest] 错误: --force 必须搭配 --only <族列表> 或 --family <族>。无范围的 --force 会把 data/ 全部表单重置为空白、清掉已收集数据。", file=sys.stderr)
+        print(
+            "[ingest] 错误: --force 必须搭配 --only <族列表> 或 --family <族>。无范围的 --force 会把 data/ 全部表单重置为空白、清掉已收集数据。",
+            file=sys.stderr,
+        )
         return EXIT_ERROR
     written = skipped = 0
     for fam, spec in families.items():
@@ -455,6 +468,7 @@ def cmd_forms(args) -> int:
 
 
 # ── 上传解析器（stdlib）─────────────────────────────────────────────────────
+
 
 def _col_index(ref: str) -> int:
     n = 0
@@ -530,7 +544,7 @@ def parse_pdf_tables(path: Path) -> list[list[list[str]]]:
             print("[ingest] PDF 无文本层（扫描件）——请走 eai-flow-ocr 全文 OCR 路径", file=sys.stderr)
             raise SystemExit(EXIT_MANOMALY if False else EXIT_MANUAL)
         for p in pdf.pages:
-            for t in (p.extract_tables() or []):
+            for t in p.extract_tables() or []:
                 tables.append([[c or "" for c in row] for row in t])
     if not tables:
         raise ValueError("PDF 无表格")
@@ -623,14 +637,15 @@ def cmd_file(args) -> int:
         return EXIT_OK
     atomic_write_text(target, new_text)
     register_file(data_dir, fname, args.family, spec.get("required", True), "csv")
-    print(f"FILE_INGESTED: {src.name} → {fname} rows={len(body)}（原表 {len(rows)-1} 数据行，列对齐后 {len(body)} 非空行）")
+    print(f"FILE_INGESTED: {src.name} → {fname} rows={len(body)}（原表 {len(rows) - 1} 数据行，列对齐后 {len(body)} 非空行）")
     if len(body) != len(rows) - 1:
-        print(f"ANOMALY: 空行被剔除 {len(rows)-1 - len(body)} 行")
+        print(f"ANOMALY: 空行被剔除 {len(rows) - 1 - len(body)} 行")
         return EXIT_ANOMALY
     return EXIT_OK
 
 
 # ── 子命令: check（门1 前置完备性）─────────────────────────────────────────
+
 
 def cmd_check(args) -> int:
     stage = load_stage(Path(args.stage))
@@ -760,12 +775,22 @@ def cmd_check(args) -> int:
                         continue
                     sc, cnt = blk.get("sample_count"), blk.get("count")
                     if isinstance(total, (int, float)) and isinstance(sc, (int, float)) and sc > total:
-                        quality.append(f"exploration_qc.sampling.{nm}.sample_count={sc} > basic.total={total}——检查样分母不得超过基本分析总数（bug-3036）")
+                        quality.append(
+                            f"exploration_qc.sampling.{nm}.sample_count={sc} > basic.total={total}——检查样分母不得超过基本分析总数（bug-3036）"
+                        )
                     rate = blk.get("rate")
-                    if isinstance(cnt, (int, float)) and isinstance(sc, (int, float)) and sc and isinstance(rate, str) and rate.endswith("%"):
+                    if (
+                        isinstance(cnt, (int, float))
+                        and isinstance(sc, (int, float))
+                        and sc
+                        and isinstance(rate, str)
+                        and rate.endswith("%")
+                    ):
                         try:
                             if abs(cnt / sc * 100 - float(rate[:-1])) > 0.5:
-                                quality.append(f"exploration_qc.sampling.{nm}: count/sc={cnt/sc*100:.2f}% ≠ 声明 rate={rate}（bug-3036）")
+                                quality.append(
+                                    f"exploration_qc.sampling.{nm}: count/sc={cnt / sc * 100:.2f}% ≠ 声明 rate={rate}（bug-3036）"
+                                )
                         except ValueError:
                             pass
             except (json.JSONDecodeError, OSError):
@@ -783,7 +808,9 @@ def cmd_check(args) -> int:
                 if len(grades) >= 2:
                     m = sum(grades) / len(grades)
                     cv = (sum((g - m) ** 2 for g in grades) / len(grades)) ** 0.5 / m if m else 0.0
-                    quality.append(f"CV_ANCHOR: sample_assays 品位Cu_pct n={len(grades)} 实测变异系数 {cv:.1%}——正文声明 CV 须与此同源，禁另写一套（bug-3036）")
+                    quality.append(
+                        f"CV_ANCHOR: sample_assays 品位Cu_pct n={len(grades)} 实测变异系数 {cv:.1%}——正文声明 CV 须与此同源，禁另写一套（bug-3036）"
+                    )
             except (ValueError, KeyError, OSError):
                 pass
 
@@ -839,6 +866,7 @@ def cmd_check(args) -> int:
 
 # ── 供 formula_runner update 复用的编程入口（保持唯一写者语义）────────────
 
+
 def write_form_values(stage_path: str, data_dir: str, family: str, values: dict) -> None:
     """编程入口：等价于 `forms --family X --values '{...}'`。校验失败抛 ValueError。"""
     stage = load_stage(Path(stage_path))
@@ -851,7 +879,11 @@ def write_form_values(stage_path: str, data_dir: str, family: str, values: dict)
     if contracts:
         print(f"DELIVERY_CONTRACT: {len(contracts)} 个 outputs/ 已标记（交付门判据，勿删，bug-2225）")
     target = ddir / family_filename(spec)
-    doc = json.loads(target.read_text(encoding="utf-8")) if target.exists() else json.loads(blank_json({**spec, "_stage": Path(stage_path).stem or "exploration"}, family))  # bug-3061
+    doc = (
+        json.loads(target.read_text(encoding="utf-8"))
+        if target.exists()
+        else json.loads(blank_json({**spec, "_stage": Path(stage_path).stem or "exploration"}, family))
+    )  # bug-3061
     _merge_values(doc, _expand_dotted(values, spec))
     doc.setdefault("_meta", {})["status"] = "filled"
     atomic_write_text(target, json.dumps(doc, ensure_ascii=False, indent=2))
@@ -860,8 +892,11 @@ def write_form_values(stage_path: str, data_dir: str, family: str, values: dict)
 
 # ── CLI ─────────────────────────────────────────────────────────────────────
 
+
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="coal-eia-report v2 (T1 副本——geo 逻辑原样，见 docs/designs/coal-eia-report-v2.md 两层模型改造点清单) — data/ 唯一写者")
+    p = argparse.ArgumentParser(
+        description="coal-eia-report v2 (T1 副本——geo 逻辑原样，见 docs/designs/coal-eia-report-v2.md 两层模型改造点清单) — data/ 唯一写者"
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     f = sub.add_parser("forms", help="空白表单生成 / --values|--rows 校验写入")
@@ -884,10 +919,12 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="必填完备性检查（门1 前置）")
     c.add_argument("--stage", required=True)
     c.add_argument("--data-dir", required=True)
-    c.add_argument("--global-only", action="store_true",
-                   help="门1 全局包模式（chapter-writer 分章管线）：只校 global_families，逐章族不进门")
-    c.add_argument("--chapters", default=None,
-                   help="门1 裁剪（配 --global-only）：逗号分隔目标章 id（如 ch2,ch6）——只校目标章引用的全局族；缺省=全量")
+    c.add_argument(
+        "--global-only", action="store_true", help="门1 全局包模式（chapter-writer 分章管线）：只校 global_families，逐章族不进门"
+    )
+    c.add_argument(
+        "--chapters", default=None, help="门1 裁剪（配 --global-only）：逗号分隔目标章 id（如 ch2,ch6）——只校目标章引用的全局族；缺省=全量"
+    )
     c.set_defaults(func=cmd_check)
 
     args = p.parse_args(argv)

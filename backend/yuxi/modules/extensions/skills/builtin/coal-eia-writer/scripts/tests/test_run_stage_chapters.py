@@ -24,8 +24,7 @@ def _freeze_state(tmp: Path) -> Path:
     stage = tmp / "stage.json"
     stage.write_text(json.dumps(STAGE, ensure_ascii=False), encoding="utf-8")
     sd = tmp / "state"
-    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(sd),
-                                     data_dir=str(tmp / "data"), mode="chapter"))
+    rc = progress.cmd_init(Namespace(stage=str(stage), state_dir=str(sd), data_dir=str(tmp / "data"), mode="chapter"))
     assert rc == progress.EXIT_OK
     return sd
 
@@ -38,8 +37,9 @@ def _run_freeze(tmp: Path, chapters: str | None, monkeypatch) -> list[list[str]]
         return progress.EXIT_OK
 
     monkeypatch.setattr(progress, "_run_py", fake_run)
-    rc = progress.cmd_run_stage(Namespace(stage_name="freeze", state_dir=str(tmp / "state"),
-                                          chapters=chapters, outputs_dir=None, allow_partial=False))
+    rc = progress.cmd_run_stage(
+        Namespace(stage_name="freeze", state_dir=str(tmp / "state"), chapters=chapters, outputs_dir=None, allow_partial=False)
+    )
     assert rc == progress.EXIT_OK
     return calls
 

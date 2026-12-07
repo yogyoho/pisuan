@@ -69,22 +69,10 @@ def calc_water_balance(params: dict) -> dict:
         "balance_ratio": round(balance_ratio, 4),
         "water_loss_m3d": round(loss, 2),
         "details": {
-            "supply": [
-                {"name": item["name"], "volume_m3d": item["volume_m3d"]}
-                for item in supply
-            ],
-            "demand": [
-                {"name": item["name"], "volume_m3d": item["volume_m3d"]}
-                for item in demand
-            ],
-            "reuse": [
-                {"name": item["name"], "volume_m3d": item["volume_m3d"]}
-                for item in reuse
-            ],
-            "discharge": [
-                {"name": item["name"], "volume_m3d": item["volume_m3d"]}
-                for item in discharge
-            ],
+            "supply": [{"name": item["name"], "volume_m3d": item["volume_m3d"]} for item in supply],
+            "demand": [{"name": item["name"], "volume_m3d": item["volume_m3d"]} for item in demand],
+            "reuse": [{"name": item["name"], "volume_m3d": item["volume_m3d"]} for item in reuse],
+            "discharge": [{"name": item["name"], "volume_m3d": item["volume_m3d"]} for item in discharge],
         },
     }
 

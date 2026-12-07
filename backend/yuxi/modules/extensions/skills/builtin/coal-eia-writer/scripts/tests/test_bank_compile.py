@@ -21,10 +21,7 @@ def test_slice_report_unique_baseline():
 
 def test_slice_report_dup_keeps_longest_block():
     """重复章号（001 月儿湾形态：真章块后混入局部编号碎片）→ 保留最长块。"""
-    text = (
-        "## 1 总论\n开头\n## 2 概况\n" + "真块正文" * 40
-        + "\n## 3 中间\n中段正文\n## 2 计算步骤\n碎片\n## 4 结论\n末段\n"
-    )
+    text = "## 1 总论\n开头\n## 2 概况\n" + "真块正文" * 40 + "\n## 3 中间\n中段正文\n## 2 计算步骤\n碎片\n## 4 结论\n末段\n"
     slices, dup = slice_report(text)
     assert dup == ["2"]
     assert [s["chapter"] for s in slices] == ["1", "2", "3", "4"]  # ch2' 弃置，真块在位
@@ -39,8 +36,7 @@ def test_slice_report_dropped_block_merges_into_predecessor():
     月儿湾保煤柱形态：ch6 碎片（采区边界煤柱）弃置，真 ch6（生态环境）保留，
     ch5 的 seg 延展吞入 ch6 碎片与中间 ch7 块之前的正文。"""
     text = (
-        "## 5 沉陷\n五章正文\n## 6 采区边界煤柱\n清单碎片\n## 7 巷道煤柱\n又一片\n"
-        "## 6 生态环境\n" + "六章正文" * 10 + "\n## 8 结论\n尾\n"
+        "## 5 沉陷\n五章正文\n## 6 采区边界煤柱\n清单碎片\n## 7 巷道煤柱\n又一片\n## 6 生态环境\n" + "六章正文" * 10 + "\n## 8 结论\n尾\n"
     )
     slices, dup = slice_report(text)
     assert dup == ["6"]
