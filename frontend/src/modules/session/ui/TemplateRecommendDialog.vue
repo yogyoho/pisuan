@@ -1070,8 +1070,8 @@ onBeforeUnmount(() => {
   h2 {
     margin: 4px 0 0;
     color: var(--color-text);
-    font-size: 20px;
-    font-weight: 650;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
     line-height: 1.28;
     letter-spacing: -0.015em;
   }
@@ -1079,7 +1079,7 @@ onBeforeUnmount(() => {
   p {
     margin: 4px 0 0;
     color: var(--color-text-tertiary);
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
   }
 }
 
@@ -1088,8 +1088,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 5px;
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1121,7 +1121,7 @@ onBeforeUnmount(() => {
   background: var(--gray-25);
   color: var(--color-text-secondary);
   font-size: 11px;
-  font-weight: 550;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 
@@ -1185,7 +1185,7 @@ onBeforeUnmount(() => {
 .tr-section-no {
   color: var(--main-color);
   font-size: 25px;
-  font-weight: 750;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.04em;
 }
@@ -1197,7 +1197,7 @@ onBeforeUnmount(() => {
   height: 20px;
   padding: 0 6px;
   border-radius: 5px;
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   font-weight: 600;
   white-space: nowrap;
 
@@ -1224,7 +1224,7 @@ onBeforeUnmount(() => {
   margin: -5px 0 0;
   color: var(--color-text);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -1234,7 +1234,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 5px;
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
 
   i {
     color: var(--gray-300);
@@ -1254,7 +1254,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   color: var(--color-text-secondary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   font-weight: 600;
 
   svg {
@@ -1270,7 +1270,7 @@ onBeforeUnmount(() => {
   margin: 7px 0 9px;
   color: var(--color-text);
   font-size: 12px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.45;
 }
 
@@ -1301,7 +1301,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-top: 7px;
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
 }
 
 .tr-rail-head {
@@ -1311,12 +1311,12 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding-top: 3px;
   color: var(--color-text-secondary);
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
 
   span {
     color: var(--color-text-tertiary);
-    font-size: 9.5px;
+    font-size: var(--type-caption-size);
     font-weight: 400;
   }
 }
@@ -1345,14 +1345,14 @@ onBeforeUnmount(() => {
       border: 1px solid var(--gray-200);
       border-radius: 50%;
       background: var(--gray-0);
-      font-size: 9.5px;
-      font-weight: 650;
+      font-size: var(--type-caption-size);
+      font-weight: 600;
     }
 
     b {
       display: block;
       color: var(--color-text-secondary);
-      font-size: 10.5px;
+      font-size: var(--type-caption-size);
       font-weight: 600;
       line-height: 1.5;
     }
@@ -1360,7 +1360,7 @@ onBeforeUnmount(() => {
     small {
       display: block;
       color: var(--color-text-tertiary);
-      font-size: 9.5px;
+      font-size: var(--type-caption-size);
       line-height: 1.5;
     }
 
@@ -1391,7 +1391,7 @@ onBeforeUnmount(() => {
   border: 1px dashed var(--gray-200);
   border-radius: 8px;
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
   line-height: 1.55;
 
   svg {
@@ -1424,7 +1424,7 @@ onBeforeUnmount(() => {
     margin: 0;
     color: var(--color-text);
     font-size: 13px;
-    font-weight: 650;
+    font-weight: 600;
   }
 
   p {
@@ -1443,7 +1443,7 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: var(--main-40);
   color: var(--main-700);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   font-weight: 600;
 }
 
@@ -1451,7 +1451,7 @@ onBeforeUnmount(() => {
   flex: 0 0 auto;
   padding-top: 2px;
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
   white-space: nowrap;
 }
 
@@ -1555,31 +1555,31 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: var(--main-40);
   color: var(--main-700);
-  font-size: 9.5px;
-  font-weight: 650;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
 
   &.is-small {
     height: 18px;
-    font-size: 9px;
+    font-size: var(--type-caption-size);
   }
 }
 
 .tr-hero-order {
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
 }
 
 .tr-hero-title {
   color: var(--color-text);
   font-size: 16px;
-  font-weight: 680;
+  font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
 }
 
 .tr-card-meta {
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
   line-height: 1.4;
 }
 
@@ -1588,7 +1588,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 5px;
   color: var(--color-text-secondary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.5;
 
   svg {
@@ -1610,7 +1610,7 @@ onBeforeUnmount(() => {
   display: -webkit-box;
   overflow: hidden;
   color: var(--color-text-secondary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.55;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -1629,7 +1629,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 3px;
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
   line-height: 1.5;
 }
 
@@ -1641,7 +1641,7 @@ onBeforeUnmount(() => {
   padding-top: 8px;
   border-top: 1px solid var(--gray-100);
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
 }
 
 .tr-inline-action {
@@ -1652,8 +1652,8 @@ onBeforeUnmount(() => {
   border: 0;
   background: transparent;
   color: var(--main-color);
-  font-size: 10px;
-  font-weight: 550;
+  font-size: var(--type-caption-size);
+  font-weight: 500;
 
   svg {
     transition: transform 0.16s ease;
@@ -1670,12 +1670,12 @@ onBeforeUnmount(() => {
   gap: 7px;
   margin: 17px 1px 7px;
   color: var(--color-text-secondary);
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
 
   span {
     color: var(--color-text-tertiary);
-    font-size: 9.5px;
+    font-size: var(--type-caption-size);
     font-weight: 400;
   }
 }
@@ -1747,7 +1747,7 @@ onBeforeUnmount(() => {
   border-radius: 9px;
   background: var(--gray-25);
   color: var(--color-text-secondary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   text-align: left;
   transition:
     border-color 0.16s ease,
@@ -1792,7 +1792,7 @@ onBeforeUnmount(() => {
   grid-column: 1 / -1;
   margin: 0 2px 3px;
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.4;
 }
 
@@ -1825,15 +1825,15 @@ onBeforeUnmount(() => {
 .tr-more-item-no {
   flex: 0 0 auto;
   color: var(--main-700);
-  font-size: 10px;
-  font-weight: 650;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .tr-more-item-title {
   overflow: hidden;
   flex: 1;
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1841,7 +1841,7 @@ onBeforeUnmount(() => {
 .tr-more-item-action {
   flex: 0 0 auto;
   color: var(--color-text-tertiary);
-  font-size: 9px;
+  font-size: var(--type-caption-size);
 }
 
 .tr-more-label {
@@ -1852,7 +1852,7 @@ onBeforeUnmount(() => {
 .tr-more-hint {
   overflow: hidden;
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1892,7 +1892,7 @@ onBeforeUnmount(() => {
 
 .tr-custom-label {
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
 }
 
 .tr-workbench {
@@ -1920,8 +1920,8 @@ onBeforeUnmount(() => {
   b {
     overflow: hidden;
     color: var(--color-text-secondary);
-    font-size: 11.5px;
-    font-weight: 600;
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-medium);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -1930,7 +1930,7 @@ onBeforeUnmount(() => {
 .tr-selected-count {
   margin-left: auto;
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   white-space: nowrap;
 }
 
@@ -1987,16 +1987,16 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: var(--gray-50);
   color: var(--color-text-tertiary);
-  font-size: 8.5px;
-  font-weight: 650;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .tr-tpl-title {
   overflow: hidden;
   color: var(--color-text);
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-medium);
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2007,7 +2007,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
 
   svg {
     color: var(--main-color);
@@ -2059,7 +2059,7 @@ onBeforeUnmount(() => {
 
 .tr-none-desc {
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.5;
 }
 
@@ -2075,8 +2075,8 @@ onBeforeUnmount(() => {
 
 .tr-preview-kicker {
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
-  font-weight: 650;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -2092,7 +2092,7 @@ onBeforeUnmount(() => {
     margin: -2px 0 0;
     color: var(--color-text);
     font-size: 16px;
-    font-weight: 680;
+    font-weight: 600;
     line-height: 1.35;
     letter-spacing: -0.01em;
   }
@@ -2101,7 +2101,7 @@ onBeforeUnmount(() => {
 .tr-preview-meta {
   margin: -5px 0 0;
   color: var(--color-text-tertiary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
 }
 
 .tr-callout {
@@ -2113,7 +2113,7 @@ onBeforeUnmount(() => {
   p {
     margin: 6px 0 0;
     color: var(--color-text-secondary);
-    font-size: 10.5px;
+    font-size: var(--type-caption-size);
     line-height: 1.65;
   }
 }
@@ -2123,8 +2123,8 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 5px;
   color: var(--color-text);
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
 
   svg {
     color: var(--main-color);
@@ -2143,12 +2143,12 @@ onBeforeUnmount(() => {
     gap: 8px;
     margin: 0;
     color: var(--color-text-secondary);
-    font-size: 10px;
-    font-weight: 650;
+    font-size: var(--type-caption-size);
+    font-weight: 600;
 
     span {
       color: var(--color-text-tertiary);
-      font-size: 9px;
+      font-size: var(--type-caption-size);
       font-weight: 400;
     }
   }
@@ -2170,7 +2170,7 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: var(--gray-0);
   color: var(--color-text-secondary);
-  font-size: 9px;
+  font-size: var(--type-caption-size);
   line-height: 1.4;
 }
 
@@ -2186,7 +2186,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: var(--gray-0);
   color: var(--color-text-secondary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.75;
   white-space: pre-wrap;
   word-break: break-word;
@@ -2201,7 +2201,7 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: var(--main-40);
   color: var(--main-700);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   font-weight: 600;
   line-height: 1.55;
   vertical-align: baseline;
@@ -2210,7 +2210,7 @@ onBeforeUnmount(() => {
 .tr-table-hint {
   margin: 0;
   color: var(--color-text-tertiary);
-  font-size: 9px;
+  font-size: var(--type-caption-size);
   line-height: 1.5;
 }
 
@@ -2229,7 +2229,7 @@ onBeforeUnmount(() => {
   border-radius: 5px;
   background: var(--gray-0);
   color: var(--color-text-secondary);
-  font-size: 9px;
+  font-size: var(--type-caption-size);
   line-height: 1.4;
 
   &.is-more {
@@ -2247,7 +2247,7 @@ onBeforeUnmount(() => {
   padding-top: 9px;
   border-top: 1px solid var(--gray-200);
   color: var(--color-text-tertiary);
-  font-size: 9px;
+  font-size: var(--type-caption-size);
 
   svg {
     color: var(--main-color);
@@ -2264,7 +2264,7 @@ onBeforeUnmount(() => {
   flex: 1;
   place-items: center;
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
 }
 
 .tr-foot {
@@ -2285,7 +2285,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
 
   > svg {
     color: var(--color-success-700);
@@ -2294,7 +2294,7 @@ onBeforeUnmount(() => {
   b {
     overflow: hidden;
     color: var(--color-text-secondary);
-    font-weight: 650;
+    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -2331,7 +2331,7 @@ onBeforeUnmount(() => {
   padding: 0 13px;
   border-radius: 7px;
   font-size: 11px;
-  font-weight: 550;
+  font-weight: 500;
   white-space: nowrap;
   transition:
     background-color 0.16s ease,
@@ -2425,11 +2425,11 @@ onBeforeUnmount(() => {
   }
 
   .tr-head-main h2 {
-    font-size: 18px;
+    font-size: var(--type-section-size);
   }
 
   .tr-head-main p {
-    font-size: 10.5px;
+    font-size: var(--type-caption-size);
   }
 
   .tr-body {
@@ -2474,7 +2474,7 @@ onBeforeUnmount(() => {
     }
 
     p {
-      font-size: 10.5px;
+      font-size: var(--type-caption-size);
     }
   }
 
@@ -2550,7 +2550,7 @@ onBeforeUnmount(() => {
   }
 
   .tr-kicker {
-    font-size: 9.5px;
+    font-size: var(--type-caption-size);
   }
 
   .tr-hero-top {

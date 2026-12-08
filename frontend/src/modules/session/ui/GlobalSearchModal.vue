@@ -791,7 +791,7 @@ onUnmounted(() => {
 .global-search-default-item {
   height: 44px;
   padding: 0 14px;
-  font-size: 15px;
+  font-size: var(--type-card-size);
 }
 
 .default-icon,
@@ -803,7 +803,8 @@ onUnmounted(() => {
 .global-search-group-label {
   padding: 14px 14px 8px;
   color: var(--gray-500);
-  font-size: 13px;
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-medium);
   line-height: 18px;
 }
 
@@ -905,14 +906,14 @@ onUnmounted(() => {
 .global-search-empty {
   padding: 48px 16px;
   color: var(--gray-500);
-  font-size: 14px;
+  font-size: var(--type-dense-size);
   text-align: center;
 }
 
 .global-search-error {
   padding: 48px 16px;
-  color: var(--color-error-500, #ff4d4f);
-  font-size: 14px;
+  color: var(--color-error-500);
+  font-size: var(--type-dense-size);
   text-align: center;
 }
 

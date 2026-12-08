@@ -146,13 +146,13 @@ const emit = defineEmits(['update:activeKey'])
   padding: 5px 11px;
   border: 0;
   border-radius: 999px;
-  color: var(--gray-600);
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--color-text-secondary);
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
 }
 
 :deep(.extension-detail-tabs > .ant-tabs-nav .ant-tabs-tab:hover) {
-  color: var(--gray-900);
+  color: var(--color-text);
   background: var(--gray-50);
 }
 
@@ -161,7 +161,7 @@ const emit = defineEmits(['update:activeKey'])
 }
 
 :deep(.extension-detail-tabs > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn) {
-  color: var(--gray-900);
+  color: var(--color-text);
 }
 
 :deep(.extension-detail-tabs > .ant-tabs-nav .ant-tabs-tab-btn:focus-visible) {
@@ -227,9 +227,9 @@ const emit = defineEmits(['update:activeKey'])
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--gray-600);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--color-text-secondary);
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -244,9 +244,10 @@ const emit = defineEmits(['update:activeKey'])
 :deep(.extension-detail-current) {
   min-width: 0;
   overflow: hidden;
-  color: var(--gray-900);
-  font-size: 15px;
-  font-weight: 600;
+  color: var(--color-text);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--type-leading-tight);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -318,16 +319,18 @@ const emit = defineEmits(['update:activeKey'])
 
 :deep(.extension-detail-section-heading h3) {
   margin: 0 0 4px;
-  color: var(--gray-900);
+  color: var(--color-text);
   font-size: 15px;
-  font-weight: 700;
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--type-leading-tight);
 }
 
 :deep(.extension-detail-section-heading p) {
   margin: 0;
-  color: var(--gray-500);
-  font-size: 13px;
-  line-height: 1.5;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-regular);
+  line-height: var(--type-leading-snug);
 }
 
 :deep(.extension-detail-divider-list) {

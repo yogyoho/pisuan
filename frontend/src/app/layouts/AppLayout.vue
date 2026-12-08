@@ -575,9 +575,9 @@ div.header,
     min-width: 0;
     margin-left: 10px;
     overflow: hidden;
-    color: var(--gray-1000);
+    color: var(--color-text);
     font-size: 15px;
-    font-weight: 650;
+    font-weight: var(--type-weight-semibold);
     line-height: 20px;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -673,7 +673,7 @@ div.header,
     background-color: transparent;
     color: var(--gray-700);
     font-size: 14px;
-    font-weight: 450;
+    font-weight: var(--type-weight-medium);
     transition:
       background-color 0.2s ease-in-out,
       border-color 0.2s ease-in-out,
@@ -695,7 +695,7 @@ div.header,
       margin-left: 8px;
       overflow: hidden;
       line-height: 20px;
-      font-weight: 450;
+      font-weight: var(--type-weight-medium);
       text-overflow: ellipsis;
       white-space: nowrap;
       transition:

@@ -445,7 +445,7 @@ watch(
 }
 .step-divider {
   color: var(--gray-400);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
 }
 .step-indicator-label {
   color: var(--gray-600);
@@ -492,8 +492,9 @@ watch(
   gap: 2px;
 }
 .section-heading strong {
-  color: var(--gray-900);
-  font-size: 15px;
+  color: var(--color-text);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
 }
 .section-heading span,
 .form-section small {

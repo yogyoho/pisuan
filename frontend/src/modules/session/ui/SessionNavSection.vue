@@ -485,8 +485,8 @@ const confirmDeleteProject = (project) => {
   background: transparent;
   color: var(--gray-600);
   cursor: pointer;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-medium);
   text-align: left;
   &:hover,
   &:focus-visible {

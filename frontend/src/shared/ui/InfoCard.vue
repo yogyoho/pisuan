@@ -340,18 +340,19 @@ const normalizedTags = computed(() => {
       outline-offset: -2px;
       border-radius: 3px;
     }
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--gray-900);
+    color: var(--color-text);
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-semibold);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   &-subtitle {
-    font-size: 12px;
-    color: var(--gray-600);
-    font-family: monospace;
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-regular);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -366,8 +367,9 @@ const normalizedTags = computed(() => {
   }
 
   &-desc {
-    font-size: 13px;
-    color: var(--gray-600);
+    color: var(--color-text-secondary);
+    font-size: var(--type-dense-size);
+    font-weight: var(--type-weight-regular);
     line-height: 20px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -386,17 +388,17 @@ const normalizedTags = computed(() => {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: var(--type-dense-size);
   }
 
   .info-label {
-    color: var(--gray-500);
+    color: var(--color-text-tertiary);
     min-width: 72px;
     flex-shrink: 0;
   }
 
   .info-value {
-    color: var(--gray-700);
+    color: var(--color-text-secondary);
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -441,8 +443,8 @@ const normalizedTags = computed(() => {
 
   &-mini-desc {
     margin-top: 2px;
-    color: var(--gray-500);
-    font-size: 13px;
+    color: var(--color-text-secondary);
+    font-size: var(--type-dense-size);
     line-height: 18px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -502,8 +504,8 @@ const normalizedTags = computed(() => {
   padding: 0 9px;
   border: 1px solid transparent;
   box-shadow: none;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   line-height: 1;
   transition:
     background-color 0.18s ease,
@@ -543,9 +545,9 @@ const normalizedTags = computed(() => {
   padding: 0 9px;
   border-radius: 4px;
   background: var(--gray-100);
-  color: var(--gray-600);
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 
   &--success,
   &--on {

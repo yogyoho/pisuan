@@ -145,7 +145,7 @@
   --chart-palette-10: #64748b;
 
   --bg-sider: #101012;
-  --color-text: #fafafa;
+  --color-text: var(--gray-1000);
 
   --dark-98: rgba(255, 255, 255, 0.98);
   --dark-95: rgba(255, 255, 255, 0.95);
@@ -176,9 +176,10 @@
   /* Ant Design 兼容变量 - 深色模式 */
   --color-bg-container: #171717;
   --color-bg-elevated: #1f1f22;
-  --color-text: #fafafa;
-  --color-text-secondary: rgba(255, 255, 255, 0.65);
-  --color-text-tertiary: rgba(255, 255, 255, 0.45);
+  --color-text: var(--gray-1000);
+  --color-text-secondary: var(--gray-600);
+  --color-text-tertiary: var(--gray-500);
+  --color-text-disabled: var(--gray-400);
 
   /* Ant Design 主色变量 - 深色模式 [pisuan-custom] 青云素雅 */
   --ant-primary-color: #6366f1;

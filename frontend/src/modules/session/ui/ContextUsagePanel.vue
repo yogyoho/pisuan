@@ -577,7 +577,7 @@ const tokenUsageSupplementRows = computed(() => {
 
 .token-usage-model-stats span {
   color: var(--gray-500);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
 }
 
 .token-usage-model-stats strong {

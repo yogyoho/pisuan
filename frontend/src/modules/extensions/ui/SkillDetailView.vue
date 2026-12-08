@@ -785,7 +785,7 @@ onBeforeRouteLeave(async () => {
 }
 .skill-editor-path {
   color: var(--gray-600);
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -998,9 +998,9 @@ onBeforeRouteLeave(async () => {
 
 .settings-card-title {
   margin-bottom: 4px;
-  color: var(--gray-900);
-  font-size: 14px;
-  font-weight: 700;
+  color: var(--color-text);
+  font-size: var(--type-card-size);
+  font-weight: var(--type-weight-semibold);
 }
 
 .settings-card-desc {

@@ -1247,9 +1247,9 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
-  font-size: 15px;
-  color: var(--gray-900);
+  font-weight: var(--type-weight-semibold);
+  font-size: var(--type-section-size);
+  color: var(--color-text);
 }
 
 .title-info {

@@ -1290,7 +1290,7 @@ const copyAllTimelineJson = async () => {
     outline: 0;
     background: transparent;
     color: var(--gray-900);
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
   }
 
   input::placeholder {
@@ -1308,7 +1308,7 @@ const copyAllTimelineJson = async () => {
   border-bottom: 1px solid var(--color-error-100);
   background: var(--color-error-50);
   color: var(--color-error-700);
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
 
   span {
     min-width: 0;
@@ -1348,7 +1348,7 @@ const copyAllTimelineJson = async () => {
 
 .range-summary {
   gap: 8px;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1366,8 +1366,8 @@ const copyAllTimelineJson = async () => {
   height: 18px;
   margin: 0 5px;
   color: var(--gray-500);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font-size: 9.5px;
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
@@ -1616,7 +1616,7 @@ const copyAllTimelineJson = async () => {
   display: flex;
   align-items: center;
   color: var(--gray-500);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
 }
 
 .trace-caption {
@@ -1671,7 +1671,7 @@ const copyAllTimelineJson = async () => {
   border-bottom: 1px solid var(--gray-200);
   background: var(--gray-25);
   color: var(--gray-500);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
 }
 
 .record-list {
@@ -1749,7 +1749,7 @@ const copyAllTimelineJson = async () => {
   min-width: 0;
   overflow: hidden;
   color: var(--gray-800);
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1777,8 +1777,8 @@ const copyAllTimelineJson = async () => {
 .record-cell {
   overflow: hidden;
   color: var(--gray-600);
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  font-size: 10.5px;
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1797,7 +1797,7 @@ const copyAllTimelineJson = async () => {
   flex-direction: column;
   gap: 8px;
   color: var(--gray-400);
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
 }
 
 .record-inspector {
@@ -1874,7 +1874,7 @@ const copyAllTimelineJson = async () => {
     border-bottom: 2px solid transparent;
     background: transparent;
     color: var(--gray-600);
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     cursor: pointer;
   }
 
@@ -1918,7 +1918,7 @@ const copyAllTimelineJson = async () => {
     margin: 0;
     overflow-wrap: anywhere;
     color: var(--gray-800);
-    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-family: var(--font-mono);
   }
 }
 
@@ -1940,7 +1940,7 @@ const copyAllTimelineJson = async () => {
 .inspector-note {
   margin: 10px 12px;
   color: var(--gray-500);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.55;
 }
 

@@ -527,9 +527,9 @@ const handleDeleteProject = async (projectId) => {
 .brand-name {
   min-width: 0;
   overflow: hidden;
-  color: var(--gray-1000);
+  color: var(--color-text);
   font-size: 15px;
-  font-weight: 650;
+  font-weight: var(--type-weight-semibold);
   line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -580,7 +580,7 @@ const handleDeleteProject = async (projectId) => {
   .nav-text {
     margin-left: 8px;
     font-size: 14px;
-    font-weight: 450;
+    font-weight: var(--type-weight-medium);
     line-height: 20px;
   }
   &:hover {

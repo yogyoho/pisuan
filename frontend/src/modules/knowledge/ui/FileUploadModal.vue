@@ -1143,7 +1143,7 @@ const chunkData = async () => {
 
   .divider {
     color: var(--gray-300);
-    font-size: 10px;
+    font-size: var(--type-caption-size);
   }
 
   b {
@@ -1198,7 +1198,8 @@ const chunkData = async () => {
   }
 
   .ant-upload-text {
-    font-size: 15px;
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-medium);
     color: var(--gray-800);
     margin-bottom: 4px;
   }
@@ -1257,7 +1258,7 @@ const chunkData = async () => {
 
 .progress-percent {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--main-600);
 }
 

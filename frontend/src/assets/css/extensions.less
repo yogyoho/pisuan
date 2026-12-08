@@ -1,7 +1,7 @@
 @border-color: var(--gray-150);
 @bg-secondary: var(--gray-10);
 @radius: 8px;
-@mono-font: 'Monaco', 'Consolas', monospace;
+@mono-font: var(--font-mono);
 
 :root.dark .extension-page-root .list-item {
   border-color: transparent;
@@ -136,9 +136,9 @@
 
     .item-name {
       flex: 1;
-      font-size: 14px;
-      font-weight: 500;
-      color: var(--gray-700);
+      color: var(--color-text);
+      font-size: var(--type-card-size);
+      font-weight: var(--type-weight-medium);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -152,8 +152,9 @@
   }
 
   .item-desc {
-    font-size: 12px;
-    color: var(--gray-700);
+    color: var(--color-text-secondary);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-regular);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -180,9 +181,9 @@
 
 .list-section-title {
   padding: 0px 14px;
-  color: var(--gray-500);
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
@@ -239,8 +240,8 @@
     border-radius: 999px;
     background: var(--color-error-50);
     color: var(--color-error-700);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-weight-medium);
     cursor: pointer;
   }
 
@@ -263,8 +264,8 @@
     border-radius: 999px;
     background: var(--color-info-50);
     color: var(--color-info-700);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-weight-medium);
     line-height: 1;
 
     &.builtin {
@@ -284,8 +285,8 @@
   padding: 0 9px;
   border: 1px solid transparent;
   box-shadow: none;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   line-height: 1;
   transition:
     background-color 0.18s ease,
@@ -336,7 +337,8 @@
   border-style: solid;
   border-width: 1px;
   box-shadow: none;
-  font-weight: 500;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
   transition:
     background-color 0.18s ease,
     border-color 0.18s ease,
@@ -394,8 +396,9 @@
 }
 
 .item-meta {
-  font-size: 12px;
-  color: var(--gray-700);
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-regular);
 }
 
 .list-separator {
@@ -423,7 +426,7 @@
 
       p {
         margin-top: 12px;
-        color: var(--gray-400);
+        color: var(--color-text-tertiary);
       }
     }
   }
@@ -437,8 +440,10 @@
 
     h2 {
       margin: 0;
-      font-size: 18px;
-      font-weight: 600;
+      color: var(--color-text);
+      font-size: var(--type-section-size);
+      font-weight: var(--type-weight-semibold);
+      line-height: var(--type-leading-tight);
       display: flex;
       align-items: center;
       gap: 10px;
@@ -456,8 +461,9 @@
     }
 
     .panel-title-meta {
-      font-size: 12px;
-      color: var(--gray-500);
+      color: var(--color-text-secondary);
+      font-size: var(--type-meta-size);
+      font-weight: var(--type-weight-regular);
       border-radius: 4px;
       margin-top: 4px;
       display: inline-block;
@@ -519,14 +525,14 @@
     gap: 4px;
 
     label {
-      font-size: 12px;
-      color: var(--gray-500);
-      font-weight: 500;
+      color: var(--color-text-secondary);
+      font-size: var(--type-meta-size);
+      font-weight: var(--type-weight-medium);
     }
 
     > span {
-      font-size: 14px;
-      color: var(--gray-900);
+      color: var(--color-text);
+      font-size: var(--type-body-size);
     }
   }
 }
@@ -587,7 +593,8 @@
 .empty-text {
   padding: 40px 0;
   text-align: center;
-  color: var(--gray-400);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-dense-size);
 }
 
 /* Loading States */
@@ -643,9 +650,9 @@
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--gray-700);
+      color: var(--color-text);
+      font-size: var(--type-dense-size);
+      font-weight: var(--type-weight-semibold);
       margin-bottom: 8px;
 
       svg {
@@ -654,9 +661,10 @@
     }
 
     .section-content {
-      font-size: 13px;
-      color: var(--gray-600);
-      line-height: 1.6;
+      color: var(--color-text-secondary);
+      font-size: var(--type-dense-size);
+      font-weight: var(--type-weight-regular);
+      line-height: var(--type-leading-relaxed);
 
       &.description {
         white-space: pre-wrap;
@@ -691,9 +699,9 @@
 
 .extension-section-header {
   padding: 12px var(--page-padding) 0;
-  color: var(--gray-500);
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 0.4px;
 }
 
@@ -713,9 +721,9 @@
   padding: 0 9px;
   border-radius: 999px;
   background: var(--gray-100);
-  color: var(--gray-600);
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 
   &.warning {
     background: var(--color-warning-50);

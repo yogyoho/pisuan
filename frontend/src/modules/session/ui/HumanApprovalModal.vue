@@ -898,8 +898,8 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 .question-dialog-heading {
   gap: 8px;
   color: var(--color-text-secondary);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .question-dialog-navigation {
@@ -955,9 +955,9 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 
 .approval-header h4 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--gray-800);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
+  color: var(--color-text);
   text-align: left;
 }
 
@@ -1094,9 +1094,9 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
 .tool-approval-question {
   margin: 0 0 12px;
   color: var(--color-text);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.5;
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--type-leading-snug);
 }
 
 .tool-args-disclosure {
@@ -1134,8 +1134,8 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
     min-width: 0;
     overflow: hidden;
     color: var(--color-text);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 13px;
+    font-family: var(--font-mono);
+    font-size: var(--type-dense-size);
     line-height: 1.55;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1173,8 +1173,8 @@ const formattedToolArgs = computed(() => formatToolApprovalArgs(activeToolReques
   overflow: auto;
   background: var(--gray-10);
   color: var(--color-text-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

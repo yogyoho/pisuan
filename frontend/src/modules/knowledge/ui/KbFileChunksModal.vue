@@ -296,8 +296,8 @@ const getLineRange = (chunk) => {
 
   .chunk-index {
     color: var(--main-700);
-    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-    font-size: 12px;
+    font-family: var(--font-mono);
+    font-size: var(--type-meta-size);
     font-variant-numeric: tabular-nums;
     font-weight: 600;
     line-height: 18px;
