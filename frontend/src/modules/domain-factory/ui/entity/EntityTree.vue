@@ -129,14 +129,14 @@ const handleDelete = (entityId) => emit('delete', entityId)
           <template #title="{ title, count, entity_id, isNew, expanded }">
             <div class="tree-node-row">
               <span v-if="isNew" class="tree-node-icon new-icon">
-                <Plus :size="11" aria-hidden="true" />
+                <Plus :size="13" aria-hidden="true" />
               </span>
               <span v-else-if="entity_id" class="tree-node-icon entity-icon">
                 <Box :size="14" aria-hidden="true" />
               </span>
-              <span v-else class="tree-node-icon domain-icon" :class="{ 'is-open': expanded }">
-                <FolderOpen v-if="expanded" :size="16" aria-hidden="true" />
-                <Folder v-else :size="16" aria-hidden="true" />
+              <span v-else class="tree-node-icon domain-icon">
+                <FolderOpen v-if="expanded" :size="14" aria-hidden="true" />
+                <Folder v-else :size="14" aria-hidden="true" />
               </span>
               <span class="tree-node-title" :title="title">
                 <template v-for="(part, index) in highlightParts(title)" :key="index">
@@ -144,7 +144,7 @@ const handleDelete = (entityId) => emit('delete', entityId)
                   <template v-else>{{ part.text }}</template>
                 </template>
               </span>
-              <span v-if="count != null" class="tree-node-count">({{ count }})</span>
+              <span v-if="count != null" class="tree-node-count">{{ count }}</span>
               <!-- 删除确认统一由页面弹（含引用影响面），这里只发意图 -->
               <button
                 v-if="entity_id && !isNew"
@@ -215,7 +215,7 @@ const handleDelete = (entityId) => emit('delete', entityId)
       outline: none;
     }
 
-    // 文件管理器式层级：隐藏 a-tree 的缩进占位，由实体内容层的 padding-left 和导轨接管
+    // 隐藏 a-tree 的缩进占位，实体与新建行的 20px 缩进由内容层接管
     :deep(.ant-tree-indent) {
       display: none;
     }
@@ -226,7 +226,7 @@ const handleDelete = (entityId) => emit('delete', entityId)
       align-items: center;
       justify-content: center;
       width: 18px;
-      height: 32px;
+      height: 36px;
       margin: 0;
       border-radius: 4px;
       color: var(--gray-500);
@@ -258,14 +258,14 @@ const handleDelete = (entityId) => emit('delete', entityId)
       flex: 1;
       align-items: center;
       min-width: 0;
-      height: 32px;
-      padding: 0 4px 0 0;
-      border-radius: 6px;
+      height: 36px;
+      padding: 0 6px 0 0;
+      border-radius: 7px;
       background: transparent;
     }
 
     :deep(.entity-tree-domain .ant-tree-node-content-wrapper) {
-      height: 34px;
+      height: 42px;
     }
 
     :deep(.ant-tree .ant-tree-node-content-wrapper:hover) {
@@ -282,7 +282,6 @@ const handleDelete = (entityId) => emit('delete', entityId)
     // 选中态只作用于实体；分类被点击时不产生第二套高亮
     :deep(.entity-tree-entity.ant-tree-treenode-selected .ant-tree-node-content-wrapper) {
       background: var(--main-50);
-      box-shadow: inset 2px 0 0 var(--main-500);
     }
 
     :deep(.entity-tree-entity.ant-tree-treenode-selected .tree-node-title) {
@@ -290,16 +289,17 @@ const handleDelete = (entityId) => emit('delete', entityId)
       font-weight: 600;
     }
 
-    :deep(.entity-tree-entity.ant-tree-treenode-selected .entity-icon) {
-      color: var(--main-600);
+    :deep(.entity-tree-entity.ant-tree-treenode-selected .ant-tree-node-content-wrapper .tree-node-row .entity-icon) {
+      background: var(--main-600);
+      color: var(--color-on-primary);
     }
 
     :deep(.entity-tree-domain) {
-      min-height: 34px;
+      min-height: 42px;
     }
 
     :deep(.entity-tree-domain .ant-tree-switcher) {
-      height: 34px;
+      height: 42px;
     }
 
     :deep(.entity-tree-domain .tree-node-title) {
@@ -307,31 +307,24 @@ const handleDelete = (entityId) => emit('delete', entityId)
       font-weight: 600;
     }
 
-    // 实体与新建行共用一条纵向导轨；新建行也属于该分类的子级
+    // 实体与新建行是分类的子级；20px 缩进放在内容层，整行背景仍从行首铺开
     :deep(.entity-tree-entity),
     :deep(.entity-tree-new) {
-      min-height: 32px;
+      min-height: 36px;
     }
 
-    // 缩进放在内容层，保留整行背景和左侧内嵌条；treenode 的 padding 被清零
     :deep(.entity-tree-entity .ant-tree-node-content-wrapper),
     :deep(.entity-tree-new .ant-tree-node-content-wrapper) {
       padding-left: 20px;
     }
 
-    :deep(.entity-tree-entity)::before,
-    :deep(.entity-tree-new)::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 9px;
-      width: 1px;
-      background: var(--gray-200);
-    }
-
     :deep(.entity-tree-entity .tree-node-title) {
       font-weight: 400;
+    }
+
+    :deep(.entity-tree-entity .ant-tree-node-content-wrapper:hover .entity-icon) {
+      background: var(--main-50);
+      color: var(--main-600);
     }
 
     :deep(.entity-tree-new .tree-node-title) {
@@ -350,13 +343,14 @@ const handleDelete = (entityId) => emit('delete', entityId)
 
     :deep(.entity-tree-new:hover .new-icon) {
       border-color: var(--main-300);
+      background: var(--main-10);
       color: var(--main-500);
     }
 
     .tree-node-row {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 9px;
       width: 100%;
       min-width: 0;
       height: 100%;
@@ -367,25 +361,33 @@ const handleDelete = (entityId) => emit('delete', entityId)
       flex: none;
       align-items: center;
       justify-content: center;
-      width: 16px;
-      height: 16px;
-      color: var(--gray-500);
+    }
 
-      &.is-open {
-        color: var(--main-500);
-      }
+    .domain-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background: var(--main-50);
+      color: var(--main-600);
     }
 
     .entity-icon {
-      width: 14px;
-      height: 14px;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--gray-100);
+      color: var(--gray-600);
+      transition:
+        background-color 0.14s,
+        color 0.14s;
     }
 
     .new-icon {
-      width: 17px;
-      height: 17px;
+      width: 24px;
+      height: 24px;
       border: 1px dashed var(--gray-300);
-      border-radius: 50%;
+      border-radius: 6px;
+      background: transparent;
       color: var(--gray-500);
     }
 
@@ -406,9 +408,14 @@ const handleDelete = (entityId) => emit('delete', entityId)
     }
 
     .tree-node-count {
+      display: inline-flex;
       flex: none;
-      margin-left: 2px;
-      color: var(--gray-500);
+      align-items: center;
+      height: 18px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: var(--gray-100);
+      color: var(--gray-600);
       font-size: 11px;
       font-weight: 500;
       font-variant-numeric: tabular-nums;
