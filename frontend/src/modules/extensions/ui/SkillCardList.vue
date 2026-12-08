@@ -1318,9 +1318,9 @@ defineExpose({
 }
 
 .skill-empty-title {
-  color: var(--gray-800);
-  font-size: 15px;
-  font-weight: 700;
+  color: var(--color-text);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
   line-height: 22px;
 }
 
@@ -1493,9 +1493,9 @@ defineExpose({
 
 .skill-preview-title {
   overflow: hidden;
-  color: var(--gray-900);
-  font-size: 16px;
-  font-weight: 700;
+  color: var(--color-text);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
   line-height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1520,8 +1520,8 @@ defineExpose({
   border-radius: 999px;
   background: var(--gray-100);
   color: var(--gray-600);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .skill-preview-actions {

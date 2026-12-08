@@ -31,9 +31,9 @@
 
 .settings-section-title {
   margin: 0 0 12px;
-  color: var(--gray-900);
-  font-size: 16px;
-  font-weight: 600;
+  color: var(--color-text);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
   line-height: 1.4;
 }
 
@@ -122,9 +122,9 @@
 }
 
 .settings-form-label {
-  color: var(--gray-900);
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--gray-800);
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .settings-form-description {
@@ -193,9 +193,9 @@
 
   h4 {
     margin: 0;
-    color: var(--gray-900);
-    font-size: 14px;
-    font-weight: 500;
+    color: var(--color-text);
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-medium);
   }
 }
 
@@ -266,7 +266,7 @@
 }
 
 .settings-masked-value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.02em;
 }
 
@@ -314,16 +314,16 @@
 .settings-table-wrapper {
   .ant-table {
     background: var(--gray-0);
-    font-size: 13px;
+    font-size: var(--type-dense-size);
   }
 
   .ant-table-thead > tr > th {
     padding: 9px 14px;
     border-bottom: 1px solid var(--gray-150);
     background: var(--gray-50);
-    color: var(--gray-500);
-    font-size: 12px;
-    font-weight: 500;
+    color: var(--color-text-secondary);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-medium);
     white-space: nowrap;
 
     &::before {
@@ -334,7 +334,7 @@
   .ant-table-tbody > tr > td {
     padding: 10px 14px;
     border-bottom: 1px solid var(--gray-100);
-    color: var(--gray-800);
+    color: var(--color-text);
     transition: background 0.15s ease;
   }
 
@@ -370,8 +370,8 @@
 
 .settings-table-name {
   overflow: hidden;
-  color: var(--gray-900);
-  font-weight: 500;
+  color: var(--color-text);
+  font-weight: var(--type-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

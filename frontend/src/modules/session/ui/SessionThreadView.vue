@@ -1308,9 +1308,11 @@ watch(currentChatId, (threadId, oldThreadId) => {
   margin-bottom: 7vh;
 
   h1 {
-    font-size: 1.4rem;
-    color: var(--gray-1000);
     margin: 0;
+    color: var(--color-text);
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
+    line-height: var(--type-leading-tight);
   }
 }
 

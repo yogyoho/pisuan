@@ -645,8 +645,8 @@ defineExpose({ loadOverview })
   h3 {
     margin: 0;
     color: var(--gray-900);
-    font-size: 16px;
-    font-weight: 700;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
   }
 }
 
@@ -867,7 +867,7 @@ defineExpose({ loadOverview })
     border-radius: 999px;
     background: var(--gray-0);
     color: var(--gray-500);
-    font-size: 10px;
+    font-size: var(--type-caption-size);
     white-space: nowrap;
   }
 }
@@ -886,13 +886,13 @@ defineExpose({ loadOverview })
 
   small {
     color: var(--gray-500);
-    font-size: 10px;
+    font-size: var(--type-caption-size);
   }
 
   strong {
     color: var(--gray-800);
-    font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, monospace);
-    font-size: 12px;
+    font-family: var(--font-mono);
+    font-size: var(--type-meta-size);
     font-variant-numeric: tabular-nums;
   }
 }

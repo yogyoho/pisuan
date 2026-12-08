@@ -5,7 +5,8 @@ a.ant-btn {
   align-items: center;
   justify-content: center;
   column-gap: 8px;
-  font-weight: 500;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
 
   > .lucide,
   > .anticon,
@@ -31,16 +32,54 @@ a.ant-btn {
   font-weight: inherit;
 }
 
-.ant-form-item-label > label {
-  font-weight: 500;
+button.ant-btn.ant-btn-sm,
+a.ant-btn.ant-btn-sm {
+  font-size: var(--type-meta-size);
 }
 
-.ant-alert .ant-alert-description {
-  color: var(--gray-600);
+button.ant-btn.ant-btn-lg,
+a.ant-btn.ant-btn-lg {
+  font-size: var(--type-card-size);
+}
+
+body .ant-form-item .ant-form-item-label > label {
+  color: var(--gray-800);
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
+}
+
+body .ant-alert .ant-alert-description {
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-leading-snug);
+}
+
+body .ant-modal .ant-modal-title {
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
 }
 
 .ant-modal .ant-modal-header {
   margin-bottom: 16px;
+}
+
+body .ant-table-wrapper .ant-table {
+  font-size: var(--type-dense-size);
+}
+
+body .ant-table-wrapper .ant-table-thead > tr > th {
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-medium);
+}
+
+body .ant-table-wrapper .ant-table-tbody > tr > td {
+  font-size: var(--type-dense-size);
+}
+
+body .ant-tag {
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .ant-modal .ant-modal-footer,

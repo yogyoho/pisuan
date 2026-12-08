@@ -521,8 +521,8 @@ onBeforeUnmount(() => {
 
 .slot-form-kicker {
   color: var(--main-600);
-  font-size: 10px;
-  font-weight: 700;
+  font-size: var(--type-caption-size);
+  font-weight: 600;
   letter-spacing: 0.09em;
   line-height: 1.5;
 }
@@ -559,7 +559,7 @@ onBeforeUnmount(() => {
   b {
     color: var(--main-700);
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: var(--type-caption-size);
   }
 }
 
@@ -627,7 +627,7 @@ onBeforeUnmount(() => {
   color: var(--gray-0);
   font-family: var(--font-mono);
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -646,7 +646,7 @@ onBeforeUnmount(() => {
   gap: 4px;
   margin-top: 4px;
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.6;
 }
 
@@ -729,7 +729,7 @@ onBeforeUnmount(() => {
   padding-top: 9px;
   border-top: 1px solid var(--gray-100);
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
 }
 
 .slot-context-head {
@@ -770,13 +770,13 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
 }
 
 .slot-auto-value {
   color: var(--color-text);
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-regular);
   line-height: 1.45;
 
   &.is-empty {
@@ -792,7 +792,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   background: var(--gray-0);
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.55;
 
   > svg {
@@ -844,7 +844,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--color-warning-50);
   color: var(--color-warning-900);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
   font-weight: 600;
 }
 
@@ -858,7 +858,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--color-success-50);
   color: var(--color-success-700);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -896,7 +896,7 @@ onBeforeUnmount(() => {
 
 .slot-optional {
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   font-weight: 400;
 }
 
@@ -906,7 +906,7 @@ onBeforeUnmount(() => {
   background: var(--gray-100);
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   font-weight: 500;
 }
 
@@ -950,7 +950,7 @@ onBeforeUnmount(() => {
 
 .slot-field-help {
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.5;
 }
 
@@ -963,7 +963,7 @@ onBeforeUnmount(() => {
   border: 1px dashed var(--gray-200);
   border-radius: 8px;
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
   line-height: 1.55;
 
   > svg {
@@ -990,7 +990,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 7px;
   color: var(--color-text-tertiary);
-  font-size: 10.5px;
+  font-size: var(--type-caption-size);
 
   > svg {
     flex: 0 0 auto;
@@ -1011,7 +1011,7 @@ onBeforeUnmount(() => {
 .slot-foot-error {
   flex: 1 1 100%;
   color: var(--color-error-700);
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   line-height: 1.5;
 }
 
@@ -1086,7 +1086,7 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: var(--gray-100);
   color: var(--color-text-secondary);
-  font-size: 9.5px;
+  font-size: var(--type-caption-size);
   font-weight: 500;
   white-space: nowrap;
 
@@ -1112,7 +1112,7 @@ onBeforeUnmount(() => {
   border: 0;
   background: transparent;
   color: var(--main-color);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
   cursor: pointer;
 
   &:hover {

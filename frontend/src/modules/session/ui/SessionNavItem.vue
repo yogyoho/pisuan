@@ -170,7 +170,7 @@ const renameChat = () => {
     .ant-btn {
       min-width: 68px;
       height: 34px;
-      font-size: 14px;
+      font-size: var(--type-dense-size);
     }
   }
 }

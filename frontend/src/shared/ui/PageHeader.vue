@@ -87,9 +87,10 @@ function emitChange(item) {
 
 .page-header-title {
   margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--gray-2000);
+  color: var(--color-text);
+  font-size: var(--type-header-size);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--type-leading-tight);
   white-space: nowrap;
 }
 
@@ -114,9 +115,9 @@ function emitChange(item) {
   border: 1px solid transparent;
   border-radius: 6px;
   background: transparent;
-  color: var(--gray-600);
-  font-size: 14px;
-  font-weight: 500;
+  color: var(--color-text-secondary);
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
   line-height: 1;
   text-decoration: none;
   cursor: pointer;
@@ -125,12 +126,12 @@ function emitChange(item) {
     color 0.2s ease;
 
   &:hover {
-    color: var(--gray-900);
+    color: var(--color-text);
     background-color: var(--gray-50);
   }
 
   &.active {
-    color: var(--gray-2000);
+    color: var(--color-text);
     background-color: color-mix(in srgb, var(--gray-800) 6%, var(--gray-0));
   }
 }

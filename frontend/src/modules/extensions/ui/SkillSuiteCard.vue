@@ -122,8 +122,8 @@ const statusText = computed(() => {
 
 .suite-card-title {
   overflow: hidden;
-  font-size: 15px;
-  font-weight: 650;
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
   line-height: 21px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -166,7 +166,7 @@ const statusText = computed(() => {
   align-items: center;
   gap: 4px;
   color: var(--gray-700);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
 }
 </style>

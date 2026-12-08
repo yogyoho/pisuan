@@ -27,11 +27,11 @@
 body {
   display: flow-root;
   min-height: 100vh;
-  color: var(--gray-900);
+  color: var(--color-text);
   background: var(--bg-page);
-  line-height: 1.6;
+  line-height: var(--type-leading-relaxed);
   font-family: var(--font-family);
-  font-size: 15px;
+  font-size: var(--type-body-size);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -85,11 +85,11 @@ body {
   align-items: center;
   min-height: 22px;
   padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   line-height: 1;
   background: var(--gray-100);
-  color: var(--gray-600);
+  color: var(--color-text-secondary);
   border-radius: 4px;
 }
 
@@ -215,8 +215,9 @@ body {
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--gray-100);
-  color: var(--gray-600);
-  font-size: 11px;
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   line-height: 1.4;
 }
 

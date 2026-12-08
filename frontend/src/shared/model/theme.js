@@ -31,10 +31,11 @@ export const useThemeStore = defineStore('theme', () => {
         colorWarning: css('--color-warning-500'),
         colorError: css('--color-error-500'),
         colorInfo: css('--color-info-500'),
-        colorText: css('--gray-900'),
-        colorTextSecondary: css('--gray-600'),
-        colorTextTertiary: css('--gray-500'),
-        colorTextQuaternary: css('--gray-400'),
+        colorText: css('--color-text'),
+        colorTextSecondary: css('--color-text-secondary'),
+        colorTextTertiary: css('--color-text-tertiary'),
+        colorTextQuaternary: css('--color-text-disabled'),
+        colorTextDisabled: css('--color-text-disabled'),
         colorTextLightSolid: css('--color-text-inverse'),
         colorBgContainer: css('--gray-0'),
         colorBgElevated: css('--color-bg-elevated'),
@@ -64,7 +65,7 @@ export const useThemeStore = defineStore('theme', () => {
           colorErrorHover: css('--color-error-700'),
           colorErrorActive: css('--color-error-900')
         },
-        Modal: { borderRadiusLG: parseFloat(css('--radius-dialog')), fontSizeHeading5: 18 },
+        Modal: { borderRadiusLG: parseFloat(css('--radius-dialog')), fontSizeHeading5: 16 },
         Tooltip: {
           colorBgDefault: css('--gray-900'),
           colorTextLightSolid: css('--gray-0')

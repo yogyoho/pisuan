@@ -231,8 +231,8 @@ watch(visible, (val) => {
 
   .ant-upload-text {
     margin: 8px 0 4px;
-    font-size: 15px;
-    font-weight: 500;
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-medium);
     color: var(--gray-800);
   }
 

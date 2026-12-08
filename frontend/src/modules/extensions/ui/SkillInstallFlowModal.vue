@@ -716,7 +716,7 @@ watch(
 
 .step-divider {
   color: var(--gray-400);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .step-indicator-label {
@@ -1105,7 +1105,7 @@ watch(
     border-radius: 4px;
     background: var(--main-100);
     color: var(--main-800);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
   }
 }

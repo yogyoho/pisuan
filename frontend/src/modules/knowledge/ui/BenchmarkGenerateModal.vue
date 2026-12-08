@@ -464,8 +464,8 @@ watch(visible, (val) => {
   }
 
   .mode-title {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-semibold);
     color: var(--gray-800);
   }
 

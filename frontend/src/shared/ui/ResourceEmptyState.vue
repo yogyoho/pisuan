@@ -58,7 +58,11 @@ const iconSize = computed(() => (props.size === 'compact' ? 22 : 24))
     }
 
     .resource-empty-state__title {
-      font-size: 16px;
+      font-size: var(--type-card-size);
+    }
+
+    .resource-empty-state__description {
+      font-size: var(--type-meta-size);
     }
   }
 
@@ -83,19 +87,19 @@ const iconSize = computed(() => (props.size === 'compact' ? 22 : 24))
 
   &__title {
     margin: 0;
-    color: var(--gray-900);
-    font-size: 18px;
-    font-weight: 600;
-    line-height: 1.35;
+    color: var(--color-text);
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
+    line-height: var(--type-leading-tight);
     letter-spacing: 0;
   }
 
   &__description {
     max-width: 360px;
     margin: 8px 0 0;
-    color: var(--gray-600);
-    font-size: 14px;
-    line-height: 1.6;
+    color: var(--color-text-secondary);
+    font-size: var(--type-dense-size);
+    line-height: var(--type-leading-relaxed);
     text-wrap: balance;
   }
 

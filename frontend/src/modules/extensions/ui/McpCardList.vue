@@ -390,8 +390,8 @@ defineExpose({ fetchServers, loading })
 .mcp-basic-info-title {
   overflow: hidden;
   color: var(--gray-900);
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
   line-height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -261,8 +261,8 @@ onUnmounted(() => {
   padding: 0 22px;
   border: 1px solid transparent;
   border-radius: 8px;
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -365,24 +365,25 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--second-50);
   color: var(--second-700);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 1.5px;
 }
 
 .dfp-top-copy h1 {
   margin: 14px 0 10px;
-  font-size: clamp(28px, 3vw, 34px);
-  font-weight: 800;
+  font-size: var(--type-display-size);
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 0.5px;
-  color: var(--gray-1000);
+  color: var(--color-text);
 }
 
 .dfp-sub {
   max-width: 580px;
-  font-size: 14.5px;
+  font-size: 15px;
+  font-weight: var(--type-weight-regular);
   line-height: 1.75;
-  color: var(--gray-500);
+  color: var(--color-text-secondary);
 }
 
 /* 运转指示灯 + 机制速览 */
@@ -391,8 +392,8 @@ onUnmounted(() => {
   align-items: center;
   gap: 10px;
   margin-top: 18px;
-  font-size: 12.5px;
-  color: var(--gray-500);
+  font-size: var(--type-meta-size);
+  color: var(--color-text-tertiary);
 }
 
 .dfp-run-state {
@@ -590,8 +591,8 @@ onUnmounted(() => {
   padding: 0;
   border: none;
   background: none;
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
   font-family: inherit;
   color: var(--main-600);
   cursor: pointer;
@@ -705,7 +706,7 @@ onUnmounted(() => {
   bottom: -12px;
   z-index: 0;
   font-size: 58px;
-  font-weight: 800;
+  font-weight: var(--type-weight-semibold);
   line-height: 1;
   letter-spacing: 2px;
   color: var(--gray-100);
@@ -715,7 +716,7 @@ onUnmounted(() => {
 
 .s-no {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 2px;
   color: var(--main-600);
 }
@@ -723,8 +724,8 @@ onUnmounted(() => {
 .s-card h3 {
   margin: 7px 0;
   font-size: 16px;
-  font-weight: 700;
-  color: var(--gray-1000);
+  font-weight: var(--type-weight-semibold);
+  color: var(--color-text);
 }
 
 .s-card p {
@@ -806,14 +807,14 @@ onUnmounted(() => {
   display: block;
   margin: 8px 0 6px;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 2px;
   color: var(--gray-400);
 }
 
 .p-value {
   font-size: 19px;
-  font-weight: 800;
+  font-weight: var(--type-weight-semibold);
   color: var(--main-700);
   font-variant-numeric: tabular-nums;
 }
@@ -865,7 +866,7 @@ onUnmounted(() => {
   bottom: -20px;
   z-index: 0;
   font-size: 84px;
-  font-weight: 800;
+  font-weight: var(--type-weight-semibold);
   line-height: 1;
   letter-spacing: 4px;
   color: var(--gray-100);
@@ -888,14 +889,15 @@ onUnmounted(() => {
 .c-copy {
   b {
     display: block;
-    font-size: 18px;
-    font-weight: 800;
-    color: var(--gray-1000);
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
+    color: var(--color-text);
   }
 
   span {
-    font-size: 13px;
-    color: var(--gray-500);
+    font-size: var(--type-dense-size);
+    font-weight: var(--type-weight-regular);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -907,8 +909,8 @@ onUnmounted(() => {
   border: 2px solid color-mix(in srgb, var(--second-500) 65%, transparent);
   border-radius: 8px;
   color: var(--second-700);
-  font-size: 13px;
-  font-weight: 800;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 4px;
   transform: rotate(-5deg);
   background: color-mix(in srgb, var(--second-50) 80%, transparent);

@@ -550,9 +550,9 @@ function canCancel(job) {
 }
 
 .job-card-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--gray-900);
+  font-size: var(--type-card-size);
+  font-weight: var(--type-weight-semibold);
+  color: var(--color-text);
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -568,7 +568,7 @@ function canCancel(job) {
 }
 
 .job-card-id {
-  font-family: 'SF Mono', 'Monaco', monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.03em;
 }
 

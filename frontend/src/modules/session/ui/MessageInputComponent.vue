@@ -1484,11 +1484,11 @@ defineExpose({
   border: none;
   margin: 0;
   margin-bottom: 0.5rem;
-  color: var(--gray-1000);
-  font-size: 15px;
+  color: var(--color-text);
+  font-size: var(--type-body-size);
   outline: none;
   resize: none;
-  line-height: 1.5;
+  line-height: var(--type-leading-relaxed);
   font-family: inherit;
   min-height: 44px; /* Default min-height for multi-line */
   max-height: 200px;
@@ -1850,7 +1850,7 @@ defineExpose({
 
   .query-match {
     color: var(--color-warning-700);
-    font-weight: 700;
+    font-weight: var(--type-weight-semibold);
   }
 
   .mention-search-placeholder {

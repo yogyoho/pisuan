@@ -311,7 +311,7 @@ const toggleToolCallsExpanded = () => {
       padding: 0 4px;
       border-radius: 4px;
       white-space: nowrap;
-      font-weight: normal;
+      font-weight: var(--type-weight-medium);
     }
 
     .summary-trailing {
