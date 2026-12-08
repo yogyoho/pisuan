@@ -1049,7 +1049,7 @@ const loadDatabases = async () => {
   kbLoading.value = true
   try {
     const r = await databaseApi.getDatabases()
-    databases.value = r.databases || []
+    databases.value = r.knowledge_bases || []
   } catch (e) {
     message.error(e?.message || '知识库列表加载失败')
   } finally {

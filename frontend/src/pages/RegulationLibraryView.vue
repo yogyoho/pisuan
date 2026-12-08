@@ -866,7 +866,7 @@ const goQualityReport = () => {
 const loadKbs = async () => {
   const { databaseApi } = await import('@/apis/knowledge_api')
   const res = await databaseApi.getDatabases()
-  kbList.value = (res.databases || [])
+  kbList.value = (res.knowledge_bases || [])
     .filter((db) => db.kb_type === 'milvus' || db.type === 'milvus')
     .map((db) => ({ value: db.kb_id, label: `${db.name}（${db.kb_id}）` }))
 }
