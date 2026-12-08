@@ -380,9 +380,9 @@ watch(
         <div v-if="!draft" class="empty-state">
           <!-- 未选实体时主体区不能只是一片空白：说明本屏做什么、数据从哪来、下游谁消费 -->
           <div class="empty-icon"><Box :size="22" /></div>
-          <h3>从左侧选择一个实体开始编辑</h3>
+          <h3>从分类树选择一个实体开始编辑</h3>
           <p class="empty-desc">
-            左栏按分类列出全部实体定义，选中后在这里维护属性结构、关系规则与泛化描述。
+            分类树按分类列出全部实体定义，选中后在这里维护属性结构、关系规则与泛化描述。
             保存后的定义会用于泛化抽取、段落模板与报告参数。
           </p>
           <div class="empty-actions">
@@ -526,6 +526,19 @@ watch(
   min-height: 0;
   gap: 12px;
   margin-top: 12px;
+}
+
+// 窄屏下侧栏仍占宽度，两栏会把编辑区压到不可用；改为树在上、编辑区在下的单栏
+@media (max-width: 960px) {
+  .main-content {
+    flex-direction: column;
+  }
+
+  .main-content :deep(.left-panel) {
+    flex: none;
+    width: 100%;
+    max-height: 320px;
+  }
 }
 
 .right-panel {

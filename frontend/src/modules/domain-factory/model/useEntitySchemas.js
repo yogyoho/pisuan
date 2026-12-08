@@ -285,6 +285,7 @@ export function useEntitySchemas() {
         return {
           title: domain.domain_name, // 计数在节点右侧单独渲染，避免重复
           key: domain.domain_id,
+          class: 'entity-tree-domain',
           count: entities.length,
           isLeaf: false,
           search_text: `${domain.domain_name} ${categoryName}`,
@@ -292,6 +293,7 @@ export function useEntitySchemas() {
             ...entities.map((entity) => ({
               title: entity.name_cn,
               key: `entity_${entity.entity_id}`,
+              class: 'entity-tree-entity',
               entity_id: entity.entity_id,
               entity_key: entity.entity_key,
               isLeaf: true,
@@ -301,8 +303,9 @@ export function useEntitySchemas() {
                 .join(' ')
             })),
             {
-              title: '+ 新建实体',
+              title: '新建实体',
               key: `new_${domain.domain_id}`,
+              class: 'entity-tree-new',
               category: categoryName,
               isLeaf: true,
               isNew: true,
