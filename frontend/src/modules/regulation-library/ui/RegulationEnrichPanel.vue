@@ -32,7 +32,7 @@ const DOC_TYPES = [
 const loadKbs = async () => {
   try {
     const res = await databaseApi.getDatabases()
-    kbList.value = (res.databases || []).filter(
+    kbList.value = (res.knowledge_bases || []).filter(
       (db) => db.kb_type === 'milvus' || db.type === 'milvus'
     )
   } catch {

@@ -850,7 +850,7 @@ const loadMilvusKnowledgeBases = async () => {
   loadingKnowledgeBases.value = true
   try {
     const response = await databaseApi.getDatabases()
-    milvusKnowledgeBases.value = (response.databases || []).filter(
+    milvusKnowledgeBases.value = (response.knowledge_bases || []).filter(
       (db) => db.kb_type === 'milvus' || db.type === 'milvus'
     )
     if (milvusKnowledgeBases.value.length === 1) {
