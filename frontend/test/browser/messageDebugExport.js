@@ -123,7 +123,7 @@ async (page) => {
       })
       const box = await page.getByRole('menu').boundingBox()
       check(box.x >= 0 && box.x + box.width <= width, '菜单超出视口')
-      await page.screenshot({ path: `/tmp/yuxi-turn-export-${theme}-${width}.png` })
+      await page.screenshot({ path: `/tmp/pisuan-turn-export-${theme}-${width}.png` })
       await menu.click()
       await page.getByRole('menu').waitFor({ state: 'hidden' })
     }

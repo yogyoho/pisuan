@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.domain_factory.regulation_library.pdf_direct_worker as worker
-from yuxi.modules.domain_factory.jobs import TaskHookOutcome
-from yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction import DirectExtractReport, DirectTableCandidate
+import pisuan.modules.domain_factory.regulation_library.pdf_direct_worker as worker
+from pisuan.modules.domain_factory.jobs import TaskHookOutcome
+from pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction import DirectExtractReport, DirectTableCandidate
 
 
 @pytest.mark.asyncio

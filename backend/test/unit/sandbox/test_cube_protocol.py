@@ -16,13 +16,13 @@ import httpx
 import pytest
 from cubesandbox import Sandbox
 
-from yuxi.modules.agents.repositories.sandbox import SandboxRepository
-from yuxi.modules.agents.runtime.sandbox import cube_provider
-from yuxi.modules.agents.runtime.sandbox.context import sandbox_run_owner
-from yuxi.modules.agents.runtime.sandbox.cube import _CANCEL_SCRIPT, MAX_FRAME_BYTES, CubeAdapter, Environment, connect_events
-from yuxi.modules.agents.runtime.sandbox.cube_provider import CubeSandboxProvider
-from yuxi.shared.datetime import utc_now
-from yuxi.shared.errors import StateConflictError, UpstreamError
+from pisuan.modules.agents.repositories.sandbox import SandboxRepository
+from pisuan.modules.agents.runtime.sandbox import cube_provider
+from pisuan.modules.agents.runtime.sandbox.context import sandbox_run_owner
+from pisuan.modules.agents.runtime.sandbox.cube import _CANCEL_SCRIPT, MAX_FRAME_BYTES, CubeAdapter, Environment, connect_events
+from pisuan.modules.agents.runtime.sandbox.cube_provider import CubeSandboxProvider
+from pisuan.shared.datetime import utc_now
+from pisuan.shared.errors import StateConflictError, UpstreamError
 
 GUEST_PROGRAM = {
     "user": "service-account",
@@ -393,9 +393,9 @@ def test_prepare_instance_rechecks_owner_after_cube_lookup(monkeypatch, from_wor
 
 def test_cube_reobserved_running_after_lost_resume_response_registers_workspace(monkeypatch, tmp_path):
     """Cube 已接收唤醒但响应丢失后，再取得运行实例时仍补登用量。"""
-    from yuxi.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
+    from pisuan.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     row = {"sandbox_id": "vm", "state": "paused", "traffic_token": "", "envd_token": "", "error": None}
     remote = {"state": "paused"}
 
@@ -566,17 +566,17 @@ def _run_cancel_script(env: dict) -> subprocess.CompletedProcess:
 
 
 def _tombstone(execution: str) -> Path:
-    return Path("/tmp") / f".yuxi-cancel-{execution}"
+    return Path("/tmp") / f".pisuan-cancel-{execution}"
 
 
 def test_cancel_script_removes_tombstone_after_confirmed_group_stop():
     """恢复泄漏缺陷：已启动命令组取消确认终止后必须移除 tombstone。"""
     execution = "unit-" + uuid.uuid4().hex
     tombstone = _tombstone(execution)
-    child = subprocess.Popen(["sleep", "30"], env={**os.environ, "YUXI_EXECUTION_ID": execution}, start_new_session=True)
+    child = subprocess.Popen(["sleep", "30"], env={**os.environ, "PISUAN_EXECUTION_ID": execution}, start_new_session=True)
     try:
         result = _run_cancel_script(
-            {"YUXI_PGID": str(child.pid), "YUXI_EXECUTION": execution, "YUXI_TERMINAL": "0", "PATH": os.environ["PATH"]}
+            {"PISUAN_PGID": str(child.pid), "PISUAN_EXECUTION": execution, "PISUAN_TERMINAL": "0", "PATH": os.environ["PATH"]}
         )
         assert result.returncode == 0, result.stderr
         assert child.wait(timeout=5) != 0
@@ -593,7 +593,7 @@ def test_cancel_script_removes_tombstone_for_recorded_group_that_already_ended()
     execution = "unit-" + uuid.uuid4().hex
     tombstone = _tombstone(execution)
     try:
-        result = _run_cancel_script({"YUXI_PGID": "999999", "YUXI_EXECUTION": execution, "YUXI_TERMINAL": "0", "PATH": os.environ["PATH"]})
+        result = _run_cancel_script({"PISUAN_PGID": "999999", "PISUAN_EXECUTION": execution, "PISUAN_TERMINAL": "0", "PATH": os.environ["PATH"]})
         assert result.returncode == 0, result.stderr
         assert not tombstone.exists()
     finally:
@@ -605,7 +605,7 @@ def test_cancel_script_removes_tombstone_on_confirmed_terminal():
     execution = "unit-" + uuid.uuid4().hex
     tombstone = _tombstone(execution)
     try:
-        result = _run_cancel_script({"YUXI_PGID": "", "YUXI_EXECUTION": execution, "YUXI_TERMINAL": "1", "PATH": os.environ["PATH"]})
+        result = _run_cancel_script({"PISUAN_PGID": "", "PISUAN_EXECUTION": execution, "PISUAN_TERMINAL": "1", "PATH": os.environ["PATH"]})
         assert result.returncode == 0, result.stderr
         assert not tombstone.exists()
     finally:
@@ -617,7 +617,7 @@ def test_cancel_script_keeps_tombstone_when_start_cannot_be_confirmed():
     execution = "unit-" + uuid.uuid4().hex
     tombstone = _tombstone(execution)
     try:
-        result = _run_cancel_script({"YUXI_PGID": "", "YUXI_EXECUTION": execution, "YUXI_TERMINAL": "0", "PATH": os.environ["PATH"]})
+        result = _run_cancel_script({"PISUAN_PGID": "", "PISUAN_EXECUTION": execution, "PISUAN_TERMINAL": "0", "PATH": os.environ["PATH"]})
         assert result.returncode == 0, result.stderr
         assert tombstone.exists()
     finally:

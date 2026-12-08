@@ -27,13 +27,13 @@ async page => {
     check(await page.getByRole('button', { name: '新增连接器', exact: true }).count() === 1, '创建入口命名不一致')
     check(await page.getByRole('button', { name: '刷新连接器', exact: true }).count() === 1, '刷新按钮可访问名称不一致')
     await page.setViewportSize({ width: 1440, height: 900 })
-    let path = '/tmp/yuxi-connectors-list.png'
+    let path = '/tmp/pisuan-connectors-list.png'
     await page.locator('main').screenshot({ path })
     screenshots.push(path)
     await page.getByRole('button', { name: '新增连接器', exact: true }).click()
     const modal = page.locator('.mcp-form-modal .ant-modal-content')
     await modal.getByText('新增连接器', { exact: true }).waitFor()
-    path = '/tmp/yuxi-connectors-create.png'
+    path = '/tmp/pisuan-connectors-create.png'
     await modal.screenshot({ path })
     screenshots.push(path)
     await page.keyboard.press('Escape')
@@ -77,7 +77,7 @@ async page => {
         check(await candidate.count() === 1, 'Agent 未配置的可用连接器没有出现或重复')
         await page.locator('.mention-search-placeholder').filter({ hasText: '正在查找对话' }).waitFor({ state: 'hidden' })
         check(await page.locator('.mention-popup').evaluate(node => node.scrollWidth <= node.clientWidth), '连接器候选横向溢出')
-        path = `/tmp/yuxi-connectors-mention-${dark ? 'dark' : 'light'}-${width}.png`
+        path = `/tmp/pisuan-connectors-mention-${dark ? 'dark' : 'light'}-${width}.png`
         await page.locator('main').screenshot({ path })
         screenshots.push(path)
       }
@@ -104,7 +104,7 @@ async page => {
     const response = page.waitForResponse(value => value.url().endsWith(`/sessions/${thread.id}/events`) && value.request().method() === 'POST')
     await page.getByRole('button', { name: '发送消息', exact: true }).click()
     await response
-    check(JSON.stringify(submitted.events[0].yuxi.mcps) === JSON.stringify([slug]), '连接器选择没有随 Public 消息传递')
+    check(JSON.stringify(submitted.events[0].pisuan.mcps) === JSON.stringify([slug]), '连接器选择没有随 Public 消息传递')
     check(submitted.events[0].input[0].content[0].text.includes(`@mcp:${slug}`), '原始提及正文丢失')
     await page.unroute(`**/api/v1/agents/sessions/${thread.id}/events`)
     return { passed: ['产品命名', '创建弹窗', 'Agent 范围外候选', '键盘插入与删除', '刷新后候选', 'Public 提交载荷', '明暗与 768/1440 布局'],

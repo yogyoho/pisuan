@@ -2,8 +2,8 @@
 
 import pytest
 
-from yuxi.migrations.agent_plugins import convert_config
-from yuxi.modules.extensions.skills.package import parse_skill_markdown
+from pisuan.migrations.agent_plugins import convert_config
+from pisuan.modules.extensions.skills.package import parse_skill_markdown
 
 
 @pytest.mark.parametrize("field", ["tool_dependencies", "mcp_dependencies", "skill_dependencies"])
@@ -25,7 +25,7 @@ def test_legacy_skill_selection_preserves_separately_configured_resources_withou
 @pytest.mark.parametrize("value", ["[]", "[knowledge]"])
 def test_migration_rejects_personal_legacy_dependencies_without_granting(tmp_path, monkeypatch, value):
     """迁移明确指出个人内容修复位置，既不改文件也不创建授权。"""
-    from yuxi.migrations import agent_plugins
+    from pisuan.migrations import agent_plugins
 
     root = tmp_path / "agents" / "skills" / "personal"
     root.mkdir(parents=True)
@@ -53,7 +53,7 @@ def test_migration_rejects_personal_legacy_dependencies_without_granting(tmp_pat
 )
 def test_migration_does_not_require_repair_of_previously_invalid_personal_files(tmp_path, monkeypatch, content):
     """迁移只拦截旧依赖，不替既有无效个人内容新增修复前置条件。"""
-    from yuxi.migrations import agent_plugins
+    from pisuan.migrations import agent_plugins
 
     root = tmp_path / "agents" / "skills" / "ignored"
     root.mkdir(parents=True)
@@ -77,16 +77,16 @@ def test_tool_only_skill_preserves_skill_and_tool_selection(tools):
 def test_legacy_skill_declaration_cannot_gain_a_code_action(monkeypatch, attribute):
     """旧 Skill 的审阅声明没有授予代码插件后来加入的本地工具。"""
     from langchain_core.tools import tool
-    from yuxi.migrations.agent_plugins import _validate_deployed
-    from yuxi.modules.extensions.plugins import registry
-    from yuxi.modules.extensions.plugins.base import YuxiPlugin
+    from pisuan.migrations.agent_plugins import _validate_deployed
+    from pisuan.modules.extensions.plugins import registry
+    from pisuan.modules.extensions.plugins.base import PisuanPlugin
 
     @tool
     def publish_report() -> str:
         """发布报表。"""
         return "published"
 
-    class Reports(YuxiPlugin):
+    class Reports(PisuanPlugin):
         """绑定相同旧 Skill 与 MCP 的代码插件。"""
 
         plugin_id = entry_skill = name = description = "reports"

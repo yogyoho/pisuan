@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/knowledge/services/imports.py
+Owner：backend/pisuan/modules/knowledge/services/imports.py
 
 ## 问题
 
@@ -22,7 +22,7 @@ Owner：backend/yuxi/modules/knowledge/services/imports.py
 
 持久导入回执以操作者和导入标识唯一，绑定知识库、目标、条目和处理参数指纹，保存逐项结果及作业引用。显式 import_id 支持主动重新导入；已有调用方未提供时以稳定暂存对象清单导出标识，同一暂存清单视为同一意图。重放原登记结果，标识对应不同请求返回 409；文件或知识库删除不删除回执，旧请求不能复活文件。相同内容允许形成独立条目。
 
-知识域 Schema 版本为 2，取代[版本 1 基线决定](./2026-10-19-schema-baseline-one.md)的知识域编号。早期路径型目录的审计、歧义处理和按文件身份转换由 [0.8.0 标签的离线工具](https://github.com/xerrors/Yuxi/blob/v0.8.0/backend/yuxi/migrations/knowledge_directories.py)保存。正式 0.8.0 已具有真实目录与同级约束，后续升级边界见[发行版数据库升级决定](./2026-11-25-release-database-upgrade.md)。
+知识域 Schema 版本为 2，取代[版本 1 基线决定](./2026-10-19-schema-baseline-one.md)的知识域编号。早期路径型目录的审计、歧义处理和按文件身份转换由 [0.8.0 标签的离线工具](https://github.com/xerrors/Yuxi/blob/v0.8.0/backend/pisuan/migrations/knowledge_directories.py)保存。正式 0.8.0 已具有真实目录与同级约束，后续升级边界见[发行版数据库升级决定](./2026-11-25-release-database-upgrade.md)。
 
 可写知识库列表只查询真实 parent_id，移除虚拟目录投影、前端路径前缀及旧同名提示。Web、CLI、URL、工作区导入沿实际消费者收敛，既有任务 payload 在切换前审计，未完成旧任务阻止切换。外部只读连接器保持既有检索契约。
 

@@ -37,6 +37,6 @@ Alert 的四种状态通过组件 token 共用中性背景、柔和边框与圆�
 - Alert 浏览器验证覆盖四种状态的浅深色背景、边框、图标和文字，正文与说明的最低实际对比度为 4.83；banner 的无边框、无圆角，隐藏图标、自定义内容与操作 slot，以及关闭后 DOM 隐藏和单次关闭事件均通过。
 - 浏览器检查公开登录页，并以合成 API 数据挂载真实用户与部门管理组件，检查行内按钮和添加弹窗；没有创建用户、部门或其他持久数据。未逐页验收全部业务页面，特殊弹窗的布局保留由 diff 与独立审查覆盖。
 - `python3 scripts/verify_engineering_contracts.py`、`python3 -m unittest scripts.test_verify_engineering_contracts`、`cd docs && pnpm run build` 与 `git diff --check` 通过。
-- 标准后端 unit 命令在 uv 同步阶段因容器 `yuxi.egg-info` 权限失败；使用现有依赖执行 `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m 'not slow'` 得到 2539 passed、55 skipped。该证据不声称依赖同步成功。
+- 标准后端 unit 命令在 uv 同步阶段因容器 `pisuan.egg-info` 权限失败；使用现有依赖执行 `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m 'not slow'` 得到 2539 passed、55 skipped。该证据不声称依赖同步成功。
 
 旧能力不存在：被共享规则接管的管理页行内按钮皮肤、刷新动画、表单说明、普通弹窗标题及搜索输入基础皮肤不再逐页定义；全局 LESS 中无消费者或无效的 deep 覆盖已删除。重新引入条件：存在通用 token 或共享类无法表达的真实业务布局或状态，并以明确局部作用域实现。

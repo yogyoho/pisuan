@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/repositories/tool_audit.py
+Owner：backend/pisuan/modules/agents/repositories/tool_audit.py
 
 ## 问题
 

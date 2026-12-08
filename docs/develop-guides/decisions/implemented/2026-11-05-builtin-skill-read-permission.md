@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/extensions/skills/builtin/sync.py
+Owner：backend/pisuan/modules/extensions/skills/builtin/sync.py
 
 ## 问题
 

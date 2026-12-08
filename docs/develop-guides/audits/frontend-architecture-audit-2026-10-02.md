@@ -51,7 +51,7 @@ AgentView 已瘦身，但其余页面未跟上：`DataBaseInfoView.vue` 1424 行
 
 ### 7. 持久化与 Token 管理分裂（中高）
 
-- pinia-plugin-persistedstate 已注册但**只有 2/10 个 store 在用**；其余持久化全部手写 storage，key 命名三种风格并存（`yuxi:` / `yuxi_` / 裸 key）。
+- pinia-plugin-persistedstate 已注册但**只有 2/10 个 store 在用**；其余持久化全部手写 storage，key 命名三种风格并存（`pisuan:` / `pisuan_` / 裸 key）。
 - **token `user_token` 有三处写入点**：`user.js:36`、`OIDCCallbackView.vue:83`、`DebugComponent.vue:1136`（超管模拟登录直写 localStorage，绕过 user store 的会话状态机）。DebugComponent（2388 行）还内置了一个生产包里的 localStorage 管理器。
 - 存 localStorage 意味着 XSS 即会话接管；缓解靠 DOMPurify 渲染管线，但 `AgentFilePreview.vue:245,360` 有 `v-html` 注入 hljs 输出。
 - `sessionStorage` 的 OIDC 重定向语义分裂为 `redirect` / `oidc_redirect` 两个 key、三处写入。

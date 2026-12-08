@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.domain_factory.services import eia_standard_service as svc
+from pisuan.modules.domain_factory.services import eia_standard_service as svc
 
 
 class FakeSession:

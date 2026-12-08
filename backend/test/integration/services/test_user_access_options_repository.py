@@ -7,8 +7,8 @@ import uuid
 import pytest
 from sqlalchemy import func, select
 
-from yuxi.modules.identity.models import Department, User
-from yuxi.modules.identity.repositories.users import UserRepository
+from pisuan.modules.identity.models import Department, User
+from pisuan.modules.identity.repositories.users import UserRepository
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 

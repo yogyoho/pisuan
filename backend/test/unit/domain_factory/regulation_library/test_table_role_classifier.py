@@ -1,6 +1,6 @@
 """表角色判别器：prompt 模板转义与标题快路径规则。"""
 
-from yuxi.modules.domain_factory.regulation_library.table_role_classifier import TableRoleClassifier, classify_table_role_by_title
+from pisuan.modules.domain_factory.regulation_library.table_role_classifier import TableRoleClassifier, classify_table_role_by_title
 
 
 def _build_prompt(doc_code: str, unit_no: str, title: str, content: str) -> str:

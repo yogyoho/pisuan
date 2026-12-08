@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/knowledge/utils/url_fetcher.py
+Owner：backend/pisuan/modules/knowledge/utils/url_fetcher.py
 
 ## 问题
 

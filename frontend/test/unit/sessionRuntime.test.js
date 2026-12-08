@@ -33,10 +33,10 @@ function setup(t) {
   Object.assign(api, {
     getPublicThread: async () => {
       lookups++
-      return { yuxi: { current_turn: { id: 'turn' } } }
+      return { pisuan: { current_turn: { id: 'turn' } } }
     },
-    getThreadTurn: async () => ({ id: 'turn', status: 'in_progress', yuxi: { current_run_id: 'run', status: 'running' } }),
-    getSessionItems: async () => ({ data: [], yuxi: { runs: [] }, has_more: false, last_id: null }),
+    getThreadTurn: async () => ({ id: 'turn', status: 'in_progress', pisuan: { current_run_id: 'run', status: 'running' } }),
+    getSessionItems: async () => ({ data: [], pisuan: { runs: [] }, has_more: false, last_id: null }),
     getAgentState: async () => ({ agent_state: {} }),
     getThreadQueue: async () => ({ inputs: [], status: 'ready' }),
     streamThreadEvents: async (_id, _after, { signal }) => {
@@ -79,15 +79,15 @@ async function setupReasoningStream(t) {
   t.after(detach)
   let sequence = 0
   const send = async (fields) => {
-    harness.emit({ session_id: 'thread', turn_id: 'turn', yuxi: { run_id: 'run' },
+    harness.emit({ session_id: 'thread', turn_id: 'turn', pisuan: { run_id: 'run' },
       event_id: `reasoning-event-${++sequence}`, ...fields })
     await tick()
   }
   const item = { id: 'thinking', type: 'message', role: 'assistant', status: 'in_progress',
-    turn_id: 'turn', content: [], yuxi: { run_id: 'run', message_id: 1, output_index: 0 } }
+    turn_id: 'turn', content: [], pisuan: { run_id: 'run', message_id: 1, output_index: 0 } }
   await send({ type: 'agent.session.turn.item.added', item })
   const reasoning = (delta, content_index = 0) => send({
-    type: 'yuxi.session.turn.reasoning.delta', item_id: item.id, content_index, delta
+    type: 'pisuan.session.turn.reasoning.delta', item_id: item.id, content_index, delta
   })
   return { ...harness, send, item, reasoning,
     state: harness.runtime.getThreadState('thread'),
@@ -100,20 +100,20 @@ test('流式只展示当前思考段，完成后隐藏且原始文本完整', as
   await h.reasoning('先检查')
   await h.reasoning('输入')
   assert.equal(h.visible()[0].reasoning_content, '先检查输入')
-  await h.send({ type: 'yuxi.session.turn.state', agent_state: { todos: [] } })
+  await h.send({ type: 'pisuan.session.turn.state', agent_state: { todos: [] } })
   await h.reasoning('')
   await h.send({ type: 'agent.session.turn.output_text.delta', item_id: h.item.id,
     content_index: 0, delta: '' })
   assert.equal(h.visible()[0].reasoning_content, '先检查输入')
-  await h.send({ type: 'yuxi.session.turn.reasoning.done', item_id: h.item.id,
+  await h.send({ type: 'pisuan.session.turn.reasoning.done', item_id: h.item.id,
     content_index: 0, text: '先检查输入，已完成' })
   assert.deepEqual(h.visible(), [])
   await h.reasoning('迟到增量')
   assert.deepEqual(h.visible(), [])
-  assert.equal(h.state.itemState.items.thinking.yuxi.reasoning[0], '先检查输入，已完成')
+  assert.equal(h.state.itemState.items.thinking.pisuan.reasoning[0], '先检查输入，已完成')
   await h.reasoning('另一段', 2)
   assert.equal(h.visible()[0].reasoning_content, '另一段')
-  assert.equal(h.state.itemState.items.thinking.yuxi.reasoning[0], '先检查输入，已完成')
+  assert.equal(h.state.itemState.items.thinking.pisuan.reasoning[0], '先检查输入，已完成')
   await h.send({ type: 'agent.session.turn.item.done', item: {
     ...h.state.itemState.items.thinking, status: 'completed'
   } })
@@ -134,7 +134,7 @@ test('没有 reasoning.done 时，正文或工具开始仍隐藏当前思考', a
       content_index: 0, part: { type: 'output_text', text: '完整回答正文' } },
     { type: 'agent.session.turn.item.added', item: { id: 'tool', type: 'function_call',
       name: 'read_file', call_id: 'call', arguments: {}, status: 'in_progress', turn_id: 'turn',
-      yuxi: { run_id: 'run', message_id: 2, output_index: 1 } } }
+      pisuan: { run_id: 'run', message_id: 2, output_index: 1 } } }
   ].entries()) {
     await h.reasoning('正在分析', index)
     assert.equal(h.visible().length, 1)
@@ -142,12 +142,12 @@ test('没有 reasoning.done 时，正文或工具开始仍隐藏当前思考', a
     assert.deepEqual(h.visible(), [], transition.type)
     await h.reasoning('迟到增量', index)
     assert.deepEqual(h.visible(), [], `${transition.type} 后旧段不能重新出现`)
-    assert.equal(h.state.itemState.items.thinking.yuxi.reasoning[index], '正在分析迟到增量')
+    assert.equal(h.state.itemState.items.thinking.pisuan.reasoning[index], '正在分析迟到增量')
   }
   const messages = h.runtime.threadMessages.thread
   assert.equal(messages[0].content, '完整回答正文')
   assert.equal(messages[1].tool_calls[0].name, 'read_file')
-  assert.ok(h.state.itemState.items.thinking.yuxi.reasoning[0])
+  assert.ok(h.state.itemState.items.thinking.pisuan.reasoning[0])
 })
 
 test('新思考替换旧思考，重复事件和其他 Run 事件不改变当前展示', async (t) => {
@@ -155,42 +155,42 @@ test('新思考替换旧思考，重复事件和其他 Run 事件不改变当前
   await h.reasoning('旧段')
   const tool = { type: 'agent.session.turn.item.added', item: { id: 'old-tool',
     type: 'function_call', name: 'read_file', call_id: 'old-call', arguments: {},
-    status: 'in_progress', turn_id: 'turn', yuxi: { run_id: 'run', message_id: 2 } } }
+    status: 'in_progress', turn_id: 'turn', pisuan: { run_id: 'run', message_id: 2 } } }
   await h.send(tool)
-  const old = { type: 'yuxi.session.turn.reasoning.delta', item_id: h.item.id,
+  const old = { type: 'pisuan.session.turn.reasoning.delta', item_id: h.item.id,
     content_index: 0, delta: '旧事件', event_id: 'same-event' }
   await h.send(old)
   await h.reasoning('当前段', 2)
   await h.send(tool)
   await h.send(old)
   await h.send({ type: 'agent.session.turn.item.added', item: {
-    ...h.item, id: 'other-run', yuxi: { run_id: 'old-run', message_id: 2 }
+    ...h.item, id: 'other-run', pisuan: { run_id: 'old-run', message_id: 2 }
   } })
-  await h.send({ type: 'yuxi.session.turn.reasoning.delta', item_id: 'other-run',
-    content_index: 0, delta: '其他运行', yuxi: { run_id: 'old-run' } })
+  await h.send({ type: 'pisuan.session.turn.reasoning.delta', item_id: 'other-run',
+    content_index: 0, delta: '其他运行', pisuan: { run_id: 'old-run' } })
   await h.send({ type: 'agent.session.turn.output_text.delta', item_id: 'other-run',
-    content_index: 0, delta: '其他正文', yuxi: { run_id: 'old-run' } })
+    content_index: 0, delta: '其他正文', pisuan: { run_id: 'old-run' } })
   assert.equal(h.visible().length, 1)
   assert.equal(h.visible()[0].reasoning_content, '当前段')
-  await h.send({ type: 'yuxi.session.turn.reasoning.done', item_id: h.item.id,
+  await h.send({ type: 'pisuan.session.turn.reasoning.done', item_id: h.item.id,
     content_index: 0, text: '旧段完成' })
   assert.equal(h.visible()[0].reasoning_content, '当前段')
   await h.reasoning('新段', 4)
   await h.reasoning('迟到增量', 2)
   assert.equal(h.visible()[0].reasoning_content, '新段', '旧段不能抢回新段的展示')
-  assert.equal(h.state.itemState.items.thinking.yuxi.reasoning[2], '当前段迟到增量')
+  assert.equal(h.state.itemState.items.thinking.pisuan.reasoning[2], '当前段迟到增量')
 })
 
 test('断线恢复的完成索引关闭旧思考，历史快照不会制造正在思考', async (t) => {
   const h = await setupReasoningStream(t)
   await h.reasoning('未完成片段')
-  const snapshot = { ...h.item, yuxi: { ...h.item.yuxi,
+  const snapshot = { ...h.item, pisuan: { ...h.item.pisuan,
     reasoning: { 0: '完整思考' }, completed_reasoning_indices: [0] } }
-  api.getSessionItems = async () => ({ data: [snapshot], yuxi: { runs: [] }, has_more: false })
-  await h.send({ type: 'yuxi.session.resync' })
+  api.getSessionItems = async () => ({ data: [snapshot], pisuan: { runs: [] }, has_more: false })
+  await h.send({ type: 'pisuan.session.resync' })
   await tick()
   assert.deepEqual(h.visible(), [])
-  assert.equal(h.state.itemState.items.thinking.yuxi.reasoning[0], '完整思考')
+  assert.equal(h.state.itemState.items.thinking.pisuan.reasoning[0], '完整思考')
   await h.reasoning('重放旧片段')
   assert.deepEqual(h.visible(), [])
   h.runtime.resetThreadExecution('thread')
@@ -205,15 +205,15 @@ for (const status of ['completed', 'failed', 'cancelled', 'requires_action']) {
     await h.reasoning('终态前思考')
     const snapshot = { ...h.item, status: status === 'failed' ? 'failed' : 'completed',
       content: [{ type: 'output_text', text: '保留正文' }],
-      yuxi: { ...h.item.yuxi, reasoning: { 0: '完整思考' } } }
-    api.getSessionItems = async () => ({ data: [snapshot], yuxi: { runs: [] }, has_more: false })
+      pisuan: { ...h.item.pisuan, reasoning: { 0: '完整思考' } } }
+    api.getSessionItems = async () => ({ data: [snapshot], pisuan: { runs: [] }, has_more: false })
     await h.send({ type: `agent.session.turn.${status}`, turn: { id: 'turn', status,
-      yuxi: { waitpoint: { kind: 'question', id: 'waiting' } } } })
+      pisuan: { waitpoint: { kind: 'question', id: 'waiting' } } } })
     await tick()
     assert.equal(h.state.isStreaming, false)
     assert.deepEqual(h.visible(), [])
     assert.equal(h.runtime.threadMessages.thread[0].content, '保留正文')
-    assert.equal(h.state.itemState.items.thinking.yuxi.reasoning[0], '完整思考')
+    assert.equal(h.state.itemState.items.thinking.pisuan.reasoning[0], '完整思考')
   })
 }
 
@@ -225,7 +225,7 @@ test('取消请求和协作等待撤下思考，不删除协议内容', async (t
     assert.deepEqual(h.visible(), [], flag)
     h.state[flag] = false
   }
-  assert.equal(h.state.itemState.items.thinking.yuxi.reasoning[0], '保留的原文')
+  assert.equal(h.state.itemState.items.thinking.pisuan.reasoning[0], '保留的原文')
 })
 
 test('首次观察与清理后重建声明运行版本、协作等待和审批默认值，并隔离 Thread', (t) => {
@@ -268,10 +268,10 @@ test('页面和侧栏共享一个流及恢复请求，卸载一个视图不停�
   const state = runtime.getThreadState('thread')
   first()
   h.emit({
-    type: 'yuxi.session.turn.state',
+    type: 'pisuan.session.turn.state',
     session_id: 'thread',
     turn_id: 'turn',
-    yuxi: { run_id: 'run' },
+    pisuan: { run_id: 'run' },
     agent_state: { todos: ['shared after detach'] }
   })
   await tick()
@@ -291,7 +291,7 @@ test('重复启动同一轮不重连，另一视图读取同一份持久历史',
   let histories = 0
   api.getSessionItems = async () => {
     histories++
-    return { data: [], yuxi: { runs: [{ id: 'result-run' }] }, has_more: false, last_id: null }
+    return { data: [], pisuan: { runs: [{ id: 'result-run' }] }, has_more: false, last_id: null }
   }
   const stream = runtime.startRunStream('thread', 'run', null, { turnId: 'turn' })
   await tick()
@@ -329,8 +329,8 @@ test('最后一个视图释放后，迟到恢复和历史不能启动流或覆�
   const detachNew = runtime.observeThread('thread', {})
   runtime.getThreadState('thread').historyLoaded = true
   const newItems = runtime.getThreadState('thread').itemState
-  for (const release of lookupResolvers) release({ yuxi: { current_turn: { id: 'old-turn' } } })
-  releaseHistory({ data: [], yuxi: { runs: [{ id: 'old-run' }] }, has_more: false, last_id: null })
+  for (const release of lookupResolvers) release({ pisuan: { current_turn: { id: 'old-turn' } } })
+  releaseHistory({ data: [], pisuan: { runs: [{ id: 'old-run' }] }, has_more: false, last_id: null })
   await Promise.all([resume, history])
   assert.equal(h.counts().subscriptions, 0)
   assert.equal(runtime.getThreadState('thread').itemState, newItems)
@@ -351,7 +351,7 @@ test('同一 Thread 的旧恢复快照不能覆盖刚开始的新执行', async 
   await tick()
   const stream = runtime.startRunStream('thread', 'new-run', null, { turnId: 'new-turn' })
   await tick()
-  releaseLookup({ yuxi: { current_turn: null } })
+  releaseLookup({ pisuan: { current_turn: null } })
   await restoring
   const state = runtime.getThreadState('thread')
   assert.equal(state.activeRunId, 'new-run')
@@ -375,7 +375,7 @@ for (const historyFails of [false, true]) {
       turn_id: 'turn',
       status: 'completed',
       content: [{ type: 'output_text', text: 'FINAL OUTPUT' }],
-      yuxi: { run_id: 'run', message_id: 'output' }
+      pisuan: { run_id: 'run', message_id: 'output' }
     }
     api.getSessionItems = async () => {
       requests++
@@ -385,7 +385,7 @@ for (const historyFails of [false, true]) {
         })
       if (historyFails) throw new Error('history unavailable')
       return {
-        data: [item], yuxi: { runs: [] }, has_more: false, last_id: item.id
+        data: [item], pisuan: { runs: [] }, has_more: false, last_id: item.id
       }
     }
     const old = runtime.refreshThreadHistory('thread')
@@ -397,7 +397,7 @@ for (const historyFails of [false, true]) {
       event_id: 'done-output',
       session_id: 'thread',
       turn_id: 'turn',
-      yuxi: { run_id: 'run' },
+      pisuan: { run_id: 'run' },
       item
     })
     h.emit({
@@ -405,11 +405,11 @@ for (const historyFails of [false, true]) {
       event_id: 'completed',
       session_id: 'thread',
       turn_id: 'turn',
-      yuxi: { run_id: 'run', current_run_id: 'run' },
+      pisuan: { run_id: 'run', current_run_id: 'run' },
       turn: { status: 'completed' }
     })
     await stream
-    resolveOld({ data: [], yuxi: { runs: [] }, has_more: false, last_id: null })
+    resolveOld({ data: [], pisuan: { runs: [] }, has_more: false, last_id: null })
     await old
     await tick()
     await tick()
@@ -438,7 +438,7 @@ test('旧终态历史完成时不能清空重挂载实例的新流', async (t) =
     event_id: 'completed',
     session_id: 'thread',
     turn_id: 'turn',
-    yuxi: { run_id: 'run', current_run_id: 'run' },
+    pisuan: { run_id: 'run', current_run_id: 'run' },
     turn: { status: 'completed' }
   })
   await old
@@ -447,7 +447,7 @@ test('旧终态历史完成时不能清空重挂载实例的新流', async (t) =
   const detachNew = runtime.observeThread('thread', {})
   const active = runtime.startRunStream('thread', 'new-run', null, { turnId: 'new-turn' })
   await tick()
-  resolveHistory({ data: [], yuxi: { runs: [] }, has_more: false, last_id: null })
+  resolveHistory({ data: [], pisuan: { runs: [] }, has_more: false, last_id: null })
   await tick()
   await tick()
   assert.equal(runtime.getThreadState('thread').activeRunId, 'new-run')
@@ -470,7 +470,7 @@ test('同一 SSE 内进入新 Run 后，旧恢复快照不能恢复旧等待点'
         return new Promise((resolve) => {
           resolveOld = resolve
         })
-      return { id: 'turn', status: 'in_progress', yuxi: { current_run_id: 'run2', status: 'running' } }
+      return { id: 'turn', status: 'in_progress', pisuan: { current_run_id: 'run2', status: 'running' } }
     }
     const restoring = runtime.resumeActiveRunForThread('thread')
     await tick()
@@ -480,12 +480,12 @@ test('同一 SSE 内进入新 Run 后，旧恢复快照不能恢复旧等待点'
       type: 'agent.session.turn.in_progress',
       session_id: 'thread',
       turn_id: 'turn',
-      yuxi: { run_id: 'run2', current_run_id: 'run2' }, turn: { status: 'in_progress' }
+      pisuan: { run_id: 'run2', current_run_id: 'run2' }, turn: { status: 'in_progress' }
     })
     await tick()
     await tick()
     assert.equal(runtime.getThreadState('thread').activeRunId, 'run2')
-    resolveOld({ id: 'turn', status: 'requires_action', yuxi: {
+    resolveOld({ id: 'turn', status: 'requires_action', pisuan: {
       current_run_id: 'run',
       status: 'waiting',
       waitpoint: {
@@ -521,18 +521,18 @@ test('SSE 校验旧 Run 期间的新恢复结果不能被旧事件覆盖', async
       return new Promise((resolve) => {
         releaseOld = resolve
       })
-    return { id: 'turn', status: 'in_progress', yuxi: { status: 'running', current_run_id: 'run3' } }
+    return { id: 'turn', status: 'in_progress', pisuan: { status: 'running', current_run_id: 'run3' } }
   }
   h.emit({
     type: 'agent.session.turn.in_progress',
     session_id: 'thread',
     turn_id: 'turn',
-    yuxi: { run_id: 'run2', current_run_id: 'run2' }, turn: { status: 'in_progress' }
+    pisuan: { run_id: 'run2', current_run_id: 'run2' }, turn: { status: 'in_progress' }
   })
   await tick()
   await runtime.resumeActiveRunForThread('thread')
   assert.equal(runtime.getThreadState('thread').activeRunId, 'run3')
-  releaseOld({ id: 'turn', status: 'in_progress', yuxi: { status: 'running', current_run_id: 'run2' } })
+  releaseOld({ id: 'turn', status: 'in_progress', pisuan: { status: 'running', current_run_id: 'run2' } })
   await tick()
   await tick()
   assert.equal(runtime.getThreadState('thread').activeRunId, 'run3')
@@ -554,10 +554,10 @@ test('旧 checkpoint 查询不能覆盖新 Run 的状态事件', async (t) => {
   const stream = runtime.startRunStream('thread', 'run', null, { turnId: 'turn' })
   await tick()
   h.emit({
-    type: 'yuxi.session.turn.state',
+    type: 'pisuan.session.turn.state',
     session_id: 'thread',
     turn_id: 'turn',
-    yuxi: { run_id: 'run' },
+    pisuan: { run_id: 'run' },
     agent_state: { todos: ['new state'] }
   })
   await tick()
@@ -573,7 +573,7 @@ test('恢复人类操作使用持久等待点，状态面板的 checkpoint 不�
   t.after(runtime.observeThread('thread', {}))
   api.getThreadTurn = async () => ({
     id: 'turn', status: 'requires_action',
-    yuxi: {
+    pisuan: {
       current_run_id: 'run',
       waitpoint: { id: 'waitpoint', run_id: 'run', kind: 'answer', questions: [{ question_id: 'q' }] },
       output: [], runs: []
@@ -603,7 +603,7 @@ test('恢复人类操作使用持久等待点，状态面板的 checkpoint 不�
 test('分页历史合并更早内容，刷新跨过断线缺口且保留已加载页面', async (t) => {
   const { runtime } = setup(t)
   const detach = runtime.observeThread('thread', {})
-  api.getPublicThread = async () => ({ id: 'thread', yuxi: { current_turn: null } })
+  api.getPublicThread = async () => ({ id: 'thread', pisuan: { current_turn: null } })
   const item = (id) => ({
     id: String(id),
     type: 'message',
@@ -611,7 +611,7 @@ test('分页历史合并更早内容，刷新跨过断线缺口且保留已加�
     status: 'completed',
     phase: null,
     content: [{ type: 'input_text', text: `message ${id}` }],
-    yuxi: { message_id: id }
+    pisuan: { message_id: id }
   })
   let latest = 9
   const calls = []
@@ -619,7 +619,7 @@ test('分页历史合并更早内容，刷新跨过断线缺口且保留已加�
     calls.push(after)
     const index = after ? Number(after) - 1 : latest
     const data = [index, index - 1].filter((id) => id > 0).map(item)
-    return { data, last_id: data.at(-1)?.id || null, has_more: index > 2, yuxi: { runs: [] } }
+    return { data, last_id: data.at(-1)?.id || null, has_more: index > 2, pisuan: { runs: [] } }
   }
   await runtime.refreshThreadHistory('thread')
   assert.deepEqual(
@@ -646,13 +646,13 @@ test('指定旧 Turn 的内容和结果不替代新运行，也不改变会话�
     id: String(id), turn_id: turnId, type: 'message', role, status: 'completed',
     phase: role === 'assistant' ? 'final_answer' : null,
     content: [{ type: role === 'user' ? 'input_text' : 'output_text', text: content }],
-    yuxi: { message_id: id, run_id: `run-${turnId}` }
+    pisuan: { message_id: id, run_id: `run-${turnId}` }
   })
-  api.getPublicThread = async () => ({ id: 'thread', yuxi: { current_turn: { id: 'next' } } })
+  api.getPublicThread = async () => ({ id: 'thread', pisuan: { current_turn: { id: 'next' } } })
   api.getThreadTurn = async (_id, turnId) => ({
     id: turnId,
     status: turnId === 'old' ? 'completed' : 'in_progress',
-    yuxi: {
+    pisuan: {
       current_run_id: `run-${turnId}`,
       result_run_id: turnId === 'old' ? 'run-old' : null,
       output: turnId === 'old' ? [item(3, 'old', '指定轮次的结果', 'assistant')] : [],
@@ -665,13 +665,13 @@ test('指定旧 Turn 的内容和结果不替代新运行，也不改变会话�
     const data = turnId === 'old'
       ? [item(2, 'old', '指定轮次的输入')]
       : [item(after ? Number(after) - 1 : 6, 'next', '会话窗口')]
-    return { data, last_id: data[0].id, has_more: !turnId && Number(data[0].id) > 4, yuxi: { runs: [] } }
+    return { data, last_id: data[0].id, has_more: !turnId && Number(data[0].id) > 4, pisuan: { runs: [] } }
   }
   await runtime.loadThread('thread')
   assert.equal(runtime.getThreadState('thread').currentTurnId, 'next')
   assert.equal(runtime.historyPages.thread.after, '4')
   const earlier = await runtime.reconcileTurnHistory('thread', 'old')
-  assert.equal(earlier.yuxi.result_run_id, 'run-old')
+  assert.equal(earlier.pisuan.result_run_id, 'run-old')
   assert.equal(runtime.historyPages.thread.after, '4')
   assert.equal(runtime.getThreadState('thread').currentTurnId, 'next')
   assert.equal(runtime.getThreadState('thread').activeRunId, 'run-next')
@@ -696,17 +696,17 @@ test('在途读取不能覆盖更新的授权详情，详情读取本身不会�
   const state = runtime.peekThreadState('thread')
   assert.equal(runtime.applyThreadDetail('thread', {
     id: 'thread', agent: { id: 'a' }, status: 'idle',
-    yuxi: { title: '已保存的标题', archived: true, current_turn: null }
+    pisuan: { title: '已保存的标题', archived: true, current_turn: null }
   }, state), true)
   request.resolve({
     id: 'thread', agent: { id: 'a' }, status: 'idle',
-    yuxi: { title: '旧标题', archived: false, current_turn: null }
+    pisuan: { title: '旧标题', archived: false, current_turn: null }
   })
   await refresh
-  assert.equal(state.detail.yuxi.title, '已保存的标题')
-  assert.equal(state.detail.yuxi.archived, true)
+  assert.equal(state.detail.pisuan.title, '已保存的标题')
+  assert.equal(state.detail.pisuan.archived, true)
   assert.deepEqual(sidebar.threads, [])
-  assert.equal(runtime.applyThreadDetail('inactive', { id: 'inactive', yuxi: {} }), false)
+  assert.equal(runtime.applyThreadDetail('inactive', { id: 'inactive', pisuan: {} }), false)
   assert.equal(runtime.peekThreadState('inactive'), null)
 })
 
@@ -717,7 +717,7 @@ test('已查看回执与会话修改分别发布未读和元数据', async (t) =
   t.after(runtime.observeThread('thread', {}))
   const detail = (title, unread, status = 'in_progress') => ({
     id: 'thread', agent: { id: 'a', model: 'model' }, status,
-    yuxi: { title, unread, archived: false, current_turn: null }
+    pisuan: { title, unread, archived: false, current_turn: null }
   })
   const original = detail('原有标题', true)
   sidebar.threads = [original]
@@ -732,23 +732,23 @@ test('已查看回执与会话修改分别发布未读和元数据', async (t) =
   const refresh = runtime.refreshThreadHistory('thread')
   await started.promise
   runtime.applyThreadViewed('thread', detail('已查看回执中的旧标题', false, 'completed'), state)
-  assert.equal(state.detail.yuxi.title, '原有标题')
+  assert.equal(state.detail.pisuan.title, '原有标题')
   assert.equal(sidebar.threads[0].status, 'in_progress')
   request.resolve(detail('授权读取中的新标题', true))
   await refresh
-  assert.equal(state.detail.yuxi.title, '授权读取中的新标题')
-  assert.equal(state.detail.yuxi.unread, false)
-  assert.equal(sidebar.threads[0].yuxi.unread, false)
+  assert.equal(state.detail.pisuan.title, '授权读取中的新标题')
+  assert.equal(state.detail.pisuan.unread, false)
+  assert.equal(sidebar.threads[0].pisuan.unread, false)
   runtime.applyThreadDetail('thread', detail('用户保存的新标题', true, 'completed'), state)
-  assert.equal(state.detail.yuxi.title, '用户保存的新标题')
-  assert.equal(state.detail.yuxi.unread, false)
+  assert.equal(state.detail.pisuan.title, '用户保存的新标题')
+  assert.equal(state.detail.pisuan.unread, false)
   assert.equal(state.detail.status, 'in_progress')
 })
 
 test('首次和追加各读取最多三页，短历史停止且并发追加共享同一窗口', async (t) => {
   const { runtime } = setup(t)
   const detach = runtime.observeThread('thread', {})
-  api.getPublicThread = async () => ({ id: 'thread', yuxi: { current_turn: null } })
+  api.getPublicThread = async () => ({ id: 'thread', pisuan: { current_turn: null } })
   const calls = []
   api.getSessionItems = async (_id, { after, limit = 100 }) => {
     calls.push({ after, limit })
@@ -761,10 +761,10 @@ test('首次和追加各读取最多三页，短历史停止且并发追加共�
         role: 'user',
         status: 'completed',
         content: [{ type: 'input_text', text: `message ${id}` }],
-        yuxi: { message_id: id }
+        pisuan: { message_id: id }
       }
     })
-    return { data, last_id: data.at(-1).id, has_more: newest > limit, yuxi: { runs: [] } }
+    return { data, last_id: data.at(-1).id, has_more: newest > limit, pisuan: { runs: [] } }
   }
   await runtime.refreshThreadHistory('thread')
   assert.equal(runtime.threadMessages.thread.length, 300)
@@ -798,17 +798,17 @@ test('首次打开已结束的长轮次只补未读尾页，交错的其他轮�
   const firstView = runtime.observeThread('thread', { onTerminalDetected: () => completions++ })
   t.after(firstView)
   const current = { id: 'turn', status: 'completed', current_run_id: 'run', result_run_id: 'run' }
-  api.getPublicThread = async () => ({ id: 'thread', yuxi: { current_turn: current } })
+  api.getPublicThread = async () => ({ id: 'thread', pisuan: { current_turn: current } })
   const item = (n) => ({
     id: String(n), turn_id: n % 11 === 1 || n < 30 ? 'other' : 'turn',
     type: 'message', role: 'user', status: 'completed',
-    content: [{ type: 'input_text', text: String(n) }], yuxi: { message_id: n }
+    content: [{ type: 'input_text', text: String(n) }], pisuan: { message_id: n }
   })
   const items = Array.from({ length: 410 }, (_, i) => item(410 - i))
   const final = { ...item(411), id: 'final', role: 'assistant', phase: 'final_answer',
-    content: [{ type: 'output_text', text: '正式结果' }], yuxi: { message_id: 411, run_id: 'run' } }
+    content: [{ type: 'output_text', text: '正式结果' }], pisuan: { message_id: 411, run_id: 'run' } }
   api.getThreadTurn = async () => ({ id: 'turn', status: 'completed',
-    yuxi: { current_run_id: 'run', result_run_id: 'run', runs: [{ id: 'run', turn_id: 'turn', status: 'completed' }], output: [final] } })
+    pisuan: { current_run_id: 'run', result_run_id: 'run', runs: [{ id: 'run', turn_id: 'turn', status: 'completed' }], output: [final] } })
   const calls = [], transferred = []
   let failTail = false
   api.getSessionItems = async (_threadId, { after, turnId, limit }) => {
@@ -822,7 +822,7 @@ test('首次打开已结束的长轮次只补未读尾页，交错的其他轮�
     const data = source.slice(offset, offset + limit)
     calls.push([turnId ?? null, after ?? null])
     transferred.push(...data.map(item => item.id))
-    return { data, has_more: offset + limit < source.length, last_id: data.at(-1)?.id, yuxi: { runs: [] } }
+    return { data, has_more: offset + limit < source.length, last_id: data.at(-1)?.id, pisuan: { runs: [] } }
   }
   assert.equal(await runtime.loadThread('thread'), true)
   const firstWindow = items.slice(0, 300)
@@ -866,24 +866,24 @@ test('首读历史期间有新输入且旧恢复在途，仍恢复唯一订阅',
       hold = false
       return earlier.promise
     }
-    return { id: 'thread', yuxi: { current_turn: current } }
+    return { id: 'thread', pisuan: { current_turn: current } }
   }
   api.getThreadTurn = async (_threadId, id) => {
     const turn = id === done.id ? done : next
-    return { id, status: turn.status, yuxi: { ...turn, output: [], runs: [] } }
+    return { id, status: turn.status, pisuan: { ...turn, output: [], runs: [] } }
   }
   const input = { id: 'new-input', turn_id: 'next', type: 'message', role: 'user', status: 'completed',
-    content: [{ type: 'input_text', text: '外部提交的新输入' }], yuxi: { run_id: 'new', message_id: 2 } }
+    content: [{ type: 'input_text', text: '外部提交的新输入' }], pisuan: { run_id: 'new', message_id: 2 } }
   api.getSessionItems = async () => {
     const data = current === next ? [input] : []
     current = next
-    return { data, has_more: false, last_id: data.at(-1)?.id, yuxi: { runs: [] } }
+    return { data, has_more: false, last_id: data.at(-1)?.id, pisuan: { runs: [] } }
   }
   const old = runtime.resumeActiveRunForThread('thread')
   await tick()
   const opening = runtime.loadThread('thread')
   await tick()
-  earlier.resolve({ id: 'thread', yuxi: { current_turn: null } })
+  earlier.resolve({ id: 'thread', pisuan: { current_turn: null } })
   await Promise.all([old, opening])
   assert.equal(counts().subscriptions, 1)
   assert.equal(runtime.getThreadState('thread').activeRunId, 'new')
@@ -904,10 +904,10 @@ for (const scenario of ['继续运行', '历史已经结束', '恢复期间结�
     const run = () => ({ id: 'run', turn_id: 'turn', status: completed ? 'completed' : 'running' })
     let completed = scenario === '历史已经结束'
     let turnReads = 0
-    api.getPublicThread = async () => ({ id: 'thread', yuxi: { current_turn: current() } })
+    api.getPublicThread = async () => ({ id: 'thread', pisuan: { current_turn: current() } })
     api.getThreadTurn = async () => {
       if (++turnReads === 2 && settlesDuringRestore) completed = true
-      return { id: 'turn', status: current().status, yuxi: { ...current(), output: [], runs: [run()] } }
+      return { id: 'turn', status: current().status, pisuan: { ...current(), output: [], runs: [run()] } }
     }
     let reads = 0
     const started = Promise.withResolvers(), gate = Promise.withResolvers()
@@ -916,8 +916,8 @@ for (const scenario of ['继续运行', '历史已经结束', '恢复期间结�
       started.resolve()
       await gate.promise
       const data = [{ id: 'input', turn_id: 'turn', type: 'message', role: 'user', status: 'completed',
-        content: [{ type: 'input_text', text: '持久输入' }], yuxi: { run_id: 'run', message_id: 1 } }]
-      return { data, has_more: false, last_id: data.at(-1)?.id, yuxi: { runs: [run()] } }
+        content: [{ type: 'input_text', text: '持久输入' }], pisuan: { run_id: 'run', message_id: 1 } }]
+      return { data, has_more: false, last_id: data.at(-1)?.id, pisuan: { runs: [run()] } }
     }
     const opening = runtime.loadThread('thread')
     await started.promise
@@ -951,9 +951,9 @@ for (const retry of ['手动重读', '在途协作摘要']) {
         await verification.promise
         throw new Error('连接中断')
       }
-      return { id: 'thread', yuxi: { current_turn: submitted ? current : null } }
+      return { id: 'thread', pisuan: { current_turn: submitted ? current : null } }
     }
-    api.getThreadTurn = async () => ({ id: 'turn', status: current.status, yuxi: {
+    api.getThreadTurn = async () => ({ id: 'turn', status: current.status, pisuan: {
       ...current, output: [], runs: [run] } })
     const added = retry === '手动重读' ? 350 : 1
     api.getSessionItems = async (_threadId, { after, limit }) => {
@@ -961,9 +961,9 @@ for (const retry of ['手动重读', '在途协作摘要']) {
       const data = Array.from({ length: Math.min(first, limit) }, (_, index) => {
         const n = first - index
         return { id: String(n), turn_id: n === 1 ? 'old' : 'turn', type: 'message', role: 'user', status: 'completed',
-          content: [{ type: 'input_text', text: `输入 ${n}` }], yuxi: { message_id: n, run_id: n === 1 ? 'old-run' : 'run' } }
+          content: [{ type: 'input_text', text: `输入 ${n}` }], pisuan: { message_id: n, run_id: n === 1 ? 'old-run' : 'run' } }
       })
-      return { data, last_id: data.at(-1)?.id, has_more: first > limit, yuxi: { runs: submitted ? [run] : [] } }
+      return { data, last_id: data.at(-1)?.id, has_more: first > limit, pisuan: { runs: submitted ? [run] : [] } }
     }
     const opening = runtime.loadThread('thread')
     const failed = assert.rejects(opening, /连接中断/)
@@ -986,16 +986,16 @@ test('首次会话页等待在途轮次页，保留会话范围的分页游标',
   const { runtime } = setup(t)
   t.after(runtime.observeThread('thread', {}))
   const current = { id: 'turn', status: 'completed', current_run_id: 'run', result_run_id: 'run' }
-  api.getPublicThread = async () => ({ id: 'thread', yuxi: { current_turn: current } })
-  api.getThreadTurn = async () => ({ id: 'turn', status: 'completed', yuxi: { ...current, output: [], runs: [] } })
+  api.getPublicThread = async () => ({ id: 'thread', pisuan: { current_turn: current } })
+  api.getThreadTurn = async () => ({ id: 'turn', status: 'completed', pisuan: { ...current, output: [], runs: [] } })
   const started = Promise.withResolvers(), gate = Promise.withResolvers()
   api.getSessionItems = async (_id, { turnId }) => {
     started.resolve()
     await gate.promise
     const ids = turnId ? ['turn'] : ['turn', 'other']
     return { data: ids.map((id, index) => ({ id, turn_id: id, type: 'message', role: 'user', status: 'completed',
-      content: [{ type: 'input_text', text: id }], yuxi: { message_id: 2 - index } })),
-    last_id: ids.at(-1), has_more: false, yuxi: { runs: [] } }
+      content: [{ type: 'input_text', text: id }], pisuan: { message_id: 2 - index } })),
+    last_id: ids.at(-1), has_more: false, pisuan: { runs: [] } }
   }
   const prior = runtime.reconcileTurnHistory('thread', 'turn')
   await started.promise
@@ -1017,7 +1017,7 @@ test('历史、流和完成后的显示由同一 item 集合派生，不依赖�
   await tick()
   h.emit({ type: 'agent.session.turn.item.added', event_id: 'added', session_id: 'thread', turn_id: 'turn',
     item: { id: 'live', type: 'message', role: 'assistant', status: 'in_progress',
-      content: [{ type: 'output_text', text: '' }], yuxi: { run_id: 'run', message_id: 1 } } })
+      content: [{ type: 'output_text', text: '' }], pisuan: { run_id: 'run', message_id: 1 } } })
   h.emit({ type: 'agent.session.turn.output_text.delta', event_id: 'delta', session_id: 'thread', turn_id: 'turn',
     item_id: 'live', content_index: 0, delta: 'one fact' })
   await tick()
@@ -1041,7 +1041,7 @@ test('独立阅读装载共享历史与恢复；失败保持可重试而不是�
     reads++
     if (reads === 1) throw new Error('历史读取失败')
     return { data: [{ id: 'read', type: 'message', role: 'user', status: 'completed',
-      content: [{ type: 'input_text', text: '持久历史' }], yuxi: {} }], yuxi: { runs: [] }, has_more: false }
+      content: [{ type: 'input_text', text: '持久历史' }], pisuan: {} }], pisuan: { runs: [] }, has_more: false }
   }
   const failed = await Promise.allSettled([runtime.loadThread('reading'), runtime.loadThread('reading')])
   assert.ok(failed.every((result) => result.status === 'rejected'))
@@ -1069,7 +1069,7 @@ test('旧身份的在途历史与恢复不能写回同名 Thread 的新身份', 
   let resolveOld, started
   const pending = new Promise((resolve) => { started = resolve })
   const page = (text) => ({ data: [{ id: 'same-message', type: 'message', role: 'user', status: 'completed',
-    content: [{ type: 'input_text', text }], yuxi: {} }], yuxi: { runs: [] }, has_more: false })
+    content: [{ type: 'input_text', text }], pisuan: {} }], pisuan: { runs: [] }, has_more: false })
   api.getSessionItems = () => { started(); return new Promise((resolve) => { resolveOld = resolve }) }
   const oldRead = runtime.loadThread('same')
   await pending

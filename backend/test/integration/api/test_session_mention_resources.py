@@ -8,19 +8,19 @@ from fastapi import FastAPI
 from sqlalchemy import select
 
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.api.errors import domain_error_handler
-from yuxi.api.routers.agents.mentions import mention_router
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.scope import ActorScope
-from yuxi.modules.agents.services.mentions import list_session_mention_resources
-from yuxi.modules.extensions.plugins import registry
-from yuxi.modules.extensions.plugins.base import YuxiPlugin
-from yuxi.modules.extensions.skills.models import Skill
-from yuxi.modules.identity.models import APIKey, Department, User
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.workspace.models import Project
-from yuxi.shared.errors import DomainError
+from pisuan.api.errors import domain_error_handler
+from pisuan.api.routers.agents.mentions import mention_router
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.scope import ActorScope
+from pisuan.modules.agents.services.mentions import list_session_mention_resources
+from pisuan.modules.extensions.plugins import registry
+from pisuan.modules.extensions.plugins.base import PisuanPlugin
+from pisuan.modules.extensions.skills.models import Skill
+from pisuan.modules.identity.models import APIKey, Department, User
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.workspace.models import Project
+from pisuan.shared.errors import DomainError
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_managed_resources]
 
@@ -41,13 +41,13 @@ async def test_resource_mentions_use_session_selection_and_current_visibility(mo
             await resume_knowledge.wait()
         return knowledge_bases
 
-    monkeypatch.setattr("yuxi.modules.knowledge.mcp.client.list_knowledge_bases", visible_knowledge_bases)
+    monkeypatch.setattr("pisuan.modules.knowledge.mcp.client.list_knowledge_bases", visible_knowledge_bases)
     current_config = {"context": {"plugins": ["new-plugin"], "skills": ["new-skill"], "knowledges": ["new-kb"]}}
     plugin_ids = ("snapshot-plugin", "new-plugin", "private-plugin", "disabled-plugin", "other-bound-plugin")
     plugins = tuple(
         type(
             plugin_id,
-            (YuxiPlugin,),
+            (PisuanPlugin,),
             {
                 "__doc__": "当前场景的部署插件声明。",
                 "plugin_id": plugin_id,
@@ -182,7 +182,7 @@ async def test_resource_mentions_use_session_selection_and_current_visibility(mo
                 "knowledges": [{"key": "snapshot-kb", "name": "会话知识库", "description": ""}],
             }
 
-            monkeypatch.setattr("yuxi.modules.agents.services.mentions.KNOWLEDGE_MENTION_TIMEOUT_SECONDS", 0.02)
+            monkeypatch.setattr("pisuan.modules.agents.services.mentions.KNOWLEDGE_MENTION_TIMEOUT_SECONDS", 0.02)
             knowledge_stalled = True
             try:
                 async with asyncio.timeout(2):

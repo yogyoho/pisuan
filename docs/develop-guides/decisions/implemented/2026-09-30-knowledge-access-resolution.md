@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/knowledge/services/access.py
+Owner：backend/pisuan/modules/knowledge/services/access.py
 
 ## 问题
 

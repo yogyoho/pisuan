@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/agents/runtime/agent_backends/__init__.py
+Owner：backend/pisuan/modules/agents/runtime/agent_backends/__init__.py
 
 ## 问题
 
@@ -42,8 +42,8 @@ Owner：backend/yuxi/modules/agents/runtime/agent_backends/__init__.py
 | 当前代码与文档使用新入口 | 旧导入、monkeypatch、性能探针或源码链接遗留 | 调用方、当前文档 | 旧引用搜索、工程契约、docs build、独立 Review | 旧运行包不存在；归档记录保留冻结历史 | Passed |
 | 真实 API、PostgreSQL 与 worker 主链路保持行为 | 单测掩盖服务装配问题 | Agent services、API/worker 装配 | live API integration 与确定性 E2E | 原有真实状态回读案例 | Not run |
 
-- `docker compose exec -T api uv run --group test pytest test/unit -m "not slow"` 所用依赖同步阶段无法更新时间戳 `yuxi.egg-info`，实际使用 `uv run --no-sync --group test` 执行已有依赖环境。
-- 隔离副本执行 `docker compose exec -T -e PYTHONPATH=/tmp/yuxi-runtime-boundaries-root/backend -w /tmp/yuxi-runtime-boundaries-root/backend api uv run --project /app --no-sync --group test pytest test/unit -m 'not slow' -q --tb=short -p no:cacheprovider`：2298 passed、3 failed。同一镜像中的纯 HEAD 副本执行对应全量命令：2296 passed、相同 3 failed。失败为两项 DOCX 解析 fixture 与一项空工具依赖的 Skill middleware fixture，均在未修改基线复现；新增两项构图刷新案例通过。
+- `docker compose exec -T api uv run --group test pytest test/unit -m "not slow"` 所用依赖同步阶段无法更新时间戳 `pisuan.egg-info`，实际使用 `uv run --no-sync --group test` 执行已有依赖环境。
+- 隔离副本执行 `docker compose exec -T -e PYTHONPATH=/tmp/pisuan-runtime-boundaries-root/backend -w /tmp/pisuan-runtime-boundaries-root/backend api uv run --project /app --no-sync --group test pytest test/unit -m 'not slow' -q --tb=short -p no:cacheprovider`：2298 passed、3 failed。同一镜像中的纯 HEAD 副本执行对应全量命令：2296 passed、相同 3 failed。失败为两项 DOCX 解析 fixture 与一项空工具依赖的 Skill middleware fixture，均在未修改基线复现；新增两项构图刷新案例通过。
 - 隔离副本的相关集合执行 `pytest test/unit/agents test/unit/sandbox test/unit/services/test_agent_preparation.py test/unit/middlewares/test_summary_middleware.py test/unit/middlewares/test_subagent_task_middleware.py test/unit/middlewares/test_tool_error_guard.py -q --tb=short -p no:cacheprovider`：470 passed。执行环境与全量命令相同。当前工作树执行 `docker compose exec -T api uv run --no-sync --group test` 下的同一集合也为 470 passed。
 - 独立、无网络、无用户挂载的 sandbox 1.11.0 中执行 `python -m pytest test/integration/sandbox/test_sandbox_native_grep.py --confcutdir=test/integration/sandbox -q -p no:cacheprovider --tb=short`：1 passed，回读真实文件匹配和模型 ToolMessage。测试进程与临时 sandbox 共用网络命名空间，使用 `TEST_SANDBOX_URL=http://127.0.0.1:8080`，完成后删除临时容器。
 - `python3 scripts/verify_engineering_contracts.py` 在本次改动的隔离副本通过；`python3 -m unittest scripts.test_verify_engineering_contracts`：64 passed。`cd docs && pnpm run build` 通过。受影响文件的 `ruff check` 与本次补丁的 `git diff --check` 通过。当前工作树的全局 gate 受其他并行任务的解析器决策与补丁格式问题影响，不能声明全局通过。

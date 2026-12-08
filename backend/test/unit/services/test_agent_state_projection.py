@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import yuxi.modules.agents.services.checkpoint_state as svc
+import pisuan.modules.agents.services.checkpoint_state as svc
 
 pytestmark = [pytest.mark.unit, pytest.mark.asyncio]
 

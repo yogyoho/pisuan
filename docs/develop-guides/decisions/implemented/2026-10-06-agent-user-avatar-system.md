@@ -28,7 +28,7 @@ Agent 与 User 的默认头像需要共享风格、完整色卡、明暗版本�
 
 ## 后果
 
-本地生成增加前端包体积。库版本与同名色卡改动会影响头像输出，固定依赖并比较 default 的原生结果。Glyphs 使用 CC BY 4.0，SVG 保留署名元数据，发布保留许可与修改说明；其他三种美术使用 CC0 1.0。不同实体不承诺头像零碰撞。组件 auto 与 Yuxi 的明暗设置一致，由主题 Store 拥有最终偏好。
+本地生成增加前端包体积。库版本与同名色卡改动会影响头像输出，固定依赖并比较 default 的原生结果。Glyphs 使用 CC BY 4.0，SVG 保留署名元数据，发布保留许可与修改说明；其他三种美术使用 CC0 1.0。不同实体不承诺头像零碰撞。组件 auto 与 Pisuan 的明暗设置一致，由主题 Store 拥有最终偏好。
 
 ## 验证
 
@@ -41,4 +41,4 @@ Agent 与 User 的默认头像需要共享风格、完整色卡、明暗版本�
 
 实际命令：`pnpm --dir frontend run test:unit` 为 480 passed；头像最小集合 `pnpm --dir frontend exec node --test test/unit/avatar.test.js` 为 3 passed。独立 Compose frontend 的 `pnpm run test:unit` 同样为 480 passed；前端 `lint:check`、`build` 在本地和独立 Compose frontend 均通过。信任检查及其 64 项 unittest 通过，`cd docs && pnpm run build` 通过，`git diff --check` 通过。浏览器执行 [avatarSystem.js](https://github.com/xerrors/Yuxi/blob/main/frontend/test/browser/avatarSystem.js)，无页面脚本错误、无外部默认头像请求；验证实际 Agent/User 入口、夜间覆盖、透明像素、加载失败和恢复。真实页面截图覆盖管理目录的浅/深色、编辑头像、账户头像及 390px 移动布局；独立 Reviewer 完整审查无阻塞问题。
 
-后端代码未变。已有开发 API 容器执行默认 `uv run --group test pytest test/unit -m "not slow"` 时，依赖同步因 `yuxi.egg-info` 权限失败；使用 `uv run --no-sync --group test pytest test/unit -m "not slow"` 实际运行同一已安装测试环境，结果为 2564 passed、55 skipped、7 subtests passed。55 个 skip 不作为头像功能证据。没有执行上传持久化、权限、worker 或外部 provider E2E，这些边界不属于头像展示变更。
+后端代码未变。已有开发 API 容器执行默认 `uv run --group test pytest test/unit -m "not slow"` 时，依赖同步因 `pisuan.egg-info` 权限失败；使用 `uv run --no-sync --group test pytest test/unit -m "not slow"` 实际运行同一已安装测试环境，结果为 2564 passed、55 skipped、7 subtests passed。55 个 skip 不作为头像功能证据。没有执行上传持久化、权限、worker 或外部 provider E2E，这些边界不属于头像展示变更。

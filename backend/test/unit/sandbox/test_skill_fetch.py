@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from test.unit.sandbox.test_sandbox_runner_manager import FakeEngine, settings
-from yuxi.modules.agents.repositories.sandbox import SandboxRepository
-from yuxi.modules.workspace.usage_changes import pending_workspace_changes
-from yuxi.sandbox_runner.manager import ContainerManager, SandboxValidationError
+from pisuan.modules.agents.repositories.sandbox import SandboxRepository
+from pisuan.modules.workspace.usage_changes import pending_workspace_changes
+from pisuan.sandbox_runner.manager import ContainerManager, SandboxValidationError
 
 REQUEST_ID = "remote-skill-" + "a" * 32
 
@@ -47,7 +47,7 @@ class SkillEngine(FakeEngine):
 @pytest.fixture
 def fetch_manager(tmp_path, monkeypatch):
     """请求没有 Run，目录只覆盖本次获取所需的两个子目录。"""
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     request = tmp_path / "shared/one/workspace/.remote-skills" / REQUEST_ID
     (request / "workspace").mkdir(parents=True)
     (tmp_path / "shared/one/workspace/private.txt").write_text("PRIVATE_WORKSPACE_MARKER")
@@ -83,9 +83,9 @@ def test_fetch_uses_one_request_mount_and_fixed_cli_without_run(fetch_manager, a
     assert config["HostConfig"]["NetworkMode"] == "bridge"
     assert config["HostConfig"]["ReadonlyRootfs"] is True
     assert config["HostConfig"]["CapDrop"] == ["ALL"]
-    assert "yuxi.run_id" not in config["Labels"]
-    assert config["Labels"]["yuxi.purpose"] == "skill-fetch"
-    assert time.time() < float(config["Labels"]["yuxi.expires_at"]) <= time.time() + 360
+    assert "pisuan.run_id" not in config["Labels"]
+    assert config["Labels"]["pisuan.purpose"] == "skill-fetch"
+    assert time.time() < float(config["Labels"]["pisuan.expires_at"]) <= time.time() + 360
     assert engine.execution["cmd"][5:] == ["/usr/local/bin/skills", *arguments]
     assert not any(key.startswith(("POSTGRES_", "SANDBOX_RUNNER_TOKEN=", "OPENAI_")) for key in engine.execution["env"])
     assert not (request.parents[1] / "agents").exists()
@@ -135,7 +135,7 @@ def test_expired_fetch_is_removed_without_run_lookup(fetch_manager, expires_at):
     manager, engine, _ = fetch_manager
     engine.create_container(
         name="fetch-orphan",
-        config={"Labels": {"yuxi.scope": manager.scope, "yuxi.purpose": "skill-fetch", "yuxi.expires_at": expires_at}},
+        config={"Labels": {"pisuan.scope": manager.scope, "pisuan.purpose": "skill-fetch", "pisuan.expires_at": expires_at}},
     )
     assert manager.remove_expired() == 1
     assert engine.container is None

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/services/attachments.py
+Owner：backend/pisuan/modules/agents/services/attachments.py
 
 ## 问题
 
@@ -44,7 +44,7 @@ Owner：backend/yuxi/modules/agents/services/attachments.py
 # worker E2E 需要另一个终端运行确定性模型 oracle。
 docker compose exec -T api uv run --no-sync --group test python -m test.support.openai_replay_server --port 8765
 
-# 容器已有测试环境；普通 uv run 因镜像中的只读 yuxi.egg-info 无法同步，使用 --no-sync 执行同一环境。
+# 容器已有测试环境；普通 uv run 因镜像中的只读 pisuan.egg-info 无法同步，使用 --no-sync 执行同一环境。
 docker compose exec -T api uv run --no-sync --group test pytest test/unit -m 'not slow'
 docker compose exec -T api uv run --no-sync --group test pytest test/integration/services/test_input_attachments.py test/integration/api/test_public_agent_auth.py -q
 docker compose exec -T api uv run --no-sync --group test pytest test/integration/services/test_thread_priority_inputs.py test/integration/api/test_public_agent_files.py test/integration/api/test_upload_boundary.py::test_attachment_upload_preserves_metadata_and_minio_bytes -q

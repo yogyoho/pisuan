@@ -7,8 +7,8 @@ from zipfile import ZipFile
 import pytest
 from sqlalchemy import select
 
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.extensions.skills.models import Skill
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.extensions.skills.models import Skill
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

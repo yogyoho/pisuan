@@ -6,11 +6,11 @@ from unittest.mock import AsyncMock
 import pytest
 from langchain.messages import AIMessage, HumanMessage, ToolMessage
 
-import yuxi.modules.agents.services.checkpoint_messages as message_svc
-import yuxi.modules.agents.services.execution as svc
-import yuxi.modules.agents.services.run_lifecycle as lifecycle
+import pisuan.modules.agents.services.checkpoint_messages as message_svc
+import pisuan.modules.agents.services.execution as svc
+import pisuan.modules.agents.services.run_lifecycle as lifecycle
 from test.unit.support.agent_context_fixtures import prepared_execution
-from yuxi.modules.agents.runtime import context as agent_context
+from pisuan.modules.agents.runtime import context as agent_context
 
 
 def test_approval_binding_uses_current_model_and_keeps_duplicate_call_order():

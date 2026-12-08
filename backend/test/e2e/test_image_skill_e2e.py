@@ -149,7 +149,7 @@ async def test_image_skill_preserves_direct_tool_selection_without_activation(e2
                 consumed = await wait_for_consumed_input(e2e_client, e2e_headers, response.json())
                 turn = await wait_for_terminal_turn(e2e_client, e2e_headers, thread, consumed["turn_id"])
                 assert turn["status"] == "completed", json.dumps({"turn": turn, "oracle": failures}, ensure_ascii=False)
-                assert "IMAGE_SKILL_OK" in output_text(turn["yuxi"]["output"])
+                assert "IMAGE_SKILL_OK" in output_text(turn["pisuan"]["output"])
                 async with await AsyncConnection.connect(postgres_dsn(), autocommit=True, row_factory=dict_row) as connection:
                     saved = await AsyncPostgresSaver(connection).aget_tuple({"configurable": {"thread_id": thread}})
                     assert saved is not None

@@ -2,7 +2,7 @@
 
 import pytest
 
-from yuxi.modules.agents.models.inputs import AgentInput, queue_resume_payload
+from pisuan.modules.agents.models.inputs import AgentInput, queue_resume_payload
 
 
 @pytest.mark.parametrize(

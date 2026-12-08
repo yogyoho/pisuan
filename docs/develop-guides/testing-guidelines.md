@@ -10,7 +10,7 @@
 | Integration | `backend/test/integration` | 真实 HTTP、认证、事务、锁、Schema、lease 和服务副作用 | 依赖 Docker Compose |
 | E2E | `backend/test/e2e` | Run、SSE、worker、文件落盘和完整用户链路 | 依赖完整 Compose，数量少、速度慢 |
 | Web unit | `frontend/test/unit` | 前端状态、组件和交互逻辑 | 通过 `pnpm test:unit` |
-| CLI | `packages/yuxi-cli/test` | npm CLI 配置、命令、Public v1 客户端和协议逻辑 | Node.js 22+，静态测试不依赖运行中的服务 |
+| CLI | `packages/pisuan-cli/test` | npm CLI 配置、命令、Public v1 客户端和协议逻辑 | Node.js 22+，静态测试不依赖运行中的服务 |
 
 同一个子项目只保留一个测试根目录，不要同时创建 `test` 和 `tests`。
 
@@ -166,7 +166,7 @@ docker compose exec frontend pnpm run build
 CLI：
 
 ```bash
-cd packages/yuxi-cli
+cd packages/pisuan-cli
 npm ci
 npm run typecheck
 npm test
@@ -224,7 +224,7 @@ PR 由无路径过滤的 `.github/workflows/ci.yml` 调用可复用质量工作�
 
 真实供应商探针在明确的外部配额或限流错误时会跳过用例。必须核对 pytest 结果，不能把跳过当作真实模型通过。
 
-独立服务 job 使用一次性数据库，运行应用初始化并创建基线测试管理员后执行已有集成测试。显式选择 container 配置，共享 API、container runner 与 Cube 地址固定为不可达，用真实数据库结果证明独立性。该入口会写入数据库及 Skill 目录，本地复用时必须提供独立的 `POSTGRES_URL`、`REDIS_URL` 与 `YUXI_SKILL_DATA_DIR`，并使用没有 `backend/.env` 的干净 checkout，禁止指向运行中的业务环境。基线管理员保留在一次性数据库中，测试账号的创建、修改和清理继续受数据库的最后管理员约束保护。
+独立服务 job 使用一次性数据库，运行应用初始化并创建基线测试管理员后执行已有集成测试。显式选择 container 配置，共享 API、container runner 与 Cube 地址固定为不可达，用真实数据库结果证明独立性。该入口会写入数据库及 Skill 目录，本地复用时必须提供独立的 `POSTGRES_URL`、`REDIS_URL` 与 `PISUAN_SKILL_DATA_DIR`，并使用没有 `backend/.env` 的干净 checkout，禁止指向运行中的业务环境。基线管理员保留在一次性数据库中，测试账号的创建、修改和清理继续受数据库的最后管理员约束保护。
 
 公开附件 HTTP 用例中的待消费快照、取消与删除边界使用真实 worker 和阻塞模型重放，随完整 container 拓扑执行。模型重放服务在这些用例之前启动。它们与仅验证持久化和对象读写的附件服务测试具有不同依赖。
 
@@ -288,4 +288,4 @@ docker compose exec api uv run --no-sync --group test pytest test/unit/performan
 - expected output、fixture 和 snapshot 的更新经过人工审阅。
 - PR 如实记录命令、结果和未验证范围。
 
-相关规范：[参与贡献](./contributing.md)、[工程信任系统](./engineering-trust.md)、[Yuxi Spec Loop](./spec-loop.md)。
+相关规范：[参与贡献](./contributing.md)、[工程信任系统](./engineering-trust.md)、[Pisuan Spec Loop](./spec-loop.md)。

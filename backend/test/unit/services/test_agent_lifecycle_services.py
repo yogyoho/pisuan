@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.agents.services.subscriptions import _Cursor, _parse_cursor
-from yuxi.modules.agents.services.turns import _summarize_turn_usage, _validate_resume_response
-from yuxi.shared.errors import DomainError, InvalidInputError
+from pisuan.modules.agents.services.subscriptions import _Cursor, _parse_cursor
+from pisuan.modules.agents.services.turns import _summarize_turn_usage, _validate_resume_response
+from pisuan.shared.errors import DomainError, InvalidInputError
 
 
 def test_thread_cursor_round_trip_across_receipt_run_and_redis_positions():
@@ -86,8 +86,8 @@ async def test_waitpoint_cleanup_preserves_run_approval_mode(monkeypatch, approv
     from contextlib import asynccontextmanager
     from unittest.mock import AsyncMock
 
-    from yuxi.modules.agents.runtime.context import BaseContext
-    from yuxi.modules.agents.services import run_lifecycle
+    from pisuan.modules.agents.runtime.context import BaseContext
+    from pisuan.modules.agents.services import run_lifecycle
 
     @asynccontextmanager
     async def session_context():
@@ -111,19 +111,19 @@ async def test_waitpoint_cleanup_preserves_run_approval_mode(monkeypatch, approv
 
     monkeypatch.setattr(run_lifecycle, "pg_manager", SimpleNamespace(get_async_session_context=session_context))
     monkeypatch.setattr(
-        "yuxi.modules.agents.repositories.definitions.AgentRepository",
+        "pisuan.modules.agents.repositories.definitions.AgentRepository",
         lambda db: SimpleNamespace(get_by_slug=AsyncMock(return_value=SimpleNamespace(backend_id="ChatbotAgent"))),
     )
     monkeypatch.setattr(
-        "yuxi.modules.agents.runtime.agent_backends.get_agent_backend",
+        "pisuan.modules.agents.runtime.agent_backends.get_agent_backend",
         lambda backend_id: SimpleNamespace(context_schema=BaseContext, get_graph=get_graph),
     )
     monkeypatch.setattr(run_lifecycle, "require_thread", AsyncMock(return_value=object()))
     monkeypatch.setattr(
-        "yuxi.modules.workspace.services.bindings.resolve_session_workdir_binding",
+        "pisuan.modules.workspace.services.bindings.resolve_session_workdir_binding",
         AsyncMock(return_value=SimpleNamespace(workdir_path="projects/p-1")),
     )
-    monkeypatch.setattr("yuxi.modules.agents.runtime.checkpoint_cleanup.cancel_waitpoint_checkpoint", cancel_checkpoint)
+    monkeypatch.setattr("pisuan.modules.agents.runtime.checkpoint_cleanup.cancel_waitpoint_checkpoint", cancel_checkpoint)
     run = SimpleNamespace(
         id="run-1",
         uid="user-1",

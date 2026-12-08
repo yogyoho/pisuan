@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/system/options.py
+Owner：backend/pisuan/modules/system/options.py
 
 ## 问题
 

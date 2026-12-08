@@ -16,7 +16,7 @@ const jszipBrowserBuild = () => {
   return createRequire(docx).resolve('jszip/dist/jszip.min.js')
 }
 const jszipEsmPlugin = {
-  name: 'yuxi-jszip-esm',
+  name: 'pisuan-jszip-esm',
   enforce: 'pre',
   resolveId(id) {
     const normalized = String(id || '').split('?')[0]
@@ -26,11 +26,11 @@ const jszipEsmPlugin = {
       normalized.endsWith('/jszip/dist/jszip.js') ||
       normalized.endsWith('/jszip/dist/jszip.min.js')
     ) {
-      return '\0yuxi-jszip-esm'
+      return '\0pisuan-jszip-esm'
     }
   },
   async load(id) {
-    if (id !== '\0yuxi-jszip-esm') return
+    if (id !== '\0pisuan-jszip-esm') return
     jszipEsmPromise ??= esbuild
       .build({
         entryPoints: [jszipBrowserBuild()],
@@ -110,7 +110,7 @@ const resolvePdfjsCmapFile = (requestUrl) => {
 // pdf.js 的 CMap 资源随应用本地发布，预览不依赖外部 CDN；
 // 开发态由中间件直读依赖目录，构建态复制进静态产物。
 const pdfjsCmapsPlugin = {
-  name: 'yuxi-pdfjs-cmaps',
+  name: 'pisuan-pdfjs-cmaps',
   configureServer(server) {
     server.middlewares.use(PDFJS_CMAPS_REQUEST_PATH, (req, res, next) => {
       const file = resolvePdfjsCmapFile(req.url)
@@ -159,7 +159,7 @@ export default defineConfig(({ mode }) => {
       // 插件会把 docx/jszip 放进 optimizeDeps.include，SSR 测试服务器因此启动客户端预构建。
       // 这些依赖只在 Office 预览动态导入时才需要，开发态由 Vite 按需优化。
       {
-        name: 'yuxi-office-deps-on-demand',
+        name: 'pisuan-office-deps-on-demand',
         enforce: 'post',
         configResolved(config) {
           const include = config.optimizeDeps?.include

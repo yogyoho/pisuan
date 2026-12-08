@@ -12,7 +12,7 @@ Prompt 的逐句文案断言限制等价改写，却不能证明工具选择；�
 
 ### 实现方案
 
-Prompt 测试只保护动态拼装、Workdir 与必需上下文失败。删除详情与共享权限中四项仅锁定插槽、图标和操作文案的源码检查，保留内容保存和编辑态边界检查；既有重组脚本与异步守卫测试保留到有行为替代证据时再精简。分块测试直接导入真实模块，以输入内容与顺序为独立 oracle。重排探针改用现有无 fallback 的 `test_connection`，API Key 测试通过真实 HTTP 读取创建者和保存的 Key 确认归属，仅管理并清理本例创建的 Key，不依赖会清理其他会话的共享 fixture。Ruff 只对 CI 管辖的 `backend/yuxi` 排序 import，并修复已有一个格式错误，不修改生产逻辑或 gate。
+Prompt 测试只保护动态拼装、Workdir 与必需上下文失败。删除详情与共享权限中四项仅锁定插槽、图标和操作文案的源码检查，保留内容保存和编辑态边界检查；既有重组脚本与异步守卫测试保留到有行为替代证据时再精简。分块测试直接导入真实模块，以输入内容与顺序为独立 oracle。重排探针改用现有无 fallback 的 `test_connection`，API Key 测试通过真实 HTTP 读取创建者和保存的 Key 确认归属，仅管理并清理本例创建的 Key，不依赖会清理其他会话的共享 fixture。Ruff 只对 CI 管辖的 `backend/pisuan` 排序 import，并修复已有一个格式错误，不修改生产逻辑或 gate。
 
 ## 替代方案
 
@@ -42,11 +42,11 @@ Prompt 测试只保护动态拼装、Workdir 与必需上下文失败。删除�
 
 ```bash
 cd backend
-.venv/bin/ruff check --select I --fix yuxi
-.venv/bin/ruff format yuxi/modules/agents/models/definitions.py
-.venv/bin/ruff check yuxi
-.venv/bin/ruff format yuxi --check
-.venv/bin/ruff check --select I yuxi
+.venv/bin/ruff check --select I --fix pisuan
+.venv/bin/ruff format pisuan/modules/agents/models/definitions.py
+.venv/bin/ruff check pisuan
+.venv/bin/ruff format pisuan --check
+.venv/bin/ruff check --select I pisuan
 .venv/bin/python -m pytest test/unit/config -m "not slow" -q
 cd ..
 docker compose exec -T api uv run --group test pytest test/unit/knowledge/test_chunking_token_limit.py -q

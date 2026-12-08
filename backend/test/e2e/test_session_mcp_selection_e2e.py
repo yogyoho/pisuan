@@ -153,14 +153,14 @@ async def test_session_connectors_persist_and_execute_with_current_users_credent
                     "agent_id": agent,
                     "title": "pytest-session-connectors-" + suffix,
                     "input": [public_message("读取本轮身份 " + round_id)],
-                    "yuxi": options,
+                    "pisuan": options,
                     "tool_approval_mode": "always_trust",
                 },
             )
             assert response.status_code == 201, response.text
             thread = response.json()["id"]
             threads[thread] = (headers, None)
-            receipt = response.json()["yuxi"]["receipt"]
+            receipt = response.json()["pisuan"]["receipt"]
         else:
             response = await client.post(
                 f"/api/v1/agents/sessions/{thread}/events",
@@ -170,7 +170,7 @@ async def test_session_connectors_persist_and_execute_with_current_users_credent
                         {
                             "type": "agent.session.input.message",
                             "input": [public_message("读取本轮身份 " + round_id)],
-                            "yuxi": {"mode": "follow_up", **options},
+                            "pisuan": {"mode": "follow_up", **options},
                         }
                     ]
                 },
@@ -181,8 +181,8 @@ async def test_session_connectors_persist_and_execute_with_current_users_credent
         threads[thread] = (headers, accepted["turn_id"])
         turn = await wait_for_terminal_turn(client, headers, thread, accepted["turn_id"])
         assert turn["status"] == "completed", turn
-        assert turn["yuxi"]["result_run_id"] == accepted["run_id"]
-        assert "configured:" + round_id in output_text(turn["yuxi"]["output"])
+        assert turn["pisuan"]["result_run_id"] == accepted["run_id"]
+        assert "configured:" + round_id in output_text(turn["pisuan"]["output"])
         expected = [("configured", round_id), *([(identity, round_id)] if identity else [])]
         assert sorted(observed[before:]) == sorted(expected)
         record = await db.fetchrow("SELECT status,error_message FROM agent_runs WHERE id=$1", accepted["run_id"])

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # LangGraph checkpoint 保留清理（治理 checkpoints/checkpoint_blobs/checkpoint_writes 无界增长）。
-# 规则（K 默认 5：Yuxi 的审批、resume 与面板只读每个 (thread_id, checkpoint_ns) 的最新版本）：
+# 规则（K 默认 5：Pisuan 的审批、resume 与面板只读每个 (thread_id, checkpoint_ns) 的最新版本）：
 #   每个 (thread_id, checkpoint_ns) 保留最近 K 个 checkpoint 及其引用的 blob 版本与 writes；
 #   存在 pending/running/cancel_requested Run 的线程整体跳过。
 # 仅碰 LangGraph 执行内部状态：PG 业务事实（messages/agent_runs）不受影响。
@@ -19,7 +19,7 @@ COMPOSE_PROJECT="${COMPOSE_PROJECT:-}"
 DB="${DB:-}"  # 缺省取 postgres 容器的 POSTGRES_DB；预演时指向克隆库
 K="${K:-5}"
 CMD="${1:-report}"
-WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/yuxi-checkpoint-cleanup.XXXXXX")
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/pisuan-checkpoint-cleanup.XXXXXX")
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 case "$K" in
@@ -54,7 +54,7 @@ PGC=$(find_pg)
 [ -n "$PGC" ] || { echo "未找到 postgres 容器：设置 COMPOSE_PROJECT=<compose项目> 或 PG_CONTAINER=<容器名>"; exit 1; }
 echo "使用 postgres 容器: $PGC"
 U=$(docker exec "$PGC" sh -c 'echo ${POSTGRES_USER:-postgres}')
-D="${DB:-$(docker exec "$PGC" sh -c 'echo ${POSTGRES_DB:-yuxi}')}"
+D="${DB:-$(docker exec "$PGC" sh -c 'echo ${POSTGRES_DB:-pisuan}')}"
 sql() { docker exec -i "$PGC" psql -U "$U" -d "$D" -At -c "$1"; }
 
 nonterminal_runs() {

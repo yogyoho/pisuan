@@ -15,7 +15,7 @@ SANDBOX_BACKEND=container
 # 至少 32 个字符；初始化脚本自动生成
 SANDBOX_RUNNER_TOKEN=<random-secret>
 # 预构建或预拉取的单一镜像；建议使用 digest
-SANDBOX_CONTAINER_IMAGE=registry.example/yuxi-sandbox@sha256:<digest>
+SANDBOX_CONTAINER_IMAGE=registry.example/pisuan-sandbox@sha256:<digest>
 SANDBOX_CONTAINER_IMAGE_DIGEST=sha256:<digest>
 # none 为默认；bridge 会削弱网络隔离
 SANDBOX_CONTAINER_NETWORK=none
@@ -32,11 +32,11 @@ docker compose --profile container up -d
 开发环境可以先构建本地镜像：
 
 ```bash
-docker build -f docker/sandbox.Dockerfile -t yuxi-sandbox:0.8.0 .
-docker image inspect yuxi-sandbox:0.8.0 --format '{{.Id}}'
+docker build -f docker/sandbox.Dockerfile -t pisuan-sandbox:0.8.0 .
+docker image inspect pisuan-sandbox:0.8.0 --format '{{.Id}}'
 ```
 
-`SANDBOX_CONTAINER_IMAGE` 保留可拉取的 `name:tag` 或 `name@sha256:<manifest-digest>`；把本机镜像 ID（`sha256:...`）写入 `SANDBOX_CONTAINER_IMAGE_DIGEST` 用于校验。生产初始化要求 image 与 digest 非空，runner 在 `YUXI_ENV=production` 时拒绝未固定 digest 的镜像；本地开发允许只配置 tag，runner 会在启动时固定当前镜像 ID，但重启后不会继承该固定值。
+`SANDBOX_CONTAINER_IMAGE` 保留可拉取的 `name:tag` 或 `name@sha256:<manifest-digest>`；把本机镜像 ID（`sha256:...`）写入 `SANDBOX_CONTAINER_IMAGE_DIGEST` 用于校验。生产初始化要求 image 与 digest 非空，runner 在 `PISUAN_ENV=production` 时拒绝未固定 digest 的镜像；本地开发允许只配置 tag，runner 会在启动时固定当前镜像 ID，但重启后不会继承该固定值。
 
 runner 直接运行在宿主机（不在 Compose 内）时，需要把 `SANDBOX_CONTAINER_DATA_MOUNT`、`SANDBOX_CONTAINER_SKILL_MOUNT` 设为本地实际路径，并显式设置 Docker daemon 视角的 `SANDBOX_CONTAINER_HOST_DATA_DIR`、`SANDBOX_CONTAINER_HOST_SKILL_DIR`。Compose 拓扑使用默认 `/sandbox-data`、`/sandbox-skill-projections`，由 runner 从自身挂载反查宿主 Source。
 
@@ -119,7 +119,7 @@ Shell 命名空间包含当前 Run 的 Workdir、当前用户个人 Skill 目录
 docker compose --profile container exec sandbox-runner curl -fsS http://localhost:8090/healthz
 
 # 只查看受管容器
-docker ps -a --filter label=yuxi.managed=true --format '{{.Names}}\t{{.Status}}\t{{.Label "yuxi.run_id"}}'
+docker ps -a --filter label=pisuan.managed=true --format '{{.Names}}\t{{.Status}}\t{{.Label "pisuan.run_id"}}'
 
 # 查看 runner 生命周期日志（不记录命令正文或环境变量值）
 docker compose --profile container logs --tail=100 sandbox-runner
@@ -132,11 +132,11 @@ docker compose --profile container logs --tail=100 sandbox-runner
 该测试必须在能访问 Docker daemon、Docker CLI 和宿主数据路径的机器上运行；API 容器不持有 Docker socket，不能通过 `docker compose exec api` 执行：
 
 ```bash
-docker build -f docker/sandbox.Dockerfile -t yuxi-sandbox:0.8.0 .
+docker build -f docker/sandbox.Dockerfile -t pisuan-sandbox:0.8.0 .
 cd backend
 SANDBOX_CONTAINER_TEST=1 \
-SANDBOX_CONTAINER_IMAGE=yuxi-sandbox:0.8.0 \
-SANDBOX_CONTAINER_IMAGE_DIGEST="$(docker image inspect yuxi-sandbox:0.8.0 --format '{{.Id}}')" \
+SANDBOX_CONTAINER_IMAGE=pisuan-sandbox:0.8.0 \
+SANDBOX_CONTAINER_IMAGE_DIGEST="$(docker image inspect pisuan-sandbox:0.8.0 --format '{{.Id}}')" \
 uv run --no-sync --group test pytest test/integration/sandbox/test_container_sandbox.py -q
 ```
 

@@ -28,4 +28,4 @@ Owner：frontend/src/app/App.vue
 
 `docker compose exec frontend pnpm run lint:check`、`docker compose exec frontend pnpm run test:unit`（498 项）、`docker compose exec frontend pnpm run build`、`pnpm --dir docs run build`、`python3 -m unittest scripts.test_verify_engineering_contracts`（64 项）和 `git diff --check` 通过。独立 Reviewer 检查默认值注入、现有消费者、收缩规则和测试，未发现需修复的问题。
 
-`python3 scripts/verify_engineering_contracts.py` 被已有外部知识接口移除提案中的非法证据结果词阻塞；`docker compose exec api uv run --group test pytest test/unit -m "not slow"` 因容器内 `yuxi.egg-info` 时间戳更新权限错误未启动测试。这两项不计为通过。
+`python3 scripts/verify_engineering_contracts.py` 被已有外部知识接口移除提案中的非法证据结果词阻塞；`docker compose exec api uv run --group test pytest test/unit -m "not slow"` 因容器内 `pisuan.egg-info` 时间戳更新权限错误未启动测试。这两项不计为通过。

@@ -1,6 +1,6 @@
 # Generic OIDC 生产安全：协议证据与最小方案
 
-本页是 identity 维护者的研究参考，核查日期为 2026-10-13；前置知识为授权码流程、Yuxi 本地 JWT 和数据库事务。目标是为 FastAPI/Vue 的 generic OIDC 安全补齐提供官方依据及真实 Keycloak 验收方向。本文区分规范要求与应用选择，不声明候选方案已经实现。生产配置由[第三方认证参考](../../advanced/third-party-auth.md)拥有，实验拓扑由[Keycloak 联调研究](./keycloak-oidc-lab-research-2026-10-13.md)说明。
+本页是 identity 维护者的研究参考，核查日期为 2026-10-13；前置知识为授权码流程、Pisuan 本地 JWT 和数据库事务。目标是为 FastAPI/Vue 的 generic OIDC 安全补齐提供官方依据及真实 Keycloak 验收方向。本文区分规范要求与应用选择，不声明候选方案已经实现。生产配置由[第三方认证参考](../../advanced/third-party-auth.md)拥有，实验拓扑由[Keycloak 联调研究](./keycloak-oidc-lab-research-2026-10-13.md)说明。
 
 范围包括授权事务、身份验证、身份持久绑定和会话注销；不包含目录同步、SCIM 服务、组织权限映射、IAM 管理台、多个企业的动态 IdP 选择及新建 IdP 部署平台。验收以真实协议拒绝、数据库身份与会话回读、浏览器登录结果为准。
 
@@ -20,7 +20,7 @@
 
 建议采用小而明确的应用 profile：要求非空字符串 sub、iss 和 nonce，合法 aud 形状及数值时间；固定 RS256，按可信 JWKS 验签，拒绝 none、HMAC 和未协商算法；要求 aud 只指向本 client，azp 如出现也必须匹配；拒绝未来 iat，采用小幅时钟容差。单一 audience 是本地严格选择，接入有其他 audience 的 provider 必须先解释那些 audience 的信任来源。Core 对直接 TLS token 响应提供特定签名校验豁免；统一验签能让 HTTP 实验和生产使用同一身份验证路径，此方案主动不用该豁免。
 
-授权码流程的 at_hash 为可选，存在时验证也是 Core 的 MAY；建议存在就验证、缺失可接受，不能要求所有 provider 都返回。UserInfo 的 sub 必须与已验证 ID Token 的 sub 精确相等。验证完成前不写账号、不创建部门、不发 Yuxi JWT。[Core §3.1.3.8](https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowTokenValidation)、[Core §5.3.2](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse)
+授权码流程的 at_hash 为可选，存在时验证也是 Core 的 MAY；建议存在就验证、缺失可接受，不能要求所有 provider 都返回。UserInfo 的 sub 必须与已验证 ID Token 的 sub 精确相等。验证完成前不写账号、不创建部门、不发 Pisuan JWT。[Core §3.1.3.8](https://openid.net/specs/openid-connect-core-1_0.html#CodeFlowTokenValidation)、[Core §5.3.2](https://openid.net/specs/openid-connect-core-1_0.html#UserInfoResponse)
 
 建议把验证后的身份对象交给 identity service；从 UserInfo 提取展示名、邮箱或部门时禁止覆盖已验证的 issuer/sub/nonce 等安全字段。JWT 库承担密码学，协议适配层承担声明与远端响应类型验证；不要以“库 decode 成功”代替业务 profile 检查。
 
@@ -38,15 +38,15 @@
 
 [Core §5.7](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability) 将 issuer 与 sub 的组合定义为稳定标识，邮箱和 preferred_username 没有同等保证。建议在 identity repository 的唯一约束中保存这对值与本地 user_id；重复登录复用同一用户，issuer 不同而 sub 相同的账号保持隔离。用户名重命名不改变所有权，用户名碰撞不自动绑定已有账号。管理员授权的存量绑定迁移需要明确证据，不能靠名称猜测。
 
-本地删除或禁用属于 Yuxi 业务决定。建议保留绑定指向的删除记录或持久拒绝标记，登录查到后直接拒绝；自动创建只处理未登记的外部身份。只删除绑定却保留自动创建能力，会允许同一外部身份重新开户。规范未规定应用必须自动恢复已删除账号，“禁止自动恢复”来自本地管理语义。若彻底清除身份绑定，则产品必须明确同一外部身份是否允许重新注册，不能把该后果藏在清理实现里。
+本地删除或禁用属于 Pisuan 业务决定。建议保留绑定指向的删除记录或持久拒绝标记，登录查到后直接拒绝；自动创建只处理未登记的外部身份。只删除绑定却保留自动创建能力，会允许同一外部身份重新开户。规范未规定应用必须自动恢复已删除账号，“禁止自动恢复”来自本地管理语义。若彻底清除身份绑定，则产品必须明确同一外部身份是否允许重新注册，不能把该后果藏在清理实现里。
 
-只读检查时，[OIDC 登录 service](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/identity/services/oidc.py) 存在按 sub 查找、按原始用户名绑定、恢复删除用户与签发本地 JWT 的分支；[OIDC 协议客户端](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/infrastructure/oidc/client.py) 拥有 discovery、token 和 UserInfo 请求；[OIDC 领域模块](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/identity/oidc.py) 拥有登录暂态与配置。以上是研究时的源码定位，具体实现与迁移以最终提交的这些 Owner 为准。
+只读检查时，[OIDC 登录 service](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/identity/services/oidc.py) 存在按 sub 查找、按原始用户名绑定、恢复删除用户与签发本地 JWT 的分支；[OIDC 协议客户端](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/infrastructure/oidc/client.py) 拥有 discovery、token 和 UserInfo 请求；[OIDC 领域模块](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/identity/oidc.py) 拥有登录暂态与配置。以上是研究时的源码定位，具体实现与迁移以最终提交的这些 Owner 为准。
 
-OIDC 登录只提供认证时的身份声明。SCIM 是独立的用户与群组资源管理协议；若未来要求全量成员、组织变动和离职同步，需要独立目录生命周期需求。当前登录补齐只处理已经到达 Yuxi 的认证和注销事件，不增加 SCIM 服务或读取 Keycloak 管理员凭据。[SCIM Protocol RFC 7644 §3](https://www.rfc-editor.org/rfc/rfc7644.html#section-3)
+OIDC 登录只提供认证时的身份声明。SCIM 是独立的用户与群组资源管理协议；若未来要求全量成员、组织变动和离职同步，需要独立目录生命周期需求。当前登录补齐只处理已经到达 Pisuan 的认证和注销事件，不增加 SCIM 服务或读取 Keycloak 管理员凭据。[SCIM Protocol RFC 7644 §3](https://www.rfc-editor.org/rfc/rfc7644.html#section-3)
 
 ## 双向注销如何真正撤销本地权限
 
-[RP-Initiated Logout §2](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout) 定义浏览器跳转到 end_session_endpoint，可携带 id_token_hint、已登记的 post_logout_redirect_uri 和 state；id_token_hint 为推荐项。无 hint 时 OP 需要用户确认。建议用户在 Yuxi 注销时先持久撤销本地会话，再启动 OP 注销；远端失败不能恢复本地会话。若需要返回关联，以独立短期 state 验证注销返回，返回页不产生新登录。ID Token hint 保存在服务端会话，日志不记录其内容；不为此保留无 consumer 的 refresh token。
+[RP-Initiated Logout §2](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout) 定义浏览器跳转到 end_session_endpoint，可携带 id_token_hint、已登记的 post_logout_redirect_uri 和 state；id_token_hint 为推荐项。无 hint 时 OP 需要用户确认。建议用户在 Pisuan 注销时先持久撤销本地会话，再启动 OP 注销；远端失败不能恢复本地会话。若需要返回关联，以独立短期 state 验证注销返回，返回页不产生新登录。ID Token hint 保存在服务端会话，日志不记录其内容；不为此保留无 consumer 的 refresh token。
 
 [Back-Channel Logout errata 1 §2.4–2.8](https://openid.net/specs/openid-connect-backchannel-1_0.html#Validation) 要求签名 Logout Token，包含 iss、aud、iat、exp、jti、events，并至少有 sub 或 sid；禁止 nonce，禁止 alg=none。events 包含规定的注销事件，值为对象。jti 的接收去重检查为 OPTIONAL，不能写成规范 MUST。sid 缺失时注销 issuer/sub 对应全部会话；已经注销的会话按成功处理。无效 token 返回 400，成功返回 200。
 
@@ -58,7 +58,7 @@ OIDC 登录只提供认证时的身份声明。SCIM 是独立的用户与群组�
 
 Keycloak 26.8.0 的 `initLogoutToken` 设置随机 jti、当前 iat 和两分钟后的 exp，并在 session-required 开关开启时添加 sid；它使用与 ID Token 相同的签名算法配置。这是官方版本源码检查，实际运行仍须验证输出。[26.8.0 DefaultTokenManager](https://github.com/keycloak/keycloak/blob/26.8.0/services/src/main/java/org/keycloak/jose/jws/DefaultTokenManager.java)
 
-[Keycloak 管理指南](https://www.keycloak.org/docs/latest/server_admin/index.html#_oidc-logout) 说明管理员注销也可向已登记 URL 发送 backchannel；client 的 Front channel logout 关闭时应用 Backchannel logout URL，Backchannel logout session required 控制 sid 声明。建议真实联调配置显式 URL 与 sid；分别验证按 sid 与仅 sub 的范围。Keycloak 用户 enabled=false、Keycloak 会话注销、Yuxi 本地账号禁用是独立动作，不能假设改一个字段必然发出注销事件。仅离线校验 JWT 签名/exp 的本地应用也无法据此观察远端变更；未到达的 backchannel 通知不会自动触发撤销。
+[Keycloak 管理指南](https://www.keycloak.org/docs/latest/server_admin/index.html#_oidc-logout) 说明管理员注销也可向已登记 URL 发送 backchannel；client 的 Front channel logout 关闭时应用 Backchannel logout URL，Backchannel logout session required 控制 sid 声明。建议真实联调配置显式 URL 与 sid；分别验证按 sid 与仅 sub 的范围。Keycloak 用户 enabled=false、Keycloak 会话注销、Pisuan 本地账号禁用是独立动作，不能假设改一个字段必然发出注销事件。仅离线校验 JWT 签名/exp 的本地应用也无法据此观察远端变更；未到达的 backchannel 通知不会自动触发撤销。
 
 ## 最小方案用什么证据验收
 
@@ -70,12 +70,12 @@ Keycloak 26.8.0 的 `initLogoutToken` 设置随机 jti、当前 iat 和两分钟
 | Token 与 UserInfo | 真实 Keycloak 签名、公钥、声明及本地用户回读 | 错误签名、nonce、issuer、aud、azp、iat/exp、at_hash，UserInfo sub 替换；每项在对应 guard 拒绝 |
 | Metadata 与旋转 | 可信 discovery 和真实新增 kid 后登录成功 | issuer 不符、HTTP 生产端点、恶意重定向、未知 kid、刷新不可达、移除旧公钥后的过期缓存 |
 | 账号绑定 | 同一 issuer/sub 重登 user_id 不变，重命名后资源归属不变 | 不同 issuer 同 sub、同名不同 sub、本地删除/禁用后重登；数据库确认没有恢复或重开户 |
-| 本地及 RP 注销 | 注销后旧 Yuxi JWT 访问真实业务 API 被拒绝，浏览器重新登录需经历预期 OP 流程 | OP 注销失败仍保持本地撤销；伪造返回 state 不建立会话 |
+| 本地及 RP 注销 | 注销后旧 Pisuan JWT 访问真实业务 API 被拒绝，浏览器重新登录需经历预期 OP 流程 | OP 注销失败仍保持本地撤销；伪造返回 state 不建立会话 |
 | Backchannel | Keycloak 管理员注销后回读本地撤销状态，旧 JWT 立即拒绝 | 篡改 token、缺 exp/jti/events、包含 nonce、错误 issuer/aud、sid/sub 不符、重放、撤销事务失败再重试 |
 | 注销隔离 | 同用户两个 OP sid、另一用户及密码登录会话可分别读取状态 | 注销一个 sid 不影响其他 sid；sub-only 仅影响同 issuer/sub；伪造 token 不改任何会话 |
 
 真实 IdP 负责证明协议互通；定向签名 fixture 负责构造错误声明，真实 HTTP 与数据库结果证明拒绝及副作用边界。未知 kid 的成功旋转至少需要一次真实 Keycloak 密钥更新；mock JWKS 仅覆盖分支。浏览器使用协议回调完成登录，不能用测试直接写数据库会话替代主链路。
 
-本研究状态为 `Inspected`：已读取官方 OIDC Core/Discovery、OAuth Security BCP、双向注销规范、Keycloak 文档以及对应 Yuxi 源码。真实 Keycloak、浏览器、数据库迁移与安全负向测试为 `Not run`，由主任务执行；没有读取凭据或操作远端账号。此页提供推荐与证据要求，不构成生产就绪认证。
+本研究状态为 `Inspected`：已读取官方 OIDC Core/Discovery、OAuth Security BCP、双向注销规范、Keycloak 文档以及对应 Pisuan 源码。真实 Keycloak、浏览器、数据库迁移与安全负向测试为 `Not run`，由主任务执行；没有读取凭据或操作远端账号。此页提供推荐与证据要求，不构成生产就绪认证。
 
 文档检查：`python3 scripts/verify_engineering_contracts.py` 通过；`python3 -m unittest scripts.test_verify_engineering_contracts` 通过 64 项测试；在 `docs` 执行 `pnpm run build` 成功，存在 bundle 大小提示；本页相对链接、12 个外部规范锚点及末尾换行均核对通过；`git diff --check -- docs/develop-guides/audits/oidc-production-security-research-2026-10-13.md` 通过。检查结果只证明研究文档结构与链接有效，不证明产品协议验收通过。

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/identity/repositories/users.py
+Owner：backend/pisuan/modules/identity/repositories/users.py
 
 ## 问题
 

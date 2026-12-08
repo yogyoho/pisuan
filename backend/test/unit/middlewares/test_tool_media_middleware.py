@@ -5,7 +5,7 @@
 中间件在工具结果进入状态前把 image 块写入 Workdir outputs/tool_media/，
 模型拿到路径注记，公开投影与历史回看共享同一份文件事实。
 
-测试在真实宿主用户目录上执行（YUXI_USER_DATA_DIR 指向 tmp_path），从磁盘回读核验。
+测试在真实宿主用户目录上执行（PISUAN_USER_DATA_DIR 指向 tmp_path），从磁盘回读核验。
 """
 
 import asyncio
@@ -18,10 +18,10 @@ from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 
-from yuxi.modules.agents.runtime.middlewares import ToolErrorGuardMiddleware
-from yuxi.modules.agents.runtime.middlewares.tool_media import SAVED_MEDIA_KEY, ToolMediaPersistMiddleware, create_tool_media_middleware
-from yuxi.modules.workspace.paths import ensure_user_workspace, user_workspace_dir
-from yuxi.modules.workspace.runtime_paths import WORKSPACE_PATH
+from pisuan.modules.agents.runtime.middlewares import ToolErrorGuardMiddleware
+from pisuan.modules.agents.runtime.middlewares.tool_media import SAVED_MEDIA_KEY, ToolMediaPersistMiddleware, create_tool_media_middleware
+from pisuan.modules.workspace.paths import ensure_user_workspace, user_workspace_dir
+from pisuan.modules.workspace.runtime_paths import WORKSPACE_PATH
 
 pytestmark = [pytest.mark.unit, pytest.mark.asyncio]
 
@@ -33,7 +33,7 @@ _JPG_B64 = base64.b64encode(b"fake-jpg-bytes").decode()
 @pytest.fixture
 def middleware(tmp_path, monkeypatch):
     """真实用户目录承载写入，回读磁盘证明而不是 mock 调用次数。"""
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path / "users"))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path / "users"))
     ensure_user_workspace("media-user")
     (user_workspace_dir("media-user") / "projects/p1").mkdir(parents=True)
     return ToolMediaPersistMiddleware(uid="media-user", workdir_path="projects/p1")
@@ -202,7 +202,7 @@ def test_factory_requires_uid_and_workdir(tmp_path, monkeypatch):
 
 async def test_graph_mounts_media_inside_guard_when_backend_is_absent(monkeypatch):
     """checkpoint 清理图传入 backend=None 时，只要有用户和 Workdir 就仍装配落盘。"""
-    from yuxi.modules.agents.runtime.agent_backends.chatbot import graph as chatbot_graph
+    from pisuan.modules.agents.runtime.agent_backends.chatbot import graph as chatbot_graph
 
     monkeypatch.setattr(chatbot_graph, "create_agent_filesystem_middleware", lambda *_args, **_kwargs: object())
     monkeypatch.setattr(chatbot_graph, "create_summary_middleware_from_context", lambda *_args, **_kwargs: object())

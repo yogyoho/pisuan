@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/services/mentions.py
+Owner：backend/pisuan/modules/agents/services/mentions.py
 
 ## 问题
 

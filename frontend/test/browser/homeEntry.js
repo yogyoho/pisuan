@@ -82,7 +82,7 @@ async page => {
       await page.locator('#home-prompt').press('Enter')
       await page.waitForURL('**/login')
       check(!resources.some(url => url.includes('/pages/AgentView.vue')), '访客在登录跳转前下载了对话工作区')
-      check(await page.evaluate(() => sessionStorage.getItem('redirect')) === '/agent' && await page.evaluate(() => sessionStorage.getItem('yuxi:session-entry-draft')) === null, '空白输入没有直接进入对话或写入了空草稿')
+      check(await page.evaluate(() => sessionStorage.getItem('redirect')) === '/agent' && await page.evaluate(() => sessionStorage.getItem('pisuan:session-entry-draft')) === null, '空白输入没有直接进入对话或写入了空草稿')
       await navigateHome()
     }
     await page.locator('#home-prompt').fill('')
@@ -135,7 +135,7 @@ async page => {
     await page.waitForTimeout(5400)
     check(await previewHandle.evaluate(el => el.innerText) === beforeNavigationAgent, '离开首页后智能体仍轮播')
     check(await page.evaluate(ticks => window.__homePreviewTimers.live.size === 0 && window.__homePreviewTimers.ticks === ticks, beforeNavigationTicks), '离开首页后轮播定时器仍消耗资源')
-    check(await page.evaluate(() => sessionStorage.getItem('yuxi:session-entry-draft')) === null, '顶部对话入口写入了空草稿')
+    check(await page.evaluate(() => sessionStorage.getItem('pisuan:session-entry-draft')) === null, '顶部对话入口写入了空草稿')
     await navigateHome()
     const layouts = []
     const brandStyles = {}
@@ -184,7 +184,7 @@ async page => {
           await page.locator('#home-title').click()
           await page.waitForTimeout(220)
         }
-        if (width === 768 || width === 1440) await page.screenshot({ path: `/tmp/yuxi-home-entry-${theme}-${width}.png` })
+        if (width === 768 || width === 1440) await page.screenshot({ path: `/tmp/pisuan-home-entry-${theme}-${width}.png` })
       }
     }
     const flowCanvas = await page.locator('.knowledge-flow canvas').elementHandle()
@@ -271,7 +271,7 @@ async page => {
     await page.waitForTimeout(250)
     check(leftImage === await image(), '离页后画布仍在绘制')
     check(await page.evaluate(() => sessionStorage.getItem('redirect')) === '/agent', '登录未返回工作区')
-    check(await page.evaluate(() => sessionStorage.getItem('yuxi:session-entry-draft')) === submittedText, '登录期间入口文本丢失')
+    check(await page.evaluate(() => sessionStorage.getItem('pisuan:session-entry-draft')) === submittedText, '登录期间入口文本丢失')
     for (const theme of ['light', 'dark']) {
       await page.evaluate(async value => { const { useThemeStore } = await import('/src/shared/model/theme.js'); useThemeStore().setTheme(value) }, theme)
       await page.waitForFunction(color => getComputedStyle(document.querySelector('.brand-main')).color === color, brandStyles[theme].color)
@@ -283,8 +283,8 @@ async page => {
     branding.branding.logo = '/favicon.svg?custom-product'
     await page.evaluate(() => {
       localStorage.setItem('user_token', 'home-navigation-fixture')
-      localStorage.setItem('yuxi:thread-input-draft:__draft__', '已有草稿')
-      localStorage.setItem('yuxi:thread-input-draft:other-thread', '另一会话的草稿')
+      localStorage.setItem('pisuan:thread-input-draft:__draft__', '已有草稿')
+      localStorage.setItem('pisuan:thread-input-draft:other-thread', '另一会话的草稿')
     })
     await page.reload()
     await waitHome()
@@ -295,8 +295,8 @@ async page => {
     check(!resources.some(url => /\/WidgetChart\.vue|\/AgentFilePreview\.vue|\/MessageDebugPanel\.vue|\/markdown_preview\.js|\/echarts_|virtual:model-display-metadata/.test(url)), '空白对话提前下载了排版、预览或模型展示资源')
     await page.waitForFunction(() => document.querySelector('.agent-view [contenteditable="true"]')?.innerText.includes('形成行动'))
     check((await editor.innerText()).trim() === `已有草稿\n\n${submittedText}`, '首页文本未追加到新会话已有草稿')
-    check(await page.evaluate(() => sessionStorage.getItem('yuxi:session-entry-draft')) === null, '草稿交接后没有清除待接收文本')
-    check(await page.evaluate(() => localStorage.getItem('yuxi:thread-input-draft:other-thread')) === '另一会话的草稿', '已有会话草稿被首页覆盖')
+    check(await page.evaluate(() => sessionStorage.getItem('pisuan:session-entry-draft')) === null, '草稿交接后没有清除待接收文本')
+    check(await page.evaluate(() => localStorage.getItem('pisuan:thread-input-draft:other-thread')) === '另一会话的草稿', '已有会话草稿被首页覆盖')
     await navigateHome()
     await page.locator('#home-prompt').fill('第二次入口文本')
     await page.locator('#home-prompt').press('Enter')
@@ -359,10 +359,10 @@ async page => {
     await page.unrouteAll({ behavior: 'wait' })
     await page.evaluate(() => {
       localStorage.removeItem('user_token')
-      localStorage.removeItem('yuxi:thread-input-draft:__draft__')
-      localStorage.removeItem('yuxi:thread-input-draft:other-thread')
+      localStorage.removeItem('pisuan:thread-input-draft:__draft__')
+      localStorage.removeItem('pisuan:thread-input-draft:other-thread')
       sessionStorage.removeItem('redirect')
-      sessionStorage.removeItem('yuxi:session-entry-draft')
+      sessionStorage.removeItem('pisuan:session-entry-draft')
     })
   }
 }

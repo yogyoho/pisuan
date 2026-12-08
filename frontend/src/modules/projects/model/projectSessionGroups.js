@@ -5,7 +5,7 @@ const sessionTimestamp = (session) => {
 
 const sortSidebarSessions = (sessions) =>
   [...sessions].sort((left, right) => {
-    if (left.yuxi.is_pinned !== right.yuxi.is_pinned) return left.yuxi.is_pinned ? -1 : 1
+    if (left.pisuan.is_pinned !== right.pisuan.is_pinned) return left.pisuan.is_pinned ? -1 : 1
     return sessionTimestamp(right) - sessionTimestamp(left)
   })
 
@@ -23,7 +23,7 @@ export const buildProjectSessionGroups = (projects, sessions) => {
   const otherSessions = []
 
   sortedSessions.forEach((session) => {
-    const projectSessions = sessionsByProject.get(session.yuxi.project_id)
+    const projectSessions = sessionsByProject.get(session.pisuan.project_id)
     if (projectSessions) {
       projectSessions.push(session)
     } else {
@@ -38,7 +38,7 @@ export const buildProjectSessionGroups = (projects, sessions) => {
         project,
         sessions: projectSessions,
         status: deriveProjectWorkStatus(projectSessions),
-        unread: projectSessions.some((session) => session.yuxi.unread)
+        unread: projectSessions.some((session) => session.pisuan.unread)
       }
     }),
     otherSessions

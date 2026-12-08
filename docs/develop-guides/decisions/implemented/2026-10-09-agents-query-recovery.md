@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/repositories/public_items.py
+Owner：backend/pisuan/modules/agents/repositories/public_items.py
 
 ## 问题
 
@@ -12,7 +12,7 @@ Items 查询先加载整段 Message 再截页，Turn 缺少列表；组合 histo
 
 ### 实现方案
 
-Session、Turn、Items 共用 `after/limit/order` 和 `object/data/first_id/last_id/has_more`。Items 在 PostgreSQL 展开已登记的公开 JSON 身份，按 Message ID 与公开索引执行游标过滤及 limit+1；同一 Message 内多个 item 可跨页。页面的 `yuxi.runs` 仅包含该页引用的轻量执行段，满足 Web 展示状态和耗时。Turn 列表批量查询当前 Run 与开始时间，不调用完整快照。移除组合 history 入口，三端直接读取资源与内容页。
+Session、Turn、Items 共用 `after/limit/order` 和 `object/data/first_id/last_id/has_more`。Items 在 PostgreSQL 展开已登记的公开 JSON 身份，按 Message ID 与公开索引执行游标过滤及 limit+1；同一 Message 内多个 item 可跨页。页面的 `pisuan.runs` 仅包含该页引用的轻量执行段，满足 Web 展示状态和耗时。Turn 列表批量查询当前 Run 与开始时间，不调用完整快照。移除组合 history 入口，三端直接读取资源与内容页。
 
 回执查询复用现有 PostgreSQL Receipt，通过完整用户、APP、Session 与幂等键定位。创建响应丢失重放相同创建请求；消息响应丢失先查回执，并保留相同意图与键供再次重试。消费归属从 Input 读取，最终结果来自目标 Turn 的 result_run_id。SSE 使用 Last-Event-ID 续订；事件过期、断开或目标终态时回读持久资源，断流本身不表示完成。
 
@@ -31,7 +31,7 @@ Web 与 Demo 初始读取最新内容页并显式加载更早内容，刷新合�
 | SSE 断开或 Redis 过期仍能取得目标结果 | 事件、最终结果 | events/turns service、三端观察 | worker/SSE 与客户端恢复测试 | 相邻 Turn 终态不能结算目标 Turn | Passed |
 | 完整三端流程与公开文档一致 | 调用方、OpenAPI | Web、CLI、Demo、公开参考 | 三端 gate、真实页面、HTTP/worker、docs build | 旧入口返回 404 | Passed |
 
-实际证据：真实 PostgreSQL/HTTP 与 OpenAPI 专项 17 passed；worker 生命周期、SSE、配置及附件场景 21 项，修正旧状态断言后相应 3 项重跑通过。后端全量 unit 2571 passed、55 skipped。客户端、浏览器与文档的最终 gate 结果由[对齐交付记录](../archived/2026-10-09-agents-api-delivery.md)保存。命令使用 `uv run --no-sync --group test`，复用容器已安装测试环境；直接 sync 会触碰只读的 `yuxi.egg-info`。
+实际证据：真实 PostgreSQL/HTTP 与 OpenAPI 专项 17 passed；worker 生命周期、SSE、配置及附件场景 21 项，修正旧状态断言后相应 3 项重跑通过。后端全量 unit 2571 passed、55 skipped。客户端、浏览器与文档的最终 gate 结果由[对齐交付记录](../archived/2026-10-09-agents-api-delivery.md)保存。命令使用 `uv run --no-sync --group test`，复用容器已安装测试环境；直接 sync 会触碰只读的 `pisuan.egg-info`。
 
 ## 后果
 

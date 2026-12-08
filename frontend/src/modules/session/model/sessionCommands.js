@@ -9,12 +9,12 @@ export async function resumeSessionWaitpoint({
   }
   const callIds = actionRequests?.map((call) => call.call_id) || []
   const turn = await agentApi.getThreadTurn(threadId, turnId)
-  const waitpoint = turn.yuxi?.waitpoint
+  const waitpoint = turn.pisuan?.waitpoint
   if (
     !isCurrent() ||
     turn.status !== 'requires_action' ||
     turn.id !== turnId ||
-    turn.yuxi?.current_run_id !== runId ||
+    turn.pisuan?.current_run_id !== runId ||
     waitpoint?.id !== waitpointId ||
     waitpoint.run_id !== runId ||
     waitpoint.kind !== (kind === 'tool_approval' ? 'approval' : 'answer')

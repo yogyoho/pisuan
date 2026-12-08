@@ -73,12 +73,12 @@ async page => {
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => window.sourceReading.theme.setTheme(theme), theme)
       await page.setViewportSize({ width: 768, height: 900 })
-      await chunks.locator('.ant-modal-content').screenshot({ path: `/tmp/yuxi-source-chunk-card-${theme}.png` })
+      await chunks.locator('.ant-modal-content').screenshot({ path: `/tmp/pisuan-source-chunk-card-${theme}.png` })
     }
     await chunks.getByRole('button', { name: '查看原文', exact: true }).focus()
     await page.keyboard.press('Enter')
     await reader.getByRole('status').waitFor()
-    await reader.locator('xpath=ancestor::div[contains(@class,"ant-modal-content")]').screenshot({ path: '/tmp/yuxi-source-reading-loading.png' })
+    await reader.locator('xpath=ancestor::div[contains(@class,"ant-modal-content")]').screenshot({ path: '/tmp/pisuan-source-reading-loading.png' })
     check(requests.at(-1).kb_id === 'kb-A' && requests.at(-1).file_id === 'same-file' && requests.at(-1).offset === 39, 'A 库来源或行号错误')
     mode = 'content'
     releaseRead()
@@ -90,7 +90,7 @@ async page => {
         await page.setViewportSize({ width, height: 900 })
         const modal = reader.locator('xpath=ancestor::div[contains(@class,"ant-modal-content")]')
         check(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), '原文弹窗横向溢出')
-        await modal.screenshot({ path: `/tmp/yuxi-source-reading-${theme}-${width}.png` })
+        await modal.screenshot({ path: `/tmp/pisuan-source-reading-${theme}-${width}.png` })
       }
     }
     await reader.getByRole('button', { name: '关闭文档' }).click()
@@ -126,7 +126,7 @@ async page => {
     await chunks.getByRole('button', { name: '查看原文', exact: true }).click()
     await page.locator('.ant-modal-content:visible .markdown-content').waitFor()
     check(localReads.some(path => path.endsWith('/basic')) && localReads.some(path => path.endsWith('/content')), '本地管理员未沿用完整文件详情')
-    await page.locator('.ant-modal-content:visible').last().screenshot({ path: '/tmp/yuxi-source-local-file-detail.png' })
+    await page.locator('.ant-modal-content:visible').last().screenshot({ path: '/tmp/pisuan-source-local-file-detail.png' })
     await page.getByRole('button', { name: '关闭预览', exact: true }).click()
     return { requests: requests.map(({ kb_id, file_id, offset }) => ({ kb_id, file_id, offset })), sameNameIsolation: true, capabilityGating: true, lineHighlight: true, errorRetry: true, legacyReading: true, localAdminDetail: true }
   } finally {

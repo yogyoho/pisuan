@@ -19,7 +19,7 @@ async page => {
     if (resumed) runs.push({ id: resumeId, turn_id: turnId, status: completed ? 'completed' : 'running', run_type: 'resume' })
     return {
       id: turnId, status: completed ? 'completed' : ['cancelled', 'next-turn'].includes(phase) ? 'cancelled' : 'in_progress',
-      yuxi: {
+      pisuan: {
         current_run_id: resumed ? resumeId : runId, result_run_id: completed ? resumeId : null,
         waitpoint: phase === 'waiting' ? waitpoint : null, runs,
         output: completed ? [message(resumeId, finalMessage, 'final_answer')] : []
@@ -29,17 +29,17 @@ async page => {
   const message = (id, text, contentPhase, owner = turnId) => ({
     id: `message-${id}`, type: 'message', role: 'assistant', status: 'completed', phase: contentPhase,
     turn_id: owner, content: [{ type: 'output_text', text }],
-    yuxi: { message_id: `message-${id}`, run_id: id, created_at: id === runId ? '2026-11-26T10:00:00Z' : '2026-11-26T10:01:00Z' }
+    pisuan: { message_id: `message-${id}`, run_id: id, created_at: id === runId ? '2026-11-26T10:00:00Z' : '2026-11-26T10:01:00Z' }
   })
   const nextTurnId = 'follow-up-turn', nextRunId = 'follow-up-run'
-  const nextTurn = { id: nextTurnId, status: 'completed', yuxi: {
+  const nextTurn = { id: nextTurnId, status: 'completed', pisuan: {
     current_run_id: nextRunId, result_run_id: nextRunId, waitpoint: null,
     runs: [{ id: nextRunId, turn_id: nextTurnId, status: 'completed', run_type: 'chat' }],
     output: [message(nextRunId, followUp, 'final_answer', nextTurnId)]
   } }
   const priorTurnId = 'prior-cooperation-turn', priorWaitId = 'prior-wait', priorResumeId = 'prior-resume'
   const priorAnswer = '历史协作已续跑并完成。'
-  const priorTurn = { id: priorTurnId, status: 'completed', yuxi: {
+  const priorTurn = { id: priorTurnId, status: 'completed', pisuan: {
     current_run_id: priorResumeId, result_run_id: priorResumeId, waitpoint: null,
     runs: [
       { ...waitRun, id: priorWaitId, turn_id: priorTurnId },
@@ -50,12 +50,12 @@ async page => {
   const thread = () => {
     const current = phase === 'next-turn' ? nextTurn : turn()
     return { id: threadId, status: current.status, agent: { id: agent.agent_id, model: 'fixture:chat' }, created_at: 1795687200,
-      yuxi: { title: '协作等待验证', current_turn: { id: current.id, status: current.status, current_run_id: current.yuxi.current_run_id, waitpoint: current.yuxi.waitpoint }, tool_approval_mode: 'default' } }
+      pisuan: { title: '协作等待验证', current_turn: { id: current.id, status: current.status, current_run_id: current.pisuan.current_run_id, waitpoint: current.pisuan.waitpoint }, tool_approval_mode: 'default' } }
   }
   const streams = []
   const finishStream = (status, id) => {
     const data = { type: `agent.session.turn.${status}`, session_id: threadId, turn_id: turnId,
-      turn: { id: turnId, status }, yuxi: { run_id: id, current_run_id: id,
+      turn: { id: turnId, status }, pisuan: { run_id: id, current_run_id: id,
         error_type: status === 'cancelled' ? 'cooperation_waiting' : null } }
     streams.at(-1)(`id: 2.0.1.1-0.6\nevent: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`)
   }
@@ -74,13 +74,13 @@ async page => {
       return route.fulfill({ contentType: 'text/event-stream', body })
     }
     if (pathname.endsWith('/items')) {
-      const { output, runs } = turn().yuxi
+      const { output, runs } = turn().pisuan
       const data = [...output, message(runId, waitMessage, 'commentary')]
       if (phase === 'next-turn') {
-        data.unshift(...nextTurn.yuxi.output, ...priorTurn.yuxi.output, message(priorWaitId, '历史等待段。', 'commentary', priorTurnId))
-        runs.push(...nextTurn.yuxi.runs, ...priorTurn.yuxi.runs)
+        data.unshift(...nextTurn.pisuan.output, ...priorTurn.pisuan.output, message(priorWaitId, '历史等待段。', 'commentary', priorTurnId))
+        runs.push(...nextTurn.pisuan.runs, ...priorTurn.pisuan.runs)
       }
-      return reply({ data, has_more: false, yuxi: { runs } })
+      return reply({ data, has_more: false, pisuan: { runs } })
     }
     if (pathname.endsWith(`/turns/${turnId}`)) return reply(turn())
     if (pathname.endsWith(`/turns/${nextTurn.id}`)) return reply(nextTurn)
@@ -92,7 +92,7 @@ async page => {
     if (pathname === '/api/v1/agents/sessions') return reply({ data: [thread()], has_more: false })
     if (pathname.endsWith('/queue')) return reply({ inputs: [], status: 'ready' })
     if (pathname.endsWith('/cooperation')) return reply({ sessions: [] })
-    if (pathname === '/api/system/info') return reply({ success: true, data: { branding: { name: 'Yuxi' } } })
+    if (pathname === '/api/system/info') return reply({ success: true, data: { branding: { name: 'Pisuan' } } })
     if (pathname === '/api/auth/me') return reply({ id: 1, uid: 'cooperation-wait-user', username: '测试用户', role: 'user' })
     if (pathname === '/api/agent') return reply({ agents: [agent] })
     if (pathname === `/api/agent/${agent.agent_id}`) return reply(agent)

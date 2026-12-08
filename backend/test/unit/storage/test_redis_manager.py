@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-import yuxi.infrastructure.redis.manager as redis_manager
-from yuxi.infrastructure.redis import RedisConfig
+import pisuan.infrastructure.redis.manager as redis_manager
+from pisuan.infrastructure.redis import RedisConfig
 
 pytestmark = pytest.mark.unit
 

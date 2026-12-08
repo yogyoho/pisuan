@@ -10,8 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.domain_factory.services.domain_factory_service import DomainFactoryService
-from yuxi.modules.domain_factory.services.graph_builder import GraphBuilder
+from pisuan.modules.domain_factory.services.domain_factory_service import DomainFactoryService
+from pisuan.modules.domain_factory.services.graph_builder import GraphBuilder
 
 pytestmark = pytest.mark.unit
 

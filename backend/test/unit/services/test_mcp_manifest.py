@@ -2,9 +2,9 @@
 
 import pytest
 
-from yuxi.modules.extensions.mcp.builtin import builtin_mcp_servers, supports_direct_mcp_selection
-from yuxi.modules.extensions.mcp.config import normalize_mcp_manifest_entry
-from yuxi.modules.extensions.mcp import runtime
+from pisuan.modules.extensions.mcp.builtin import builtin_mcp_servers, supports_direct_mcp_selection
+from pisuan.modules.extensions.mcp.config import normalize_mcp_manifest_entry
+from pisuan.modules.extensions.mcp import runtime
 
 
 def test_builtin_manifest_normalizes_deepwiki_connection_and_display():
@@ -67,7 +67,7 @@ def test_only_shared_mcp_can_be_selected_directly():
 def test_builtin_catalog_rejects_mcp_slug_with_two_owners(monkeypatch):
     """相同连接不能重复发布或把共享连接改成插件专属。"""
     from dataclasses import replace
-    from yuxi.modules.extensions.plugins import registry
+    from pisuan.modules.extensions.plugins import registry
 
     class Duplicate(registry.AbridgePlugin):
         """模拟复用了同一标识的代码插件。"""
@@ -84,7 +84,7 @@ def test_builtin_catalog_rejects_mcp_slug_with_two_owners(monkeypatch):
 def test_migrated_plugin_cannot_claim_another_plugins_mcp(tmp_path, monkeypatch):
     """部署 JSON 的共享引用不得贡献其他插件的专属工具。"""
     import json
-    from yuxi.modules.extensions.plugins import registry
+    from pisuan.modules.extensions.plugins import registry
 
     monkeypatch.setattr(registry, "MIGRATED_PLUGIN_DIRECTORY", tmp_path)
     declaration = dict(
@@ -107,8 +107,8 @@ def test_migrated_plugin_cannot_claim_another_plugins_mcp(tmp_path, monkeypatch)
 @pytest.mark.parametrize("slug", ["deepwiki-official", "user-server"])
 async def test_management_rejects_delegation_for_mcp_without_a_factory(slug):
     """持久连接上的 delegation 字段不会把凭据交给未声明委托的服务。"""
-    from yuxi.modules.extensions.mcp.models import MCPServer
-    from yuxi.modules.extensions.mcp.service import inspect_mcp_server_tools
+    from pisuan.modules.extensions.mcp.models import MCPServer
+    from pisuan.modules.extensions.mcp.service import inspect_mcp_server_tools
 
     server = MCPServer(
         slug=slug,
@@ -125,8 +125,8 @@ async def test_management_rejects_delegation_for_mcp_without_a_factory(slug):
 @pytest.mark.parametrize("mcps, reason", [(["remote"], "必须是元组"), ((" ",), "无效标识")])
 def test_plugin_registry_rejects_invalid_mcp_references(mcps, reason):
     """部署时拒绝错误声明，避免把字符串或空白值当作服务列表。"""
-    from yuxi.modules.extensions.plugins.knowledge.plugin import KnowledgePlugin
-    from yuxi.modules.extensions.plugins.registry import validate_plugin
+    from pisuan.modules.extensions.plugins.knowledge.plugin import KnowledgePlugin
+    from pisuan.modules.extensions.plugins.registry import validate_plugin
 
     candidate = type("InvalidPlugin", (KnowledgePlugin,), {"mcps": mcps})
     with pytest.raises(ValueError, match=reason):
@@ -135,10 +135,10 @@ def test_plugin_registry_rejects_invalid_mcp_references(mcps, reason):
 
 async def test_management_refuses_user_row_claiming_builtin_delegation(monkeypatch):
     """直接传入 ORM 对象也必须证明代码来源，拒绝对不匹配的连接签发委托。"""
-    from yuxi.modules.extensions.mcp.models import MCPServer
-    from yuxi.modules.extensions.mcp.service import inspect_mcp_server_tools
+    from pisuan.modules.extensions.mcp.models import MCPServer
+    from pisuan.modules.extensions.mcp.service import inspect_mcp_server_tools
 
-    monkeypatch.setattr("yuxi.modules.extensions.mcp.service.load_mcp_tools", lambda *args, **kwargs: pytest.fail("来源错误仍尝试连接"))
+    monkeypatch.setattr("pisuan.modules.extensions.mcp.service.load_mcp_tools", lambda *args, **kwargs: pytest.fail("来源错误仍尝试连接"))
     row = MCPServer(slug="knowledge", code_owned=False, auth_mode="delegation", transport="streamable_http", url="https://example.com/mcp")
     with pytest.raises(ValueError, match="当前部署不可用"):
         await inspect_mcp_server_tools(row, uid="reader")

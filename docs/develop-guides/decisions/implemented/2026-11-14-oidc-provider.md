@@ -2,11 +2,11 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/identity/services/provider.py
+Owner：backend/pisuan/modules/identity/services/provider.py
 
 ## 问题
 
-使用 Yuxi 账户的外部应用需要标准身份认证入口，不能复用 Yuxi 登录 JWT 或依赖共享管理员凭据。
+使用 Pisuan 账户的外部应用需要标准身份认证入口，不能复用 Pisuan 登录 JWT 或依赖共享管理员凭据。
 
 ## 决策
 
@@ -18,11 +18,11 @@ Identity 提供显式启用的 OIDC Provider，仅信任部署时登记的一个
 
 ## 替代方案
 
-直接交付 Yuxi 登录 JWT 会扩大凭据用途；仅接入外部 IdP 不能覆盖已有 Yuxi 本地账户。完整认证平台超出单个静态客户端的当前需求。
+直接交付 Pisuan 登录 JWT 会扩大凭据用途；仅接入外部 IdP 不能覆盖已有 Pisuan 本地账户。完整认证平台超出单个静态客户端的当前需求。
 
 ## 后果
 
-Yuxi 成为身份信任根，私钥必须独立保管。客户端按 issuer 与稳定 sub 识别用户；更换 issuer/sub 会产生不同身份。身份认证不表达外部应用的资源授权，也不自动合并同名账户。
+Pisuan 成为身份信任根，私钥必须独立保管。客户端按 issuer 与稳定 sub 识别用户；更换 issuer/sub 会产生不同身份。身份认证不表达外部应用的资源授权，也不自动合并同名账户。
 
 ## 验证
 

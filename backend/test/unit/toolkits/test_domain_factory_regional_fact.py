@@ -9,9 +9,9 @@ import asyncio
 
 import pytest
 
-import yuxi.modules.extensions.tools.domain_factory_tools as tools_mod
+import pisuan.modules.extensions.tools.domain_factory_tools as tools_mod
 from test.unit.support.domain_factory_tools import make_runtime, patch_visible_knowledge_bases
-from yuxi.modules.extensions.tools.registry import get_all_tool_instances
+from pisuan.modules.extensions.tools.registry import get_all_tool_instances
 
 pytestmark = pytest.mark.unit
 

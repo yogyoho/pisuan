@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/api/routers/public_v1/knowledge.py
+Owner：backend/pisuan/api/routers/public_v1/knowledge.py
 
 ## 问题
 
@@ -40,4 +40,4 @@ Knowledge external 与 Public 工具接口重复提供列库、文件搜索、�
 
 本决定取代 [Knowledge Public v1 边界](2026-09-28-knowledge-public-v1.md)中的 external 双入口与兼容窗口，并更新 [npm CLI](2026-10-01-npm-cli-public-v1.md)的知识库调用路径。CLI 列库直接返回工具的数组结果，不再返回 external 的 `databases` 包装及类型能力字段；文件列表采用工具的文件字段，不额外返回 external 的文件夹字段。
 
-提交快照验证：后端 unit 使用已有容器依赖与快照 PYTHONPATH，2518 passed、55 skipped；标准 uv 同步被容器 yuxi.egg-info 时间戳权限阻断。CLI 执行 `npm run typecheck`、`npm test`（9 项通过）与 `npm run pack:check`。工程契约及其 64 项测试、文档 build 与补丁空白检查通过。HTTP integration 实际执行后在前置检查报 `knowledge=3 (required 2)`，未进入业务断言；worker/Milvus E2E 因相同版本不兼容未执行。
+提交快照验证：后端 unit 使用已有容器依赖与快照 PYTHONPATH，2518 passed、55 skipped；标准 uv 同步被容器 pisuan.egg-info 时间戳权限阻断。CLI 执行 `npm run typecheck`、`npm test`（9 项通过）与 `npm run pack:check`。工程契约及其 64 项测试、文档 build 与补丁空白检查通过。HTTP integration 实际执行后在前置检查报 `knowledge=3 (required 2)`，未进入业务断言；worker/Milvus E2E 因相同版本不兼容未执行。

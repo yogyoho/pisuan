@@ -3,7 +3,7 @@ import { mapQuestionsForDisplay } from './questionUtils.js'
 import { parseRecommendation } from './recommendationUtils.js'
 
 export const TOOL_APPROVAL_MODES = ['default', 'always_trust']
-export const TOOL_APPROVAL_MODE_STORAGE_KEY = 'yuxi_tool_approval_mode'
+export const TOOL_APPROVAL_MODE_STORAGE_KEY = 'pisuan_tool_approval_mode'
 export const DEFAULT_TOOL_APPROVAL_MODE = 'always_trust'
 
 export const isToolApprovalMode = (value) => TOOL_APPROVAL_MODES.includes(value)

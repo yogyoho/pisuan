@@ -12,10 +12,10 @@ import pytest
 from agent_run_test_helpers import cleanup_agent_run_threads, create_agent_run
 from sqlalchemy import select, text
 
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.services import checkpoint_retention as retention
-from yuxi.modules.agents.services.run_lifecycle import finish_run_lifecycle
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.services import checkpoint_retention as retention
+from pisuan.modules.agents.services.run_lifecycle import finish_run_lifecycle
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -24,7 +24,7 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_man
 async def _isolate_global_pg_manager():
     """用例结束关闭全局连接池：pytest-asyncio 每用例独立事件循环，跨循环复用 asyncpg 连接会失败。"""
     yield
-    from yuxi.infrastructure.postgres.manager import pg_manager
+    from pisuan.infrastructure.postgres.manager import pg_manager
 
     await pg_manager.close()
 
@@ -241,7 +241,7 @@ async def test_trim_keeps_latest_checkpoint_readable_by_state_view(postgres_sess
     from langgraph.graph import END, START, StateGraph
     from typing_extensions import TypedDict
 
-    import yuxi.modules.agents.services.checkpoint_state as svc
+    import pisuan.modules.agents.services.checkpoint_state as svc
 
     class _S(TypedDict, total=False):
         token_usage: dict

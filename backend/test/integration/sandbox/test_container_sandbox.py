@@ -17,13 +17,13 @@ from datetime import timedelta
 
 import pytest
 
-from yuxi.modules.agents.repositories.sandbox import SandboxRepository
-from yuxi.modules.agents.runtime.sandbox.container import ContainerSandboxProvider
-from yuxi.sandbox_runner import engine as engine_module
-from yuxi.sandbox_runner.engine import EngineError
-from yuxi.sandbox_runner.manager import ContainerManager, SandboxConflictError, SandboxError
-from yuxi.sandbox_runner.settings import RunnerSettings
-from yuxi.shared.datetime import utc_now
+from pisuan.modules.agents.repositories.sandbox import SandboxRepository
+from pisuan.modules.agents.runtime.sandbox.container import ContainerSandboxProvider
+from pisuan.sandbox_runner import engine as engine_module
+from pisuan.sandbox_runner.engine import EngineError
+from pisuan.sandbox_runner.manager import ContainerManager, SandboxConflictError, SandboxError
+from pisuan.sandbox_runner.settings import RunnerSettings
+from pisuan.shared.datetime import utc_now
 
 pytestmark = [
     pytest.mark.integration,
@@ -61,7 +61,7 @@ def manager(tmp_path_factory):
     other.write_text("other-user-secret\n", encoding="utf-8")
     (root / "skills" / "one" / "demo").mkdir(parents=True)
     (root / "skills" / "one" / "demo" / "SKILL.md").write_text("shared-skill\n", encoding="utf-8")
-    image = os.environ.get("SANDBOX_CONTAINER_IMAGE", "yuxi-sandbox:0.8.1.beta2")
+    image = os.environ.get("SANDBOX_CONTAINER_IMAGE", "pisuan-sandbox:0.8.1.beta2")
     digest = os.environ.get("SANDBOX_CONTAINER_IMAGE_DIGEST", "")
     run_uid = os.getuid() or 65534
     run_gid = os.getgid() or 65534
@@ -163,10 +163,10 @@ def test_workspace_usage_marker_follows_real_container_lifecycle(manager, monkey
     """容器启动单独登记其 UID，真实 Docker 状态区分运行和退出。"""
     from types import SimpleNamespace
 
-    from yuxi.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
+    from pisuan.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
 
     value, root, workdir = manager
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(root))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(root))
     for previous in pending_workspace_changes():
         acknowledge_workspace_change(previous)
     assert pending_workspace_changes() == []
@@ -347,7 +347,7 @@ def test_idempotent_create_and_stdin_roundtrip(manager):
     assert first["id"] == second["id"]
     result = run(value, run_id, 'python3 -c "import sys; print(sys.stdin.buffer.read().decode())"', stdin=b"stdin-payload")
     assert result["output"] == "stdin-payload\n"
-    assert not list(workdir.glob(".yuxi-stdin-*"))
+    assert not list(workdir.glob(".pisuan-stdin-*"))
     value.remove_run(uid="one", run_id=run_id)
 
 
@@ -542,7 +542,7 @@ def test_reconciliation_snapshot_cannot_remove_new_attempt_container(manager, ru
         """在枚举与清理之间模拟旧 attempt 收尾和新 attempt 创建。"""
 
         def list(self):
-            snapshot = [item for item in value.list_containers()["containers"] if item["labels"]["yuxi.run_id"] == run_id]
+            snapshot = [item for item in value.list_containers()["containers"] if item["labels"]["pisuan.run_id"] == run_id]
             value.remove_run(uid="one", run_id=run_id)
             run_owner["worker_id"] = "new-owner"
             replacement.update(value.create(uid="one", run_id=run_id, owner="new-owner", workdir="projects/demo"))
@@ -610,12 +610,12 @@ def test_runner_http_contract_auth_lazy_exec_and_remove(tmp_path, monkeypatch, r
     run_owner["worker_id"] = "http-owner"
     from fastapi.testclient import TestClient
 
-    from yuxi.sandbox_runner import main as runner_main
+    from pisuan.sandbox_runner import main as runner_main
 
     (tmp_path / "shared" / "one" / "workspace" / "projects" / "demo").mkdir(parents=True)
     (tmp_path / "skills" / "one").mkdir(parents=True)
     monkeypatch.setenv("SANDBOX_RUNNER_TOKEN", "integration-token-1234567890")
-    monkeypatch.setenv("SANDBOX_CONTAINER_IMAGE", os.environ.get("SANDBOX_CONTAINER_IMAGE", "yuxi-sandbox:0.8.1.beta2"))
+    monkeypatch.setenv("SANDBOX_CONTAINER_IMAGE", os.environ.get("SANDBOX_CONTAINER_IMAGE", "pisuan-sandbox:0.8.1.beta2"))
     monkeypatch.setenv("SANDBOX_CONTAINER_IMAGE_DIGEST", os.environ.get("SANDBOX_CONTAINER_IMAGE_DIGEST", ""))
     monkeypatch.setenv("SANDBOX_CONTAINER_HOST_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("SANDBOX_CONTAINER_HOST_SKILL_DIR", str(tmp_path / "skills"))
@@ -702,7 +702,7 @@ def test_matches_plain_docker_exit_code_and_output(manager):
             "--rm",
             "--network",
             "none",
-            os.environ.get("SANDBOX_CONTAINER_IMAGE", "yuxi-sandbox:0.8.1.beta2"),
+            os.environ.get("SANDBOX_CONTAINER_IMAGE", "pisuan-sandbox:0.8.1.beta2"),
             "bash",
             "-lc",
             command,
@@ -752,7 +752,7 @@ def test_late_exec_cannot_recreate_cleaned_run(manager, run_owner, monkeypatch, 
             with pytest.raises(SandboxConflictError):
                 future.result(timeout=20)
             assert not marker.exists()
-            assert all(item["labels"]["yuxi.run_id"] != run_id for item in value.list_containers()["containers"])
+            assert all(item["labels"]["pisuan.run_id"] != run_id for item in value.list_containers()["containers"])
         finally:
             resume.set()
             value.remove_run(uid="one", run_id=run_id)

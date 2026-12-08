@@ -14,7 +14,7 @@ import json
 import pytest
 from sqlalchemy import create_engine, text
 
-from yuxi.infrastructure.postgres.models import BusinessBase, load_models
+from pisuan.infrastructure.postgres.models import BusinessBase, load_models
 
 pytestmark = pytest.mark.unit
 

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/agents/models/sessions.py
+Owner：backend/pisuan/modules/agents/models/sessions.py
 
 ## 问题
 
@@ -33,7 +33,7 @@ Schema 初始化入口只接受空库或精确当前版本；已有版本不会�
 
 业务 Schema 版本升为 2，知识库版本保持 1。启动入口拒绝旧版本与包含未版本化旧 `conversations` 表的数据库；新环境创建 `sessions`、复合外键与索引。本任务不提供数据迁移。
 
-摘要文件目录沿用 DeepAgents 默认的 `outputs/conversation_history`，媒体目录与文件工具结果路径继续由依赖初始化。本次仅统一业务实体和字段，不重命名第三方文件目录，不覆盖 `_history_path_prefix`、`_media_prefix` 或 `_conversation_history_prefix`。Yuxi 的路径常量与测试保留对应目录名；文件访问继续由 Workdir 授权和路径校验执行，不按摘要目录名新增拒绝。
+摘要文件目录沿用 DeepAgents 默认的 `outputs/conversation_history`，媒体目录与文件工具结果路径继续由依赖初始化。本次仅统一业务实体和字段，不重命名第三方文件目录，不覆盖 `_history_path_prefix`、`_media_prefix` 或 `_conversation_history_prefix`。Pisuan 的路径常量与测试保留对应目录名；文件访问继续由 Workdir 授权和路径校验执行，不按摘要目录名新增拒绝。
 
 冻结的 archived 决策、历史发布说明及历史验证命令保留当时的词汇；当前源码、契约、机制说明与仍存续的 Owner 路径使用新术语。
 
@@ -64,7 +64,7 @@ Schema 初始化入口只接受空库或精确当前版本；已有版本不会�
 | 当前 UI 与调用契约一致 | 旧字段消费者、消息分组求值异常 | frontend APIs、workspace、dashboard 与 schedules | Playwright Agent 编辑/创建、真实消息完成后刷新恢复、管理员列表 | 页面异常与旧接口调用作为失败条件 | Passed |
 | 摘要路径和文件授权保持现有语义 | 摘要路径不一致或文件授权被改变 | sandbox paths、summary、filesystem 与 artifacts | 恢复依赖默认目录后，全量 unit 2524 passed、55 skipped；既有生命周期文件验证 | 路径与 DeepAgents 默认值一致；未经授权的文件访问及路径穿越仍被拒绝 | Passed |
 
-验证环境为独立 Compose project `yuxi-session-rename`，使用独立端口和全新持久数据槽位，未操作原运行库。镜像内依赖已安装；标准 `uv run --group test` 的同步步骤因系统安装权限失败，实际测试使用 `uv run --no-sync --group test pytest ...`，未更改依赖锁。
+验证环境为独立 Compose project `pisuan-session-rename`，使用独立端口和全新持久数据槽位，未操作原运行库。镜像内依赖已安装；标准 `uv run --group test` 的同步步骤因系统安装权限失败，实际测试使用 `uv run --no-sync --group test pytest ...`，未更改依赖锁。
 
 独立 Reviewer 已审查完整需求与 `git diff HEAD`，发现并修复消息计算属性的变量遮蔽和 ThreadMessageList 的展示组误命名，复查无阻断问题。工程契约校验、64 项校验器测试、文档链接与构建均通过。真实外部模型 provider 和真实外部模型触发摘要压缩验证 Not run，确定性模型服务不替代外部 provider 兼容性证明。
 
@@ -74,4 +74,4 @@ Schema 初始化入口只接受空库或精确当前版本；已有版本不会�
 
 Session 生命周期状态当前包括 active/archived/subagent 等，而运行状态来自 Turn/Run。OpenAI Agents API 的 idle/in_progress/requires_action/failed 描述执行状态，直接替换业务生命周期会改变列表、授权及归档语义。更清晰的状态投影、会话级配置快照和按 Turn 展示可以另行提出，不默认并入改名。
 
-参考 [Agents API Session 与 Turn](https://developers.openai.com/api/docs/guides/agents-api/sessions)、[AgentSession 类型](https://developers.openai.com/api/reference/python/resources/beta/subresources/agents/subresources/sessions/methods/create) 与 [Agents SDK 多轮状态策略](https://developers.openai.com/api/docs/guides/agents/running-agents)。Agents API Session 聚合配置、对话和长期工作，SDK Session 提供由应用存储的历史连续性；本决定借鉴职责划分，保留 Yuxi 的 PostgreSQL 与 LangGraph 事实 Owner。
+参考 [Agents API Session 与 Turn](https://developers.openai.com/api/docs/guides/agents-api/sessions)、[AgentSession 类型](https://developers.openai.com/api/reference/python/resources/beta/subresources/agents/subresources/sessions/methods/create) 与 [Agents SDK 多轮状态策略](https://developers.openai.com/api/docs/guides/agents/running-agents)。Agents API Session 聚合配置、对话和长期工作，SDK Session 提供由应用存储的历史连续性；本决定借鉴职责划分，保留 Pisuan 的 PostgreSQL 与 LangGraph 事实 Owner。

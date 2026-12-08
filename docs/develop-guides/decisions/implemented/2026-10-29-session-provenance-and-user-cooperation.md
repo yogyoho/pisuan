@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/services/cooperation.py
+Owner：backend/pisuan/modules/agents/services/cooperation.py
 
 ## 问题
 
@@ -57,6 +57,6 @@ repository 按持久 Run 的用户和 APP 授权全部会话。稳定 ID 可以�
 
 测试环境关闭可选 Knowledge，后端 unit 进程显式启用默认 Knowledge 配置，以符合现有全量测试前提。已有 HTTP 文件的另外三个场景依赖全局 Knowledge 清理，未在此隔离环境执行。外部真实模型与 Cube 沙盒的跨树协作未验证；E2E 使用 container 沙盒。
 
-回归命令与结果：`docker compose exec -T -e YUXI_KNOWLEDGE_ENABLED=true api uv run --no-sync --group test pytest test/unit -m "not slow" -q --tb=short`，3369 项通过、125 项跳过；容器外配置补充测试 207 项通过。前端标准 `test:unit` 的等价 Node 命令运行 963 项通过，ESLint、TypeScript 与 Vite 生产构建通过。工程信任检查及其 56 项回归、Ruff、文档构建、相对链接和 diff 检查通过。
+回归命令与结果：`docker compose exec -T -e PISUAN_KNOWLEDGE_ENABLED=true api uv run --no-sync --group test pytest test/unit -m "not slow" -q --tb=short`，3369 项通过、125 项跳过；容器外配置补充测试 207 项通过。前端标准 `test:unit` 的等价 Node 命令运行 963 项通过，ESLint、TypeScript 与 Vite 生产构建通过。工程信任检查及其 56 项回归、Ruff、文档构建、相对链接和 diff 检查通过。
 
 补充 API Key HTTP 检查中，`test_apikey_router.py -m self_managed_resources` 的 4 项通过；三个 API Key 文件的完整批次因隔离环境关闭 Knowledge、共享清理访问知识库入口失败而未进入业务断言，不计为通过。

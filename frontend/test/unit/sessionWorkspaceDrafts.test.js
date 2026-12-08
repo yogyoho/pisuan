@@ -85,7 +85,7 @@ test('审批模式保存完成前暂停发送，首条新输入使用已保存�
   const { state, thread } = await readyWorkspace(t, {
     send: async (id, draft) => { sent.push({ id, draft }); return true }
   })
-  thread.detail.yuxi.tool_approval_mode = 'always_trust'
+  thread.detail.pisuan.tool_approval_mode = 'always_trust'
   state.userInput.value = '需要审批的请求'
   const { promise, resolve } = Promise.withResolvers()
   const update = t.mock.method(state.chatThreadsStore, 'updateThread', () => promise)
@@ -103,7 +103,7 @@ test('审批模式保存完成前暂停发送，首条新输入使用已保存�
   thread.isStreaming = false
   state.userInput.value = '需要审批的请求'
 
-  resolve({ ...thread.detail, yuxi: { ...thread.detail.yuxi, tool_approval_mode: 'default' } })
+  resolve({ ...thread.detail, pisuan: { ...thread.detail.pisuan, tool_approval_mode: 'default' } })
   await saving
   assert.equal(update.mock.calls[0].arguments[3], 'default')
   assert.equal(state.isSendButtonDisabled.value, false)

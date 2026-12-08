@@ -81,7 +81,7 @@ async page => {
     const fixtures = {
       '/api/auth/me': { ...users[0], role },
       '/api/departments': departments,
-      '/api/system/info': { success: true, data: { branding: { name: 'Yuxi', logo: '/favicon.svg' } } },
+      '/api/system/info': { success: true, data: { branding: { name: 'Pisuan', logo: '/favicon.svg' } } },
       '/api/system/discovery': { capabilities: { features: { knowledge: false } } },
       '/api/projects': []
     }
@@ -124,7 +124,7 @@ async page => {
 
   await batchButton.press('Enter')
   await confirmation.getByText('确认批量删除部门', { exact: true }).waitFor()
-  await page.screenshot({ path: '/tmp/yuxi-department-batch-delete.png', animations: 'disabled' })
+  await page.screenshot({ path: '/tmp/pisuan-department-batch-delete.png', animations: 'disabled' })
   await confirm()
   await page.locator('.ant-message-warning').getByText('已删除 1 个部门，1 项结果未确认').waitFor()
   await confirmation.waitFor({ state: 'hidden' })
@@ -184,7 +184,7 @@ async page => {
   await page.getByRole('button', { name: '批量删除 (1)', exact: true }).waitFor()
   await checkedUser('第二页成员乙').check()
   users = users.map(user => user.id === 302 ? { ...user, role: 'admin' } : user)
-  await page.locator('.user-management .yuxi-refresh-button').click()
+  await page.locator('.user-management .pisuan-refresh-button').click()
   await row('第二页成员乙').getByText('管理员', { exact: true }).waitFor()
   check(await checkedUser('第二页成员乙').isDisabled(), '重新读取后仍可勾选已升级的管理员')
   await page.getByRole('button', { name: '批量删除 (1)', exact: true }).waitFor()
@@ -219,11 +219,11 @@ async page => {
     check(layout.groupedFilters && layout.actionsNearTable && layout.actionsFit, `${width}px 下用户工具栏未对齐或溢出`)
     if (width >= 1024) check(layout.sharedRow, `${width}px 下筛选与多选操作未对齐到同一行`)
     if (width !== 1024) {
-      await page.screenshot({ path: `/tmp/yuxi-user-management-toolbar-${width}.png`, animations: 'disabled' })
+      await page.screenshot({ path: `/tmp/pisuan-user-management-toolbar-${width}.png`, animations: 'disabled' })
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.screenshot({ path: '/tmp/yuxi-user-cross-page-selection.png', animations: 'disabled' })
+  await page.screenshot({ path: '/tmp/pisuan-user-cross-page-selection.png', animations: 'disabled' })
   await goToUserPage(1)
   await row('示例成员甲').waitFor()
   check(await checkedUser('示例成员甲').isChecked(), '回到第一页时未恢复选中状态')

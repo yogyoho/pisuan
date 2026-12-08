@@ -4,7 +4,7 @@
 
 ## 反馈采集
 
-反馈是 Web 产品功能，所有接口只接受产品 JWT，拒绝 API Key；Public API 不提供反馈路由。用户评价只接受自身产品会话的终态 Turn，且 `run_id` 必须等于该 Turn 的 `yuxi.result_run_id`，拥有明确的最终助手输出。等待、中间 Run 和无最终回答的错误返回 `409`，未知或越权目标返回 `404`。反馈直接提交 PostgreSQL，不创建 Input、Turn 或队列任务。
+反馈是 Web 产品功能，所有接口只接受产品 JWT，拒绝 API Key；Public API 不提供反馈路由。用户评价只接受自身产品会话的终态 Turn，且 `run_id` 必须等于该 Turn 的 `pisuan.result_run_id`，拥有明确的最终助手输出。等待、中间 Run 和无最终回答的错误返回 `409`，未知或越权目标返回 `404`。反馈直接提交 PostgreSQL，不创建 Input、Turn 或队列任务。
 
 | 接口 | 输入与结果 |
 | --- | --- |

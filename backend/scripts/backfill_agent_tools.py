@@ -27,8 +27,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 
-from yuxi.modules.extensions.tools.builtin import BASE_TOOL_NAMES  # noqa: E402
-from yuxi.modules.extensions.tools.registry import get_all_tool_instances  # noqa: E402
+from pisuan.modules.extensions.tools.builtin import BASE_TOOL_NAMES  # noqa: E402
+from pisuan.modules.extensions.tools.registry import get_all_tool_instances  # noqa: E402
 
 # 技能 → 0.7 线 tool_dependencies（A1 迁入时删除的依赖键，是补选映射的原始依据）。
 # 知识库读取类（list_kbs/query_kb/get_mindmap）与文件中间件（read_file/write_file/edit_file/

@@ -12,7 +12,7 @@ Owner：frontend/test/helpers/createTestServer.js
 
 时间使用 Asia/Shanghai（UTC+08:00），来源为本轮缓存目录元数据、运行进程检查、Docker 日志、Redis 持久化状态和隔离 PostgreSQL 恢复记录。
 
-- 17:56 起：本轮前端测试（包括 focused 基线）创建多个独占 `yuxi-vite-test-*` 临时缓存目录。
+- 17:56 起：本轮前端测试（包括 focused 基线）创建多个独占 `pisuan-vite-test-*` 临时缓存目录。
 - 18:05:17.142–18:05:38.214（已保存日志窗口）：生产 worker 日志记录 Redis AOF 写入空间不足的 `MISCONF`，worker 随后自动重启。测试进程也报告 `ENOSPC`，宿主可用容量降至约 2.1 MB。
 - 18:06:24.836：Docker 容器 StartedAt 记录生产 worker 容器启动。未手动修改生产配置或删除生产持久化数据。
 - 18:06:27.563：应用日志记录 Starting worker，与容器 StartedAt 分属不同观察点。

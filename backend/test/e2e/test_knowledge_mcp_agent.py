@@ -24,12 +24,12 @@ from test.e2e.e2e_helpers import (
 )
 from test.live_api_cleanup import make_test_session_title
 from test.support.openai_replay_server import send_openai_sse_response, serve_replay_handler
-from yuxi.bootstrap.capabilities import knowledge_enabled
-from yuxi.infrastructure.minio import get_minio_client
-from yuxi.infrastructure.minio.client import MinIOClient
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.infrastructure.postgres.models import load_models
-from yuxi.modules.knowledge.models import KnowledgeFile
+from pisuan.bootstrap.capabilities import knowledge_enabled
+from pisuan.infrastructure.minio import get_minio_client
+from pisuan.infrastructure.minio.client import MinIOClient
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.infrastructure.postgres.models import load_models
+from pisuan.modules.knowledge.models import KnowledgeFile
 
 pytestmark = [pytest.mark.e2e, pytest.mark.asyncio, pytest.mark.self_managed_resources, pytest.mark.timeout(300)]
 CONTENT = b"MCP transport proof.\nThe persistent needle belongs to this document.\n"
@@ -256,11 +256,11 @@ async def test_worker_uses_mcp_for_five_tools_and_preserves_sources(e2e_client, 
             )
             assert response.status_code == 201, response.text
             thread_id = response.json()["id"]
-            accepted = await wait_for_consumed_input(e2e_client, e2e_headers, response.json()["yuxi"]["receipt"])
+            accepted = await wait_for_consumed_input(e2e_client, e2e_headers, response.json()["pisuan"]["receipt"])
             turn_id = accepted["turn_id"]
             turn = await wait_for_terminal_turn(e2e_client, e2e_headers, thread_id, turn_id, timeout=120)
             assert turn["status"] == "completed", turn
-            assert "MCP_AGENT_OK" in output_text(turn["yuxi"]["output"])
+            assert "MCP_AGENT_OK" in output_text(turn["pisuan"]["output"])
             assert set(observed) == {f"call-mcp-{index}" for index in range(6)}
             assert "load_plugin" in advertised[0] and "list_kbs" not in advertised[0]
             assert {name for name, _ in calls}.issubset(advertised[1]), advertised[1]
@@ -391,12 +391,12 @@ async def test_worker_preserves_selection_and_completes_after_knowledge_error(e2
             )
             assert response.status_code == 201, response.text
             thread_id = response.json()["id"]
-            accepted = await wait_for_consumed_input(e2e_client, e2e_headers, response.json()["yuxi"]["receipt"])
+            accepted = await wait_for_consumed_input(e2e_client, e2e_headers, response.json()["pisuan"]["receipt"])
             turn_id = accepted["turn_id"]
             turn = await wait_for_terminal_turn(e2e_client, e2e_headers, thread_id, turn_id)
             assert turn["status"] == "completed", turn
-            assert "KNOWLEDGE_FAILURE_HANDLED" in output_text(turn["yuxi"]["output"])
-            assert turn["yuxi"]["result_run_id"] == accepted["run_id"]
+            assert "KNOWLEDGE_FAILURE_HANDLED" in output_text(turn["pisuan"]["output"])
+            assert turn["pisuan"]["result_run_id"] == accepted["run_id"]
             assert len(advertised) == 3, advertised
             assert "load_plugin" in advertised[0] and "query_kb" not in advertised[0], advertised
             assert all(("query_kb" in names) is knowledge_deployed for names in advertised[1:]), advertised
@@ -476,7 +476,7 @@ async def test_worker_preserves_selection_and_completes_after_knowledge_error(e2
                 async with AsyncPostgresSaver.from_conn_string(postgres_dsn()) as saver:
                     saved = await saver.aget_tuple({"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}})
                 assert saved is not None
-                assert saved.metadata["yuxi_run_id"] == accepted["run_id"]
+                assert saved.metadata["pisuan_run_id"] == accepted["run_id"]
                 assert saved.metadata["turn_id"] == turn_id
                 messages = saved.checkpoint["channel_values"]["messages"]
                 source_models = [message for message in messages if isinstance(message, AIMessage) and message.id == operation_id]

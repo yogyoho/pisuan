@@ -14,7 +14,7 @@ Owner：frontend/src/modules/session/ui/ThreadTimeline.vue
 
 在[独立阅读组件](./2026-11-17-thread-session-reading.md)的基础上，ThreadTimeline 完成持久读取和定位后通知工作区。路由等待授权读取及错误分类，工作区以自身当前 Thread 状态准备输入，同一工作区的在途准备合并。Agent 详情就绪前输入禁用，已授权历史仍可读。侧栏发起导航，AppLayout 从已确认的路由更新当前选择和返回偏好。创建期间仍保护草稿交互，已确认的既有 Thread 路由可以装载自己的历史。
 
-[文档处理用例](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/knowledge/services/document_actions.py)负责解析、按需补解析、入库和分阶段统计刷新。导入、单文件或批量处理与重解析通过该用例执行。Manager 提供运行配置和按类型共享的执行器。文件领取、权限、执行权、持久产物及其发布时序仍由原有边界负责。
+[文档处理用例](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/knowledge/services/document_actions.py)负责解析、按需补解析、入库和分阶段统计刷新。导入、单文件或批量处理与重解析通过该用例执行。Manager 提供运行配置和按类型共享的执行器。文件领取、权限、执行权、持久产物及其发布时序仍由原有边界负责。
 
 ## 替代方案
 

@@ -4,12 +4,12 @@
 >
 > 调研动机：评估假设——「子智能体应该和主智能体拥有完全相同的功能，只不过它由主智能体调用，形成一个新的分叉树」。
 
-## 一、当前现状：Yuxi 主/子智能体交互全景
+## 一、当前现状：Pisuan 主/子智能体交互全景
 
 ### 1.1 实体模型：数据层已经同构
 
-- SubAgent 与主 Agent 共用同一张 `agents` 表，仅以 `is_subagent` 布尔列区分（`backend/yuxi/modules/agents/models/definitions.py:62`）。子智能体是「一级智能体」，有独立 slug、配置与管理入口（`docs/agents/session-cooperation.md`）。
-- 预置子智能体（general-purpose / web-search / research-explorer / fact-verifier）与普通 agent 走同一 preset 机制（`backend/yuxi/modules/agents/presets/subagents/`），全部挂 `SubAgentBackend`。
+- SubAgent 与主 Agent 共用同一张 `agents` 表，仅以 `is_subagent` 布尔列区分（`backend/pisuan/modules/agents/models/definitions.py:62`）。子智能体是「一级智能体」，有独立 slug、配置与管理入口（`docs/agents/session-cooperation.md`）。
+- 预置子智能体（general-purpose / web-search / research-explorer / fact-verifier）与普通 agent 走同一 preset 机制（`backend/pisuan/modules/agents/presets/subagents/`），全部挂 `SubAgentBackend`。
 - 主 agent 通过 `config_json.context.subagents` 声明可调用的子 agent 白名单（`presets/deep_research.py:24`），候选列表按用户可见性过滤（`runtime/context.py:470-475`）。
 - 子任务拥有**完全独立**的 Thread / Turn / Run / LangGraph checkpoint，通过 `SubagentThread` 委派关系（`parent_session_record_id` / `child_thread_id` / `created_by_run_id` 等，`models/threads.py:78-98`）关联父 Run。子线程 ID 由 `hash(parent_thread:slug:tool_call_id)` 确定性派生（`services/subagents.py:286-291`）。
 
@@ -17,7 +17,7 @@
 
 ### 1.2 调用通道：四个工具构成的异步委派协议
 
-中间件 `YuxiSubAgentMiddleware`（`runtime/middlewares/subagent_task.py`）为主 agent 装配四个工具：
+中间件 `PisuanSubAgentMiddleware`（`runtime/middlewares/subagent_task.py`）为主 agent 装配四个工具：
 
 | 工具 | 行为 | 关键实现 |
 |---|---|---|
@@ -94,7 +94,7 @@
 来源：[Firecrawl: Codex Multi-Agent Orchestration](https://www.firecrawl.dev/blog/codex-multi-agent-orchestration)、[Digital Applied: Codex Subagents GA](https://www.digitalapplied.com/blog/codex-subagents-ga-multi-agent-autonomous-coding-guide)、[Codex CLI config 指南](https://majesticlabs.dev/blog/202607/codex-cli-configuration-guide)。**以下参数建议对照 openai/codex 仓库 docs 核实后再作为设计输入。**
 
 - **声明式 agent 定义**：`.codex/agents/*.toml`（项目级）/ `~/.codex/agents/`（全局），字段 `name`、`description`、`developer_instructions`，可选 `model`、`model_reasoning_effort`、`sandbox_mode`（read-only / workspace-write / 完全访问）、`mcp_servers`。**每个 agent 可以有完全独立的模型、推理等级、沙盒策略和 MCP**——即「定义上完全同构，配置上自由裁剪」。
-- **嵌套与并发**：`agents.max_threads` 默认 6（并发），`agents.max_depth` **默认 1**（嵌套），文档警告提高深度会增加 token、延迟与资源消耗。即 **Codex CLI 的默认形态与 Yuxi 现状相同**。都是一层扇出；差异在于 Codex 的深度是可配置旋钮。它不是三处硬编码。
+- **嵌套与并发**：`agents.max_threads` 默认 6（并发），`agents.max_depth` **默认 1**（嵌套），文档警告提高深度会增加 token、延迟与资源消耗。即 **Codex CLI 的默认形态与 Pisuan 现状相同**。都是一层扇出；差异在于 Codex 的深度是可配置旋钮。它不是三处硬编码。
 - **子 agent 继承父会话的沙盒策略**，可携带自己的 MCP 服务器，同样读取项目 AGENTS.md 约定。
 - **产品编排理念**：explorer（只读建图）/ worker（范围内实施）/ default 三型分工。manager 不直接写代码，只做规划与派发、收集和冲突解决。explorer-first（先建上下文地图再派工）。任务描述写**结果导向**的成功标准。不写实现步骤。bounded context 包（接口摘要+任务+相关类型）。不是整个仓库。经验值 3-5 个并行 agent 最优，token 成本随数量线性增长。
 - **写隔离**：Codex 用 git worktree/feature branch 隔离并行写入，改动经 PR review 合并。社区反馈 worktree「解决碰撞，不解决协调」。
@@ -109,9 +109,9 @@
 
 ## 三、差距对比
 
-| 维度 | Yuxi 现状 | Responses API | Codex CLI | 差距评估 |
+| 维度 | Pisuan 现状 | Responses API | Codex CLI | 差距评估 |
 |---|---|---|---|---|
-| 实体与生命周期 | 同表同状态机 | agent 为 response 内对象 | TOML 声明式定义 | Yuxi 持久化最强（跨进程、可恢复） |
+| 实体与生命周期 | 同表同状态机 | agent 为 response 内对象 | TOML 声明式定义 | Pisuan 持久化最强（跨进程、可恢复） |
 | 递归深度 | 恒 1，三处硬编码 | 无限制 | 可配置，默认 1 | **主要差距**；数据模型已支持任意深度 |
 | 并发节流 | 无上限（仅单线程 busy） | `max_concurrent_subagents`=3 | `max_threads`=6 | **真实缺口**：worker 槽位共享预算可被饿死 |
 | 上下文传播 | 仅一条描述 | `fork_turns` 模型自决 | bounded context 包 | 缺结构化的「上下文包」机制 |
@@ -120,7 +120,7 @@
 | 树级观测 | 逐 Run status + 前端并行流 | list_agents 树 | `/agent` 线程管理 | 缺树视图，前端受 3 流连接预算 |
 | 等待机制 | 工具内轮询 30min，占父 worker 槽 | wait_agent mailbox | 后台线程 | 可优化（见 4.6） |
 | 父终态→子 | 提示词兜底，不级联 | 根负责合成、显式等待 | manager 收集 | **结构性缺口** |
-| 模型/工具异构 | ✅ 子 agent 独立配置+模型回退 | 共享请求配置 | 独立 model/sandbox/MCP | Yuxi 已达 Codex 水平 |
+| 模型/工具异构 | ✅ 子 agent 独立配置+模型回退 | 共享请求配置 | 独立 model/sandbox/MCP | Pisuan 已达 Codex 水平 |
 | 写隔离 | 共享 Project Workdir + 「结果交回主 agent」约定 | — | worktree/branch | 并行度提高后需重新评估 |
 
 ## 四、对「完全同构分叉树」愿景的评估与可优化点
@@ -137,7 +137,7 @@
 ### 4.3 P2（实现分叉树愿景的核心）
 
 3. **深度可配置，三处硬编码收敛为一处语义 Owner**。放开递归时，`SubAgentContext` 无字段、服务层校验、执行器校验三个点必须收敛为单一 Owner（建议服务层，middleware 装配随之自然生效），否则违反「在真实语义 Owner 处闭合工程主张」。默认值维持 1（与 Codex CLI 一致），按 agent 或系统配置放宽。两个有利条件：委派链（`created_by_run_id`）与级联取消 BFS 天然支持任意深度；委派方向单向（子永远不能调用父），树无环。配套必须同时落地 4.2-1 的并发上限与 4.4 的预算保护，否则深度×扇出组合爆炸。ADR `2026-09-17` 需要修订。
-4. **父→子 steer（对应 send_message）**。Yuxi 已有成熟的用户→主 agent steer 机制（pending steer 聚合、安全边界接管）。把同一原语沿委派关系延伸到父→子，是架构上顺势的补全，能让「运行中修正子任务方向」不靠取消重来。
+4. **父→子 steer（对应 send_message）**。Pisuan 已有成熟的用户→主 agent steer 机制（pending steer 聚合、安全边界接管）。把同一原语沿委派关系延伸到父→子，是架构上顺势的补全，能让「运行中修正子任务方向」不靠取消重来。
 5. **树级观测**。`subagent_status` 逐 Run 查询升级为按委派关系返回子树快照（对应 list_agents）。前端 `subagentRuns.js` 收敛模型可扩展为树渲染。深层级下 `MAX_CHILD_STREAMS=3` 的连接预算需要重新设计（多路复用或聚合流）。
 
 ### 4.4 P3（对齐业界但可延后）
@@ -148,7 +148,7 @@
 
 ### 4.5 愿景需要修正的部分
 
-「完全相同的功能」里有一处应保留差异：**写隔离**。Codex 用 worktree 解决并行写冲突；Yuxi 父子共享 Project Workdir，目前靠执行边界约定，即默认模式子 agent 不直接写 Project、结果交回主 agent 处理（archived ADR 2026-09-08）。若树更深、并行更高，Project Workdir 的并行写入冲突会放大。届时要么引入运行级写域（类似 worktree 的 Yuxi 等价物），要么把「结果交回」从约定升级为工具层强制。这是放开递归前必须回答的问题，但不必在第一步解决。
+「完全相同的功能」里有一处应保留差异：**写隔离**。Codex 用 worktree 解决并行写冲突；Pisuan 父子共享 Project Workdir，目前靠执行边界约定，即默认模式子 agent 不直接写 Project、结果交回主 agent 处理（archived ADR 2026-09-08）。若树更深、并行更高，Project Workdir 的并行写入冲突会放大。届时要么引入运行级写域（类似 worktree 的 Pisuan 等价物），要么把「结果交回」从约定升级为工具层强制。这是放开递归前必须回答的问题，但不必在第一步解决。
 
 ### 4.6 风险清单
 

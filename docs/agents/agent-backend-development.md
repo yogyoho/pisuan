@@ -1,15 +1,15 @@
 # 开发智能体后端
 
-本页面向需要在 Yuxi 中新增或维护 Agent 后端的贡献者。它只讲代码装配。配置字段、权限和运行时上下文分别见[配置智能体](./agents-config.md)和[Agent 运行时上下文](../mechanisms/agent-runtime.md)。
+本页面向需要在 Pisuan 中新增或维护 Agent 后端的贡献者。它只讲代码装配。配置字段、权限和运行时上下文分别见[配置智能体](./agents-config.md)和[Agent 运行时上下文](../mechanisms/agent-runtime.md)。
 
 ## 新增预置角色
 
 内置“知识库问答”（`knowledge-base-qa`）复用 `ChatbotAgent`，启用并预加载 `knowledge-base` Skill，使用默认提示词和现有知识库访问范围。可在智能体配置中查看其技能与预加载选择。
 
-仅改变提示词、模型或能力选择时，在 `backend/yuxi/modules/agents/presets/` 新增一个 Python 文件并导出 `PRESET`。发现逻辑递归读取文件，角色类型仍由 `backend_id` 决定：
+仅改变提示词、模型或能力选择时，在 `backend/pisuan/modules/agents/presets/` 新增一个 Python 文件并导出 `PRESET`。发现逻辑递归读取文件，角色类型仍由 `backend_id` 决定：
 
 ```python
-from yuxi.modules.agents.presets import AgentPreset
+from pisuan.modules.agents.presets import AgentPreset
 
 PRESET = AgentPreset(
     slug="report-assistant",
@@ -36,13 +36,13 @@ Agent 定义保存角色配置，执行后端提供 Context schema、构图、�
 随服务发布的 Agent 后端放在：
 
 ```text
-backend/yuxi/modules/agents/runtime/agent_backends/<your_agent>/
+backend/pisuan/modules/agents/runtime/agent_backends/<your_agent>/
 ├── __init__.py
 ├── context.py
 └── graph.py
 ```
 
-执行后端由 `yuxi/modules/agents/runtime/agent_backends/__init__.py` 中的显式字典注册：
+执行后端由 `pisuan/modules/agents/runtime/agent_backends/__init__.py` 中的显式字典注册：
 
 ```python
 AGENT_BACKENDS = {
@@ -60,9 +60,9 @@ AGENT_BACKENDS = {
 
 ```python
 from langchain.agents import create_agent
-from yuxi.modules.agents.runtime import BaseAgent, BaseContext, load_chat_model
-from yuxi.infrastructure.postgres.checkpointer import get_langgraph_checkpointer
-from yuxi.infrastructure.postgres.manager import pg_manager
+from pisuan.modules.agents.runtime import BaseAgent, BaseContext, load_chat_model
+from pisuan.infrastructure.postgres.checkpointer import get_langgraph_checkpointer
+from pisuan.infrastructure.postgres.manager import pg_manager
 
 
 class MyAgent(BaseAgent):
@@ -107,18 +107,18 @@ worker 和主动压缩在执行入口显式调用 `prepare_agent_runtime_context
 
 - `BaseAgent` 子类在 `AGENT_BACKENDS` 中通过稳定 ID 显式注册；
 - `context_schema` 的默认值、字段权限和选项能被前端正确渲染；
-- Graph 使用 Yuxi 的模型、工具、文件和 checkpoint 装配入口；
+- Graph 使用 Pisuan 的模型、工具、文件和 checkpoint 装配入口；
 - 工具副作用在执行处验证用户、路径和资源；
 - 新的模型可见输入、状态、文件或协议有正向和负向测试；
 - 相关 API、机制和用户文档已更新。
 
 ## 源码和测试
 
-- [BaseAgent](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/base.py)
-- [Context](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/context.py)
-- [Chatbot graph](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/agent_backends/chatbot/graph.py)
-- [执行后端显式注册](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/agent_backends/__init__.py)
+- [BaseAgent](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/base.py)
+- [Context](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/context.py)
+- [Chatbot graph](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/agent_backends/chatbot/graph.py)
+- [执行后端显式注册](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/agent_backends/__init__.py)
 - [Agent unit tests](https://github.com/xerrors/Yuxi/tree/main/backend/test/unit/agents)
 - [Agent integration/E2E](https://github.com/xerrors/Yuxi/tree/main/backend/test/e2e)
 
-改变持久配置、权限、模型可见输入、Run 生命周期或文件边界时，先按 [Yuxi Spec Loop](../develop-guides/spec-loop.md) 建立相应的决策和验证范围。
+改变持久配置、权限、模型可见输入、Run 生命周期或文件边界时，先按 [Pisuan Spec Loop](../develop-guides/spec-loop.md) 建立相应的决策和验证范围。

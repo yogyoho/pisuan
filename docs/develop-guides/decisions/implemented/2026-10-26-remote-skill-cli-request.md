@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/extensions/skills/remote.py
+Owner：backend/pisuan/modules/extensions/skills/remote.py
 
 ## 问题
 

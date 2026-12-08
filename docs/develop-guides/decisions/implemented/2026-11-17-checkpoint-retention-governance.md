@@ -2,11 +2,11 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/services/checkpoint_retention.py
+Owner：backend/pisuan/modules/agents/services/checkpoint_retention.py
 
 ## 问题
 
-LangGraph saver 每个执行步骤都写入一个新 checkpoint 版本，而 Yuxi 只消费每个 `(thread_id,
+LangGraph saver 每个执行步骤都写入一个新 checkpoint 版本，而 Pisuan 只消费每个 `(thread_id,
 checkpoint_ns)` 的最新版本：审批与 resume 走 `aget_tuple` 的 latest，面板状态读同一份
 `channel_values`，没有任何路径回读历史版本。因此 `checkpoints`/`checkpoint_blobs`/
 `checkpoint_writes` 随对话轮次无界增长，长会话线程把 PG 体积、备份与启动期
@@ -24,7 +24,7 @@ checkpoint_ns)` 的最新版本：审批与 resume 走 `aget_tuple` 的 latest�
   必须留下。存在 `pending`/`running`/`cancel_requested` Run 的线程整体跳过，避免裁剪与在途
   执行竞争删掉尚未收敛的 writes。
 - 每日兜底：`bootstrap/worker` 的 `_sweep_checkpoint_garbage_forever` 启动即追一次（补停机欠账），
-  之后每 24h 一次；Redis 日槽位锁（`yuxi:checkpoint-sweep:slot:<槽>` + `WORKER_ID`）保证多副本
+  之后每 24h 一次；Redis 日槽位锁（`pisuan:checkpoint-sweep:slot:<槽>` + `WORKER_ID`）保证多副本
   只有一个实例执行。`sweep_checkpoint_garbage` 两桶各限 500 线程/轮，跑不完留给下一轮：超 K 线程复用
   同一裁剪、无会话且最后写入超过 7 天宽限的孤儿线程整删。目标线程的"超 K"筛选与裁剪同维
   （逐 `thread_id, checkpoint_ns`），否则各命名空间都未超 K 而总和超 K 的线程会被计入处理量却零删除；
@@ -95,7 +95,7 @@ checkpoint_ns)` 的最新版本：审批与 resume 走 `aget_tuple` 的 latest�
 | 终态钩子接线 | 增量继续无界增长 | run_lifecycle | `test_finish_run_lifecycle_hook_trims_terminal_thread` | 钩子改为空操作后该用例红 | Passed |
 | worker 循环装配 | 循环未创建或退出时泄漏 | bootstrap/worker | `pytest test/unit/services/test_worker_bootstrap.py test/unit/services/test_knowledge_delegation_startup.py` = 21 passed | 未在 startup/shutdown 登记时 bootstrap 调用序列断言红 | Passed |
 | 其余链路无回归 | 钩子与循环引入连带失败 | — | `pytest test/unit -m "not slow"`；`pytest test/unit/services/test_checkpoint_retention_guards.py test/unit/services/test_worker_bootstrap.py test/unit/services/test_knowledge_delegation_startup.py` = 28 passed；`pytest test/integration/services/test_checkpoint_retention.py`（克隆库）= 8 passed；同一文件 9 用例形态在 CI service integration 作业 = 9 passed（该作业合计 585 passed、1 skipped） | — | Passed |
-| 脚本 retain 前置写入静止预检 | 清理与在途写 checkpoint 的 Run 竞争 | scripts/checkpoint-cleanup.sh preflight | 在 `yuxi_rehearse` 把一条 Run 置回 `running` 后执行 `retain`：打印"仍有 1 个 pending/running/cancel_requested Run…请先停掉 api 与 worker"并 exit 1，恢复状态后正常完成 | 去掉预检的计数分支后 retain 会在有在途 Run 时继续删除 | Inspected |
+| 脚本 retain 前置写入静止预检 | 清理与在途写 checkpoint 的 Run 竞争 | scripts/checkpoint-cleanup.sh preflight | 在 `pisuan_rehearse` 把一条 Run 置回 `running` 后执行 `retain`：打印"仍有 1 个 pending/running/cancel_requested Run…请先停掉 api 与 worker"并 exit 1，恢复状态后正常完成 | 去掉预检的计数分支后 retain 会在有在途 Run 时继续删除 | Inspected |
 | 门禁 | — | — | `python3 scripts/ci/verify_engineering_contracts.py` 与其单测、backend 三项 ruff、`git diff --check`、`bash -n scripts/checkpoint-cleanup.sh` | — | Passed |
 
 本地未执行：`test_checkpoint_retention.py` 需要活的 PostgreSQL，本地开发栈未接该分支，因此整文件由

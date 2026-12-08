@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/agents/services/inputs.py
+Owner：backend/pisuan/modules/agents/services/inputs.py
 
 ## 问题
 
@@ -24,7 +24,7 @@ Session 创建时保存完整的可配置 Agent Context 与 Schema 默认值，�
 
 input_config 解析声明配置和默认值，Session 的既有 config_snapshot JSON 列保存会话值，Input/Run payload 保存完整 context_snapshot。inputs 拥有原子接收，threads 拥有会话锁内更新，preparation 消费冻结配置并装配当前执行资源。scheduler 继续在事务提交后派发；Receipt 幂等重放保留原 Input 与消费归属。
 
-turns 的取消用例调用原拓扑的 checkpoint-only 图，仅使用状态 API。三次状态提交分别拥有 pending writes 合入、缺失结果补齐和任务清空，真实 reducer 与崩溃重试测试证明结果没有丢失或重复。公开适配层只投影有效模型和审批值，完整 Context 不进入公开资源；Web、CLI 与 Demo 继续直接消费 agent.model 和 yuxi 配置。
+turns 的取消用例调用原拓扑的 checkpoint-only 图，仅使用状态 API。三次状态提交分别拥有 pending writes 合入、缺失结果补齐和任务清空，真实 reducer 与崩溃重试测试证明结果没有丢失或重复。公开适配层只投影有效模型和审批值，完整 Context 不进入公开资源；Web、CLI 与 Demo 继续直接消费 agent.model 和 pisuan 配置。
 
 ## 替代方案
 

@@ -26,7 +26,7 @@ Owner：frontend/src/pages/LoginView.vue
 
 - 原有负向案例：固定高度且错误留在卡片内时，800×600 视口下 OIDC 错误提示导致表单超出卡片。
 - 以下为现有记录中的验证结果，不代表本次合并决策记录时重新执行。
-- 浏览器回归由 `frontend/test/browser/enterprise-login.playwright.js` 拥有。`playwright-cli -s=yuxi-login-test run-code --filename=frontend/test/browser/enterprise-login.playwright.js`：Passed。OIDC 与密码入口、可选 SSO、800×600 下固定 900×560 卡片、OIDC Message 和初始化校验 Message 均通过，表单没有被卡片裁切。
+- 浏览器回归由 `frontend/test/browser/enterprise-login.playwright.js` 拥有。`playwright-cli -s=pisuan-login-test run-code --filename=frontend/test/browser/enterprise-login.playwright.js`：Passed。OIDC 与密码入口、可选 SSO、800×600 下固定 900×560 卡片、OIDC Message 和初始化校验 Message 均通过，表单没有被卡片裁切。
 - 真实登录页：空表单提交弹出「请输入UID或手机号」；未勾选协议弹出警告；错误账号弹出「用户名或密码错误」。卡片在提交前后保持 900×560。1440×800 与 1024×800 无横向溢出，浅色与深色下表单都在卡片内。768×800 卡片仍为 900×560，页面出现横向滚动，表单可见。
 - `docker compose exec -T frontend pnpm run lint:check`：Passed。
 - Not run：前端 unit、前端 build、docs build、真实 OIDC 提供方和账号创建。

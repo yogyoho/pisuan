@@ -16,13 +16,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
-from yuxi.bootstrap import app as app_init
-from yuxi.infrastructure.postgres import manager as manager_module
-from yuxi.infrastructure.postgres.connection import postgres_conninfo
-from yuxi.infrastructure.postgres.schema import get_schema_versions
-from yuxi.modules.extensions.plugins import registry
-from yuxi.modules.extensions.plugins.base import YuxiPlugin
-from yuxi.modules.extensions.skills.builtin.sync import list_builtin_skill_specs
+from pisuan.bootstrap import app as app_init
+from pisuan.infrastructure.postgres import manager as manager_module
+from pisuan.infrastructure.postgres.connection import postgres_conninfo
+from pisuan.infrastructure.postgres.schema import get_schema_versions
+from pisuan.modules.extensions.plugins import registry
+from pisuan.modules.extensions.plugins.base import PisuanPlugin
+from pisuan.modules.extensions.skills.builtin.sync import list_builtin_skill_specs
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -42,7 +42,7 @@ async def isolated_app(monkeypatch, tmp_path):
     monkeypatch.setattr(manager, "close", AsyncMock())
     monkeypatch.setattr(app_init, "pg_manager", manager)
     monkeypatch.setattr(manager_module, "pg_manager", manager)
-    monkeypatch.setenv("YUXI_SKILL_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_SKILL_DATA_DIR", str(tmp_path))
     try:
         await pool.open()
         yield manager, engine, tmp_path
@@ -73,7 +73,7 @@ async def test_invalid_plugin_prevents_publishing_builtins(isolated_app, monkeyp
     """错误引用专属连接的部署在发布任何共享定义前被拒绝。"""
     _, engine, root = isolated_app
 
-    class ReportsPlugin(YuxiPlugin):
+    class ReportsPlugin(PisuanPlugin):
         """模拟误把知识库专属连接当作共享连接的业务包。"""
 
         plugin_id = "reports"
@@ -160,8 +160,8 @@ async def test_existing_schema_initializes_in_a_cold_process(isolated_app):
         import asyncio
         import os
         from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-        from yuxi.bootstrap import app as initializer
-        from yuxi.infrastructure.postgres.manager import pg_manager
+        from pisuan.bootstrap import app as initializer
+        from pisuan.infrastructure.postgres.manager import pg_manager
 
         async def run():
             pg_manager.initialize()
@@ -242,7 +242,7 @@ async def test_app_lock_covers_shared_writes_until_completion(isolated_app, monk
 
 async def test_app_init_preserves_configured_ocr_services(isolated_app):
     """按正式版的 OCR 配置形态保存地址与档位，回读启动同步后实际使用的配置。"""
-    from yuxi.modules.documents.service import resolve_parse_options
+    from pisuan.modules.documents.service import resolve_parse_options
 
     manager, engine, _ = isolated_app
     await app_init.main()

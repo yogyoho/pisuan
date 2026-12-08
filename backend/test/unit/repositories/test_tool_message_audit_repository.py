@@ -2,9 +2,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.agents.repositories.tool_audit import ToolMessageAuditRepository
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.models.messages import Message
+from pisuan.modules.agents.repositories.tool_audit import ToolMessageAuditRepository
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.models.messages import Message
 
 
 class _FakeDb:

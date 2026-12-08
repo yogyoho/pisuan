@@ -12,9 +12,9 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from test.integration.api.helpers import create_default_agent_thread
-from yuxi.modules.extensions.skills.access import get_skills_root_dir
-from yuxi.modules.extensions.skills import projection as projection_service
-from yuxi.modules.extensions.skills.models import Skill
+from pisuan.modules.extensions.skills.access import get_skills_root_dir
+from pisuan.modules.extensions.skills import projection as projection_service
+from pisuan.modules.extensions.skills.models import Skill
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

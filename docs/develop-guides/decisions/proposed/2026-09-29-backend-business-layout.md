@@ -6,9 +6,9 @@ Owner：backend/pyproject.toml
 
 ## 问题
 
-本提案面向后端维护者，基于 2026-09-29 工作目录中的实际源码，定义从 `backend/yuxi/` 开始的目标文件树和来源映射。目标目录现已落到工作树；本文保留逐文件来源映射。生产链路的完整验收尚未执行，故记录仍处于 proposed。
+本提案面向后端维护者，基于 2026-09-29 工作目录中的实际源码，定义从 `backend/pisuan/` 开始的目标文件树和来源映射。目标目录现已落到工作树；本文保留逐文件来源映射。生产链路的完整验收尚未执行，故记录仍处于 proposed。
 
-后端入口与业务实现分别位于 `backend/server` 和 `backend/package/yuxi`，业务服务、repository、运行时和资源管理采用不同归组方式。目标是合并后端项目边界，以业务模块组织用例与持久化，并明确 HTTP、worker、技术设施和启动装配的位置。
+后端入口与业务实现分别位于 `backend/server` 和 `backend/package/pisuan`，业务服务、repository、运行时和资源管理采用不同归组方式。目标是合并后端项目边界，以业务模块组织用例与持久化，并明确 HTTP、worker、技术设施和启动装配的位置。
 
 非目标：本次目录迁移不主动修改公开协议、数据库表、队列状态与权限规则；不引入微服务、通用事件总线、统一状态机或全量抽象接口。
 
@@ -16,9 +16,9 @@ Owner：backend/pyproject.toml
 
 ### 实现方案
 
-保留一个 Python 导入命名空间 `yuxi` 和一份后端项目配置。HTTP 与 worker 作为应用入口；业务模块拥有用例、事务和 repository；基础设施提供连接与技术适配；bootstrap 拥有启动装配。共享 Schema 初始化入口，保留当前 business 与 knowledge 两套 PostgreSQL metadata；业务 ORM 定义随其业务模块归组。
+保留一个 Python 导入命名空间 `pisuan` 和一份后端项目配置。HTTP 与 worker 作为应用入口；业务模块拥有用例、事务和 repository；基础设施提供连接与技术适配；bootstrap 拥有启动装配。共享 Schema 初始化入口，保留当前 business 与 knowledge 两套 PostgreSQL metadata；业务 ORM 定义随其业务模块归组。
 
-项目装配事实来自后端项目配置（`backend/pyproject.toml`）、API 入口（`backend/yuxi/api/main.py`）、worker 执行与装配（`backend/yuxi/workers/main.py`、`backend/yuxi/bootstrap/worker.py`）和 Compose（`docker-compose.yml`）。当前业务边界由 ARCHITECTURE.md 与源码拥有；本文件保存来源与目标的迁移映射。
+项目装配事实来自后端项目配置（`backend/pyproject.toml`）、API 入口（`backend/pisuan/api/main.py`）、worker 执行与装配（`backend/pisuan/workers/main.py`、`backend/pisuan/bootstrap/worker.py`）和 Compose（`docker-compose.yml`）。当前业务边界由 ARCHITECTURE.md 与源码拥有；本文件保存来源与目标的迁移映射。
 
 普通输入继续由 Agent 模块接收并持久化，经 FIFO 创建 Turn/Run，在事务提交后投递 worker；worker 调用同域 runner 执行、收敛终态并发布事件。知识文件和聊天附件共同调用 documents 的配置感知解析入口，再调用 infrastructure 的解析引擎；知识文件的状态、分块与索引仍由 knowledge 拥有。schedules 调用统一 Agent 输入用例，background_jobs 保留独立持久作业状态。
 
@@ -26,12 +26,12 @@ Owner：backend/pyproject.toml
 
 ### 目标文件树
 
-这是一份目标结构快照，所有目标路径均相对 `backend/yuxi/`。来源前缀 `Y/` = `backend/package/yuxi/`，`S/` = `backend/server/`。`[移]` 为文件迁移，`[移改]` 同时重命名或收窄原入口，`[整移]` 为目录整体迁移，`[拆]` 为从来源文件抽取一部分，`[合]` 为合并多个来源中的指定职责，`[新]` 为装配需要的新文件。
+这是一份目标结构快照，所有目标路径均相对 `backend/pisuan/`。来源前缀 `Y/` = `backend/package/pisuan/`，`S/` = `backend/server/`。`[移]` 为文件迁移，`[移改]` 同时重命名或收窄原入口，`[整移]` 为目录整体迁移，`[拆]` 为从来源文件抽取一部分，`[合]` 为合并多个来源中的指定职责，`[新]` 为装配需要的新文件。
 
 整体迁移表示内部文件布局和业务职责保留，仍需机械修正 import、动态注册字符串及资源定位。存在内部新增、拆分或合并的目录全部展开。树列出具有职责的文件与现有 initializer；新增目录只在工具链或注册需求实际要求时补空 `__init__.py`，不在本提案批量制造空文件。
 
 ```text
-backend/yuxi/
+backend/pisuan/
 ├── api/
 │   ├── dependencies/
 │   │   ├── auth.py  # [移改] S/utils/auth_middleware.py；JWT/API Key 身份解析与 FastAPI Depends
@@ -309,7 +309,7 @@ backend/yuxi/
 │   ├── singleton.py  # [移改] Y/utils/singleton.py
 │   └── strings.py  # [移改] Y/utils/string_utils.py
 ├── workers/
-│   ├── arq.py  # [移改] Y/services/arq_worker.py；YuxiWorker 领取适配
+│   ├── arq.py  # [移改] Y/services/arq_worker.py；PisuanWorker 领取适配
 │   ├── health.py  # [移改] Y/services/worker_health.py；worker healthcheck 命令与进程健康协议
 │   ├── main.py  # [移改] S/worker_main.py；ARQ 启动入口与 Windows event loop 设置
 │   ├── settings.py  # [拆] Y/services/run_worker.py；WorkerSettings、worker_max_jobs；注册既有 job 名称与参数
@@ -320,7 +320,7 @@ backend/yuxi/
 
 ### 拆分与合并的具体边界
 
-本节补充树中不能仅靠 rename 完成的变更。下列目标均相对 `backend/yuxi/`；未明确抽出的职责留在表中指定的主要承接文件，不根据行数继续拆 helper。
+本节补充树中不能仅靠 rename 完成的变更。下列目标均相对 `backend/pisuan/`；未明确抽出的职责留在表中指定的主要承接文件，不根据行数继续拆 helper。
 
 | 来源 | 目标与职责分配 | 保持的边界 |
 |---|---|---|
@@ -338,16 +338,16 @@ backend/yuxi/
 | `Y/services/file_preview.py`、artifact/workspace/viewer service | `api/responses/files.py` 统一装配 FileResponse/StreamingResponse 与 BackgroundTask；原业务 service 保留授权、文件读取/准备和保存操作，返回 `shared/files.py` 的文件结果。 | 服务准备失败时自行清理；交付给 HTTP 后，响应装配负责关闭与临时文件清理。取消、断开和响应构造失败都要验证；不提前删除流正在读取的文件。 |
 | `Y/utils/logging_config.py`、`S/utils/common_utils.py` | 合并到 `infrastructure/observability/logging.py`，保留现有 logger 导出与 setup_logging 入口，由 bootstrap 显式调用。 | 保留应用 logger 与 Uvicorn/标准 logging 的各自配置，不借合并替换日志库或修改输出格式。 |
 | `Y/services/task_registry.py` | `modules/background_jobs/registry.py` 保留 JobDefinition、解析版本与加载行为；`bootstrap/background_job_handlers.py` 保留实际业务 handler 注册表，API/worker 初始化时显式注册。 | 任务 type/version 不变；模块路径随迁移更新，handler 继续惰性加载。registry 未完成装配时显式报错，不能以空表伪装可用。 |
-| `Y/__init__.py`、`Y/config/__init__.py` | 根 initializer 保留版本查询；dotenv 加载进入 bootstrap/environment；进程环境与运行目录配置进入 infrastructure/runtime_settings；持久系统配置进入 system/options，用户配置进入 identity/preferences。 | API、worker、schema-init 在导入会读取配置的模块前加载环境；保留当前环境覆盖语义。生产 metadata 仍能正确返回 Yuxi 版本。 |
+| `Y/__init__.py`、`Y/config/__init__.py` | 根 initializer 保留版本查询；dotenv 加载进入 bootstrap/environment；进程环境与运行目录配置进入 infrastructure/runtime_settings；持久系统配置进入 system/options，用户配置进入 identity/preferences。 | API、worker、schema-init 在导入会读取配置的模块前加载环境；保留当前环境覆盖语义。生产 metadata 仍能正确返回 Pisuan 版本。 |
 | `Y/utils/sse_utils.py` | format_sse、format_heartbeat 进入 `api/sse.py`；使用中的 SSE_HEARTBEAT_SECONDS、SSE_MAX_CONNECTION_MINUTES 由 `modules/agents/services/subscriptions.py` 拥有。 | SSE 编码仍只在 HTTP 边界发生一次；无人使用的轮询配置不再导出。 |
 
-拆分的直接检查点来自 worker（`backend/package/yuxi/services/run_worker.py`）、解析配置入口（`backend/package/yuxi/services/ocr_service.py`）、parser（`backend/package/yuxi/knowledge/parser/unified.py`）、Skills 授权与投影（`backend/package/yuxi/agents/skills/service.py`） 和 数据库 manager（`backend/package/yuxi/storage/postgres/manager.py`）。这些路径记录迁移前来源；当前 Owner 由目标树与 ARCHITECTURE.md 指定。
+拆分的直接检查点来自 worker（`backend/package/pisuan/services/run_worker.py`）、解析配置入口（`backend/package/pisuan/services/ocr_service.py`）、parser（`backend/package/pisuan/knowledge/parser/unified.py`）、Skills 授权与投影（`backend/package/pisuan/agents/skills/service.py`） 和 数据库 manager（`backend/package/pisuan/storage/postgres/manager.py`）。这些路径记录迁移前来源；当前 Owner 由目标树与 ARCHITECTURE.md 指定。
 
 ### 不进入目标树的文件与旧导出
 
 | 来源 | 去向与移除条件 |
 |---|---|
-| `Y/main.py` | 仅输出 Hello from yuxi 的占位入口退役；正式入口改为 API、worker 和 schema-init。当前仓库内未找到该模块作为进程入口的调用。 |
+| `Y/main.py` | 仅输出 Hello from pisuan 的占位入口退役；正式入口改为 API、worker 和 schema-init。当前仓库内未找到该模块作为进程入口的调用。 |
 | `Y/repositories/__init__.py` | 全局 repository 聚合目录取消；调用方导入所属业务模块。 |
 | `Y/utils/__init__.py` | logger/hashstr 等聚合导出按树中归属显式导入；不建立新的万能 utils 聚合包。 |
 | `S/utils/__init__.py` | 工具按 dependencies、responses、middleware 与 bootstrap 分配后取消空聚合包。 |
@@ -356,24 +356,24 @@ backend/yuxi/
 
 ### 树外必须同步的装配文件
 
-这些文件不在 `backend/yuxi/` 下，保持原位置；实施迁移时必须一起检查。
+这些文件不在 `backend/pisuan/` 下，保持原位置；实施迁移时必须一起检查。
 
 | 文件或范围 | 同步内容 |
 |---|---|
 | `backend/pyproject.toml`、`backend/package/pyproject.toml`、`backend/uv.lock` | 合并项目元数据、运行依赖、包资源、测试依赖与约束，移除 workspace 对本地 package 的自依赖；重新生成锁文件。保留 distribution 版本查询、Python 版本范围与显式包发现配置。 |
 | `backend/package/README.md` | 核对包说明并归入唯一后端说明位置或根 README；删除旧子项目目录前明确其去向。 |
-| `docker/api.Dockerfile`、`docker/api-entrypoint.sh` | COPY/安装路径改为 backend/yuxi；核对工作目录、用户权限与 package data。 |
-| `docker-compose.yml`、`docker-compose.prod.yml` | 源码挂载、reload 范围、API 启动指向 `yuxi.api.main:app`；worker 指向 `yuxi.workers.main`；schema-init 指向 `yuxi.migrations.main`；healthcheck 路径同步。保持服务拓扑与依赖门禁。 |
+| `docker/api.Dockerfile`、`docker/api-entrypoint.sh` | COPY/安装路径改为 backend/pisuan；核对工作目录、用户权限与 package data。 |
+| `docker-compose.yml`、`docker-compose.prod.yml` | 源码挂载、reload 范围、API 启动指向 `pisuan.api.main:app`；worker 指向 `pisuan.workers.main`；schema-init 指向 `pisuan.migrations.main`；healthcheck 路径同步。保持服务拓扑与依赖门禁。 |
 | `backend/test`、`backend/scripts`、根 `scripts`、`.github/workflows`、`Makefile` | 导入、monkeypatch 字符串、静态源码路径、Ruff 范围、pytest pythonpath、镜像构建和测试选择器随迁移同步。仍保留现有 unit/integration/E2E 分层。 |
-| 根与 backend `AGENTS.md`、`ARCHITECTURE.md`、开发与机制文档 | 实施后更新 `yuxi.services`、`yuxi.repositories` 等路径约定及源码链接。提案阶段继续以现有规则为准。 |
-| `packages/yuxi-cli`、`frontend` | HTTP 协议保持不变，原则上无需随 Python 目录迁移改动；搜索是否存在路径假设后再判断。 |
+| 根与 backend `AGENTS.md`、`ARCHITECTURE.md`、开发与机制文档 | 实施后更新 `pisuan.services`、`pisuan.repositories` 等路径约定及源码链接。提案阶段继续以现有规则为准。 |
+| `packages/pisuan-cli`、`frontend` | HTTP 协议保持不变，原则上无需随 Python 目录迁移改动；搜索是否存在路径假设后再判断。 |
 
 内置 Skill 的 Markdown、脚本和相对资源路径属于交付资源；保留目录内容不等于自动保证镜像携带这些资源，必须从构建后的运行环境回读。数据库作业 type、handler_version、工具 slug、Agent backend_id、模型 provider ID 和公开 URL 不随纯 Python 目录迁移修改；后台作业的独立命名、schema 与 API 变更由[后台作业命名决策](../implemented/2026-10-04-background-job-naming-and-dispatch.md)拥有。
 
 ## 替代方案
 
 - 保留技术分层并在 services/repositories 内按业务归组：迁移成本更低，同一业务仍跨多个顶层目录维护。
-- `backend/src/yuxi`：可以隔离工作目录导入；本提案选择 `backend/yuxi` 减少嵌套，安装、测试与镜像统一配置导入入口。
+- `backend/src/pisuan`：可以隔离工作目录导入；本提案选择 `backend/pisuan` 减少嵌套，安装、测试与镜像统一配置导入入口。
 - 一次性引入严格领域层、端口层和适配器层：缺少足够当前消费者，不采用机械套层。
 
 ## 验收标准
@@ -393,7 +393,7 @@ backend/yuxi/
 | 检查 | 结果与范围 |
 |---|---|
 | 源文件映射与目标文件存在性 | Passed：迁移前 310 个源文件均有去向，当前目标文件均存在。 |
-| `ruff check yuxi`、`ruff format yuxi --check`、`compileall` | Passed：迁移后的生产代码与测试均可静态解析。 |
+| `ruff check pisuan`、`ruff format pisuan --check`、`compileall` | Passed：迁移后的生产代码与测试均可静态解析。 |
 | `pytest test/unit --collect-only -q` | Passed：2366 个单测可收集；不代表测试行为通过。 |
 | Compose 边界单测 | Passed：45 个测试。 |
 | 工程信任脚本及其 unittest、`git diff --check` | Passed。 |

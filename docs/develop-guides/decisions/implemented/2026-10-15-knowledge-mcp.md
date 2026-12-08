@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/api/routers/public_v1/knowledge_mcp.py
+Owner：backend/pisuan/api/routers/public_v1/knowledge_mcp.py
 
 ## 问题
 
@@ -16,9 +16,9 @@ Knowledge 启用时，FastAPI main 在 `/api/mcp` 注册无状态 Streamable HTT
 
 协议适配器位于 `api/routers/public_v1/knowledge_mcp.py`，与 Knowledge Public HTTP 入口并列，统一对外知识库协议的源码归属。ASGI 路由与 lifespan 在 API 入口装配，MCP 地址为 `/api/mcp`。
 
-每次外部 API Key 请求复用 `get_current_user` 和 `get_required_user`，knowledge Key 的精确路径允许集合增加 `/api/mcp`；外部客户端仍使用 Yuxi API Key；内部 Agent 另使用短期用户委托。绑定用户、部门要求、Key 权限与撤销检查由原认证入口拥有。每次工具调用重新查询该身份的可见知识库，复用现有 Knowledge Schema 和五个只读服务。SDK 默认将异常内容返回客户端，适配层把业务错误和底层异常转换为稳定的 MCP isError 与状态码，避免公开内部诊断。
+每次外部 API Key 请求复用 `get_current_user` 和 `get_required_user`，knowledge Key 的精确路径允许集合增加 `/api/mcp`；外部客户端仍使用 Pisuan API Key；内部 Agent 另使用短期用户委托。绑定用户、部门要求、Key 权限与撤销检查由原认证入口拥有。每次工具调用重新查询该身份的可见知识库，复用现有 Knowledge Schema 和五个只读服务。SDK 默认将异常内容返回客户端，适配层把业务错误和底层异常转换为稳定的 MCP isError 与状态码，避免公开内部诊断。
 
-Host 白名单由 API 环境变量 `YUXI_MCP_ALLOWED_HOSTS` 拥有，默认允许本机与 Compose api 主机，拒绝浏览器 Origin。部署和客户端配置见[知识库 MCP 接入](../../../advanced/knowledge-mcp.md)。测试位于 backend 既有 unit/integration 目录，并由既有后端 CI 选择；没有专属依赖锁文件、Compose 或 workflow。
+Host 白名单由 API 环境变量 `PISUAN_MCP_ALLOWED_HOSTS` 拥有，默认允许本机与 Compose api 主机，拒绝浏览器 Origin。部署和客户端配置见[知识库 MCP 接入](../../../advanced/knowledge-mcp.md)。测试位于 backend 既有 unit/integration 目录，并由既有后端 CI 选择；没有专属依赖锁文件、Compose 或 workflow。
 
 仅 API Key 与始终挂载的条款由[Agent MCP 与可选 Knowledge](./2026-10-23-knowledge-mcp-optional.md)部分取代；内部委托、会话范围与关闭行为由该决定拥有。
 

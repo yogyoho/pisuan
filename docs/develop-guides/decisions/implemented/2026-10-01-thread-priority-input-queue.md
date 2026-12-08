@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/agents/services/inputs.py
+Owner：backend/pisuan/modules/agents/services/inputs.py
 
 ## 问题
 
@@ -41,7 +41,7 @@ Business Schema 的新库初始化和旧库拒绝边界由输入投影分离及�
 - `backend/test/integration/services/test_thread_priority_inputs.py` 的 13 个 PG/HTTP 用例分次覆盖并通过：原队列集合 8 项、消费/父委派集合 3 项、参数化模型前让位/取消集合 2 项、续流序号集合 1 项，含 1 项重复。使用真实隔离 PG Schema，不修改现有数据库。复现入口为 `docker compose exec -T api uv run --no-sync --group test pytest test/integration/services/test_thread_priority_inputs.py`；本次并非一次完整重跑，分组选择分别为 `-k 'before_first_model or parent_delegation'`、`-k before_first_model` 和 `-k preserves_wire_ids`。
 - 4 项图/执行回归通过：真实 LangGraph 覆盖模型前、工具后和模型后取消，确认不重放输入、工具或额外模型；扩展事件身份回归保留真实 adapter。真实 PG 续流回归保留 shipping execution、recorder 与 adapter，回读 Model.sequence 为 0、10、14，正文 ID 唯一，最终输出仍来自原 Run。图源与远程 tracing 隔离，未声称该用例执行了真实 PostgreSQL checkpoint。
 - completed 缺同 Run 输出仍被拒绝；暂停与已有队列使父委派 busy；消息目标 turn_id 返回 422；批次封闭、优先消费、完成竞态、失败/取消保留、恢复扫描及作用域均有业务结果或数据库回读断言。
-- 完整后端 E2E 在独立 Compose 槽位、全新 business Schema v12 上一次重跑：44 passed、3 skipped，耗时 475.11 秒。实际命令为槽位 Compose 的 `exec -T api uv run --no-sync --group test pytest test/e2e -m e2e -q --tb=short --durations=20`，结果日志 `/tmp/yuxi-priority-e2e-all-final.log`。包含真实 API、worker、Redis 投递、SSE、PostgreSQL checkpoint、安全边界、沙盒文件与等待恢复；确定性场景使用模型重放服务，等待恢复读取真实 Langfuse。steer 用例回读两条 steer 合批优先于 F1、接续原 Turn，随后 F1 在不同 Turn 完成并持久化预期输出。公开协议断言按完整 SSE frame、output items 归属及父工具调用关联子 Run 验证，不按内容中的链接或最新创建时间猜测归属。
-- 3 项显式真实模型探针未执行：未配置 `YUXI_REASONING_E2E_MODEL`、`E2E_VISION_MODEL` 和 `E2E_NON_VISION_MODEL`；独立复跑 `-rs` 确认跳过原因，不计为通过。pytest cache 写权限 warning 不影响断言；隔离槽位已停止，保留状态且未修改既有数据库。
+- 完整后端 E2E 在独立 Compose 槽位、全新 business Schema v12 上一次重跑：44 passed、3 skipped，耗时 475.11 秒。实际命令为槽位 Compose 的 `exec -T api uv run --no-sync --group test pytest test/e2e -m e2e -q --tb=short --durations=20`，结果日志 `/tmp/pisuan-priority-e2e-all-final.log`。包含真实 API、worker、Redis 投递、SSE、PostgreSQL checkpoint、安全边界、沙盒文件与等待恢复；确定性场景使用模型重放服务，等待恢复读取真实 Langfuse。steer 用例回读两条 steer 合批优先于 F1、接续原 Turn，随后 F1 在不同 Turn 完成并持久化预期输出。公开协议断言按完整 SSE frame、output items 归属及父工具调用关联子 Run 验证，不按内容中的链接或最新创建时间猜测归属。
+- 3 项显式真实模型探针未执行：未配置 `PISUAN_REASONING_E2E_MODEL`、`E2E_VISION_MODEL` 和 `E2E_NON_VISION_MODEL`；独立复跑 `-rs` 确认跳过原因，不计为通过。pytest cache 写权限 warning 不影响断言；隔离槽位已停止，保留状态且未修改既有数据库。
 - 后端实现经全新独立 Reviewer 对完整需求、scoped diff、源码、规范和实际日志审查通过；本轮 E2E 断言修正后按用户要求不再调用 Codex。相关 Ruff、工程契约检查及 64 项 verifier 单测通过。
 - 旧 Schema 扩大测试首例超时未计为通过；本轮未重复前端 UI 验收。

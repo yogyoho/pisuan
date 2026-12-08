@@ -1,4 +1,4 @@
-"""Yuxi Schema 版本事实在真实 PostgreSQL 上的集成测试。"""
+"""Pisuan Schema 版本事实在真实 PostgreSQL 上的集成测试。"""
 
 from __future__ import annotations
 
@@ -13,19 +13,19 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from yuxi.infrastructure.postgres.connection import postgres_conninfo
-from yuxi.modules.agents.models.sandbox import UserSandbox
-from yuxi.infrastructure.postgres.schema import BUSINESS_SCHEMA_VERSION, KNOWLEDGE_SCHEMA_VERSION
-from yuxi.migrations import main as schema_bootstrap
-from yuxi.migrations.schema import (
+from pisuan.infrastructure.postgres.connection import postgres_conninfo
+from pisuan.modules.agents.models.sandbox import UserSandbox
+from pisuan.infrastructure.postgres.schema import BUSINESS_SCHEMA_VERSION, KNOWLEDGE_SCHEMA_VERSION
+from pisuan.migrations import main as schema_bootstrap
+from pisuan.migrations.schema import (
     create_business_tables,
     create_knowledge_tables,
     create_schema_version_table,
     ensure_business_schema,
     record_schema_version,
 )
-from yuxi.infrastructure.postgres.schema import get_schema_versions, require_current_schema
-from yuxi.modules.knowledge.models import KnowledgeBase
+from pisuan.infrastructure.postgres.schema import get_schema_versions, require_current_schema
+from pisuan.modules.knowledge.models import KnowledgeBase
 from test.integration.support.postgres_schema import (
     create_isolated_manager as _create_isolated_manager,
     drop_isolated_schema as _drop_isolated_schema,
@@ -58,7 +58,7 @@ async def test_incompatible_schema_is_rejected_without_modifying_data(monkeypatc
         monkeypatch.setattr(manager, "close", AsyncMock())
         with pytest.raises(RuntimeError, match="incomplete or incompatible"):
             await require_current_schema(manager)
-        with pytest.raises(RuntimeError, match="Unsupported Yuxi schema"):
+        with pytest.raises(RuntimeError, match="Unsupported Pisuan schema"):
             await schema_bootstrap.initialize_schema(manager)
         assert await get_schema_versions(manager) == {"business": business, "knowledge": knowledge}
         async with engine.connect() as conn:
@@ -70,7 +70,7 @@ async def test_incompatible_schema_is_rejected_without_modifying_data(monkeypatc
 
 async def test_legacy_business_8_without_usage_table_cannot_start_or_replay():
     """同编号的旧开发库缺少用量表时拒绝接管，保留原数据。"""
-    from yuxi.migrations.workspace_usage import upgrade_workspace_usage
+    from pisuan.migrations.workspace_usage import upgrade_workspace_usage
 
     schema, admin, engine, manager = await _create_isolated_manager("pytest_legacy_business_8")
     try:
@@ -100,7 +100,7 @@ async def test_legacy_business_8_without_usage_table_cannot_start_or_replay():
 @pytest.mark.parametrize("business", [7, 8])
 async def test_same_business_version_without_recent_files_is_rejected(business):
     """同编号开发分支缺最近文件表时，不得应用迁移或通过启动校验。"""
-    from yuxi.migrations.workspace_usage import upgrade_workspace_usage
+    from pisuan.migrations.workspace_usage import upgrade_workspace_usage
 
     schema, admin, engine, manager = await _create_isolated_manager("pytest_other_business_branch")
     try:
@@ -431,7 +431,7 @@ async def test_failed_fresh_initialization_cleans_checkpoint_tables_and_can_retr
 
 
 @pytest.mark.parametrize("table_name", ["sessions", "conversations", "tasks", "tool_calls"])
-async def test_unversioned_existing_yuxi_table_blocks_fresh_schema_initialization(monkeypatch, table_name) -> None:
+async def test_unversioned_existing_pisuan_table_blocks_fresh_schema_initialization(monkeypatch, table_name) -> None:
     """未版本化的旧表不得被空库初始化误认为全新部署。"""
     schema, admin_engine, scoped_engine, manager = await _create_isolated_manager("pytest_fresh_only")
     try:
@@ -595,11 +595,11 @@ async def test_fresh_initializer_creates_complete_baseline_and_restarts_without_
         async with engine.connect() as conn:
             sandbox_before = dict((await conn.execute(text("SELECT * FROM user_sandboxes WHERE uid='fixture'"))).mappings().one())
             assert sandbox_before["paused_at"] is None
-            versions_before = (await conn.execute(text("SELECT * FROM yuxi_schema_migrations ORDER BY domain"))).all()
+            versions_before = (await conn.execute(text("SELECT * FROM pisuan_schema_migrations ORDER BY domain"))).all()
         await schema_bootstrap.initialize_schema(manager)
         async with engine.connect() as conn:
             assert dict((await conn.execute(text("SELECT * FROM user_sandboxes WHERE uid='fixture'"))).mappings().one()) == sandbox_before
-            assert (await conn.execute(text("SELECT * FROM yuxi_schema_migrations ORDER BY domain"))).all() == versions_before
+            assert (await conn.execute(text("SELECT * FROM pisuan_schema_migrations ORDER BY domain"))).all() == versions_before
             assert await conn.scalar(text("SELECT name FROM knowledge_bases WHERE kb_id='existing'")) == "Preserved"
         with pytest.raises(IntegrityError, match="uq_knowledge_bases_active_name"):
             async with engine.begin() as conn:
@@ -617,10 +617,10 @@ async def test_fresh_initializer_creates_complete_baseline_and_restarts_without_
 @pytest.mark.parametrize("business,knowledge", [(5, 2), (5, 1), (99, 2)])
 async def test_agent_state_view_upgrade_is_explicit_and_preserves_existing_data(business, knowledge):
     """补列保留既有会话，并在写入前拒绝不兼容的域版本。"""
-    from yuxi.migrations.agent_state_view import upgrade_agent_state_view
+    from pisuan.migrations.agent_state_view import upgrade_agent_state_view
 
     schema, admin, engine, manager = await _create_isolated_manager("pytest_state_view_upgrade")
-    read_applied_at = text("SELECT applied_at FROM yuxi_schema_migrations WHERE domain='business'")
+    read_applied_at = text("SELECT applied_at FROM pisuan_schema_migrations WHERE domain='business'")
     try:
         await create_schema_version_table(manager)
         await record_schema_version(manager, "business", business)
@@ -661,7 +661,7 @@ async def test_agent_state_view_upgrade_is_explicit_and_preserves_existing_data(
 @pytest.mark.parametrize("knowledge", [1, 2])
 async def test_workspace_recent_files_upgrade_preserves_users_and_is_idempotent(knowledge):
     """最近文件表由合法版本显式迁入，复跑保留已生成的打开记录。"""
-    from yuxi.migrations.workspace_recent_files import upgrade_workspace_recent_files
+    from pisuan.migrations.workspace_recent_files import upgrade_workspace_recent_files
 
     schema, admin, engine, manager = await _create_isolated_manager("pytest_recent_files_upgrade")
     try:
@@ -695,9 +695,9 @@ async def test_workspace_recent_files_upgrade_preserves_users_and_is_idempotent(
 
 async def test_workspace_usage_migration_preserves_snapshots_on_replay():
     """验证 6→7→8，保留最近文件历史并可重复执行用量迁移。"""
-    from yuxi.migrations.workspace_recent_files import upgrade_workspace_recent_files
-    from yuxi.migrations.workspace_usage import upgrade_workspace_usage
-    from yuxi.modules.workspace.repositories.usage import save_usage
+    from pisuan.migrations.workspace_recent_files import upgrade_workspace_recent_files
+    from pisuan.migrations.workspace_usage import upgrade_workspace_usage
+    from pisuan.modules.workspace.repositories.usage import save_usage
 
     schema, admin, engine, manager = await _create_isolated_manager("pytest_usage_upgrade")
     try:

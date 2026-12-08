@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/agents/services/cooperation.py
+Owner：backend/pisuan/modules/agents/services/cooperation.py
 
 ## 问题
 
@@ -33,7 +33,7 @@ Owner：backend/yuxi/modules/agents/services/cooperation.py
 
 ### 协作接口
 
-借鉴 [OpenAI Responses multi-agent](https://developers.openai.com/api/docs/guides/responses-multi-agent) 的协作方式，工具名称与 Yuxi 概念对齐，不新增 Task 实体或复用 Background Job 状态。
+借鉴 [OpenAI Responses multi-agent](https://developers.openai.com/api/docs/guides/responses-multi-agent) 的协作方式，工具名称与 Pisuan 概念对齐，不新增 Task 实体或复用 Background Job 状态。
 
 | 工具 | 行为与返回边界 |
 | --- | --- |
@@ -81,7 +81,7 @@ PostgreSQL 拥有消息、回执、等待条件和终态事实；事务提交后
 - 保留特殊 SubAgent 并补工具：仍需维护两套配置与能力规则，不满足统一会话的目标。
 - 仅统一后端、保留子智能体目录：能减少代码重复，但用户和模型仍需理解特殊身份与白名单。
 - 统一 Session 并以委派关系协作：采用；复用执行底座，新增必要的消息与调度语义。
-- 直接托管到 Responses API：不采用为本方案前提；Yuxi 继续拥有多模型接入、持久状态与共享沙盒。
+- 直接托管到 Responses API：不采用为本方案前提；Pisuan 继续拥有多模型接入、持久状态与共享沙盒。
 
 非目标：上下文继承或 fork、用户暂停/断点恢复、跨用户或跨 APP 协作、改挂父节点、新 Task 状态机、自动写冲突解决，以及全局 Thread 重命名。
 

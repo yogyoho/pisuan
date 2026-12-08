@@ -15,16 +15,16 @@ class BumpVersionScriptTests(unittest.TestCase):
         shutil.copy2(Path(__file__).resolve().parents[1] / "bump-version.sh", script)
 
         fixtures = {
-            ".env.template": "# SANDBOX_CONTAINER_IMAGE=yuxi-sandbox:0.7.2.beta1\n",
+            ".env.template": "# SANDBOX_CONTAINER_IMAGE=pisuan-sandbox:0.7.2.beta1\n",
             "backend/pyproject.toml": 'version = "0.7.2.beta1"\n',
-            "backend/uv.lock": ('name = "yuxi"\nversion = "0.7.2b1"\n'),
+            "backend/uv.lock": ('name = "pisuan"\nversion = "0.7.2b1"\n'),
             "frontend/package.json": '{\n  "version": "0.7.2.beta1"\n}\n',
-            "backend/yuxi/sandbox_runner/settings.py": 'image = "yuxi-sandbox:0.7.2.beta1"\n',
-            "backend/test/integration/sandbox/test_container_sandbox.py": 'image = "yuxi-sandbox:0.7.2.beta1"\n' * 3,
-            "docs/advanced/container-sandbox.md": 'docker build -t yuxi-sandbox:0.7.2.beta1 .\n' * 2,
-            "backend/test/e2e/web-tools.compose.yml": "image: ${COMPOSE_PROJECT_NAME:-yuxi}-api:${YUXI_VERSION:-0.7.2.beta1}\n",
+            "backend/pisuan/sandbox_runner/settings.py": 'image = "pisuan-sandbox:0.7.2.beta1"\n',
+            "backend/test/integration/sandbox/test_container_sandbox.py": 'image = "pisuan-sandbox:0.7.2.beta1"\n' * 3,
+            "docs/advanced/container-sandbox.md": 'docker build -t pisuan-sandbox:0.7.2.beta1 .\n' * 2,
+            "backend/test/e2e/web-tools.compose.yml": "image: ${COMPOSE_PROJECT_NAME:-pisuan}-api:${PISUAN_VERSION:-0.7.2.beta1}\n",
             "docker-compose.yml": "\n".join(
-                f"image: ${{COMPOSE_PROJECT_NAME:-yuxi}}-{name}:${{YUXI_VERSION:-0.7.2.beta1}}"
+                f"image: ${{COMPOSE_PROJECT_NAME:-pisuan}}-{name}:${{PISUAN_VERSION:-0.7.2.beta1}}"
                 for name in (
                     "api",
                     "api",
@@ -34,7 +34,7 @@ class BumpVersionScriptTests(unittest.TestCase):
             )
             + "\n",
             "docker-compose.prod.yml": "\n".join(
-                f"image: ${{COMPOSE_PROJECT_NAME:-yuxi}}-{name}:${{YUXI_VERSION:-0.7.2.beta1}}"
+                f"image: ${{COMPOSE_PROJECT_NAME:-pisuan}}-{name}:${{PISUAN_VERSION:-0.7.2.beta1}}"
                 for name in ("api", "api", "api", "frontend")
             )
             + "\n",
@@ -55,7 +55,7 @@ class BumpVersionScriptTests(unittest.TestCase):
             "docs/advanced/deployment.md": (
                 "从 v0.7.1 升级到当前 `v0.7.2.beta1`。\n当前候选为 `0.7.2.beta1`。\ngit checkout v0.7.2.beta1\n"
             ),
-            "docs/.vitepress/theme/components/YuxiHome.vue": (
+            "docs/.vitepress/theme/components/PisuanHome.vue": (
                 "获取 0.7.2.beta1 候选源码\ngit clone --branch v0.7.2.beta1 --depth 1 https://github.com/xerrors/Yuxi.git\n"
             ),
             "docs/develop-guides/releases/0.7.2.md": "当前候选版本为 `0.7.2.beta1`。\n",
@@ -84,7 +84,7 @@ class BumpVersionScriptTests(unittest.TestCase):
                 ".env.template",
                 "backend/pyproject.toml",
                 "frontend/package.json",
-                "backend/yuxi/sandbox_runner/settings.py",
+                "backend/pisuan/sandbox_runner/settings.py",
                 "backend/test/integration/sandbox/test_container_sandbox.py",
                 "docs/advanced/container-sandbox.md",
                 "backend/test/e2e/web-tools.compose.yml",
@@ -94,7 +94,7 @@ class BumpVersionScriptTests(unittest.TestCase):
                 "README.en.md",
                 "docs/intro/quick-start.md",
                 "docs/advanced/deployment.md",
-                "docs/.vitepress/theme/components/YuxiHome.vue",
+                "docs/.vitepress/theme/components/PisuanHome.vue",
                 "docs/develop-guides/releases/0.7.2.md",
             ]
             for relative_path in current_paths:
@@ -130,10 +130,10 @@ class BumpVersionScriptTests(unittest.TestCase):
             )
             for relative_path in (
                 ".env.template",
-                "backend/yuxi/sandbox_runner/settings.py",
+                "backend/pisuan/sandbox_runner/settings.py",
                 "backend/test/integration/sandbox/test_container_sandbox.py",
             ):
-                self.assertIn("yuxi-sandbox:0.7.2.dev2", (root / relative_path).read_text())
+                self.assertIn("pisuan-sandbox:0.7.2.dev2", (root / relative_path).read_text())
                 self.assertNotIn("0.7.2.beta1", (root / relative_path).read_text())
             for relative_path in (
                 "README.md",
@@ -141,7 +141,7 @@ class BumpVersionScriptTests(unittest.TestCase):
                 "docs/intro/quick-start.md",
                 "docs/advanced/deployment.md",
                 "docs/advanced/container-sandbox.md",
-                "docs/.vitepress/theme/components/YuxiHome.vue",
+                "docs/.vitepress/theme/components/PisuanHome.vue",
                 "docs/develop-guides/releases/0.7.2.md",
                 "docs/develop-guides/changelog.md",
             ):

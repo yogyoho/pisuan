@@ -7,7 +7,7 @@ const sandbox = ref('container')
 
 # 快速开始
 
-准备好 Git、Docker 和 Docker Compose v2，按下面三步启动 Yuxi：下载代码、选择沙盒、启动服务并验证。本文使用仓库根目录的开发 Compose。正式上线请参考[生产部署](../advanced/deployment.md)。
+准备好 Git、Docker 和 Docker Compose v2，按下面三步启动 Pisuan：下载代码、选择沙盒、启动服务并验证。本文使用仓库根目录的开发 Compose。正式上线请参考[生产部署](../advanced/deployment.md)。
 
 ## 1. 下载代码
 
@@ -15,7 +15,7 @@ const sandbox = ref('container')
 
 ```bash
 git clone --branch v0.8.0 --depth 1 https://github.com/xerrors/Yuxi.git
-cd Yuxi
+cd Pisuan
 ```
 
 后续命令都在这个目录执行。
@@ -38,7 +38,7 @@ Container 与宿主共享内核，不适合不可信多租户代码。后端由�
 初始化脚本会提示填写 `SILICONFLOW_API_KEY`，生成应用安全密钥和实例标识，并准备基础镜像。其他模型供应商可在登录后配置。已有 `.env` 时直接编辑并保留密钥，不要用模板覆盖。
 
 ::: info Windows 用户
-Windows 下的 Docker Desktop 不支持启动 Cube。可以选择 Container；如果需要 Cube，必须另备 Linux/KVM 执行节点，Windows 只运行 Yuxi 应用并连接该节点。
+Windows 下的 Docker Desktop 不支持启动 Cube。可以选择 Container；如果需要 Cube，必须另备 Linux/KVM 执行节点，Windows 只运行 Pisuan 应用并连接该节点。
 :::
 
 <SandboxSetup v-model="sandbox">
@@ -74,24 +74,24 @@ Windows 下的 Docker Desktop 不支持启动 Cube。可以选择 Container；�
 ```bash
 test -e /dev/kvm && echo "KVM available"
 sudo bash docker/cube/setup-node.sh
-sudo cp docker/cube/Dockerfile.user docker/cube/build-template.sh /opt/yuxi-cube/
-sudo bash /opt/yuxi-cube/build-template.sh
+sudo cp docker/cube/Dockerfile.user docker/cube/build-template.sh /opt/pisuan-cube/
+sudo bash /opt/pisuan-cube/build-template.sh
 curl --fail http://127.0.0.1:3000/health
 ```
 
-脚本安装并启动 Cube v0.7.3，构建 `yuxi-user` 模板。应用主机与执行节点可以同机，也可以分开部署。
+脚本安装并启动 Cube v0.7.3，构建 `pisuan-user` 模板。应用主机与执行节点可以同机，也可以分开部署。
 
 ::: details Cube 节点准备完成的条件
 
 - 执行节点具备 `/dev/kvm`，Cube 控制面和数据代理可从应用主机的私网访问。
-- 已构建 `yuxi-user` 模板。
-- 应用主机的 `YUXI_STATE_DIR/yuxi/threads` 和 `YUXI_STATE_DIR/yuxi/skill-projections` 已共享到节点的对应目录；两端看到相同文件。`YUXI_STATE_DIR` 默认是 `./docker/volumes`，只填写配置不会创建共享挂载。
+- 已构建 `pisuan-user` 模板。
+- 应用主机的 `PISUAN_STATE_DIR/pisuan/threads` 和 `PISUAN_STATE_DIR/pisuan/skill-projections` 已共享到节点的对应目录；两端看到相同文件。`PISUAN_STATE_DIR` 默认是 `./docker/volumes`，只填写配置不会创建共享挂载。
 
 节点安装、共享挂载和验证要求由[沙盒配置与运维](../advanced/sandbox-operations.md)说明。同机嵌套开发使用其中的[嵌套节点方案](../advanced/sandbox-operations.md#当前机器的嵌套开发节点)，控制端口和代理端口需按该方案填写。
 
 :::
 
-**再初始化 Yuxi 应用**
+**再初始化 Pisuan 应用**
 
 回到应用主机的仓库目录，先复制配置模板：
 
@@ -172,7 +172,7 @@ docker compose config --quiet
 docker compose up --build -d
 ```
 
-此命令启动 Yuxi 应用服务。Cube 节点需要先完成步骤 2 的启动和配置。
+此命令启动 Pisuan 应用服务。Cube 节点需要先完成步骤 2 的启动和配置。
 
 </div>
 
@@ -185,7 +185,7 @@ curl --fail http://localhost:5050/api/system/ready
 
 打开 **<http://localhost:5173>**，按提示创建超级管理员账号。在「系统管理 → 模型供应商」配置模型，然后选择已启用命令执行工具的智能体，发送：
 
-> 请执行 `pwd`，并在当前工作目录创建 `hello.txt`，内容为 `hello Yuxi`。
+> 请执行 `pwd`，并在当前工作目录创建 `hello.txt`，内容为 `hello Pisuan`。
 
 如出现审批，批准后继续。确认命令执行成功，并在工作区打开 `hello.txt` 核对内容，至此完成部署验证。就绪接口只证明服务可以接流量，不能代替这一步。
 
@@ -196,17 +196,17 @@ curl --fail http://localhost:5050/api/system/ready
 | 需要调整什么 | 配置或入口 |
 | --- | --- |
 | 模型供应商 | 初始化脚本要求 `SILICONFLOW_API_KEY`；其他供应商见[模型配置](./model-config.md) |
-| Web 端口 | `YUXI_FRONTEND_PORT`，默认 `5173` |
-| 数据目录 | `YUXI_STATE_DIR`，默认 `./docker/volumes`；更换目录不会自动迁移已有数据 |
+| Web 端口 | `PISUAN_FRONTEND_PORT`，默认 `5173` |
+| 数据目录 | `PISUAN_STATE_DIR`，默认 `./docker/volumes`；更换目录不会自动迁移已有数据 |
 | 应用安全密钥 | `JWT_SECRET_KEY`、`API_KEY_DERIVATION_SECRET`，由初始化脚本生成，需独立且至少 32 字符；重新部署时保留 |
 | 容器镜像、联网与资源 | 见[Container 沙盒](../advanced/container-sandbox.md)；默认禁止联网 |
 | Cube 节点、模板与休眠 | 见[沙盒配置与运维](../advanced/sandbox-operations.md) |
 
 ::: details 手动配置或无人值守初始化
 
-可以复制 `.env.template` 为 `.env`，填写模型 Key、两个独立安全密钥、`YUXI_INSTANCE_ID` 和所选沙盒配置，跳过初始化脚本。Container 还需要独立随机 `SANDBOX_RUNNER_TOKEN`，建议至少 32 个字符。
+可以复制 `.env.template` 为 `.env`，填写模型 Key、两个独立安全密钥、`PISUAN_INSTANCE_ID` 和所选沙盒配置，跳过初始化脚本。Container 还需要独立随机 `SANDBOX_RUNNER_TOKEN`，建议至少 32 个字符。
 
-Linux/macOS 初始化脚本接受环境变量覆盖 `.env` 中的同名配置。无人值守时先提供 `SILICONFLOW_API_KEY` 和所选沙盒配置，再设置 `YUXI_INIT_NON_INTERACTIVE=1`；仅生成配置而暂不准备镜像时可设置 `YUXI_INIT_SKIP_IMAGES=1`。已有安全密钥应保留，不要用临时环境变量覆盖。PowerShell 脚本不提供这些开关，也不会把进程环境中的 `CUBE_*` 写入 `.env`。
+Linux/macOS 初始化脚本接受环境变量覆盖 `.env` 中的同名配置。无人值守时先提供 `SILICONFLOW_API_KEY` 和所选沙盒配置，再设置 `PISUAN_INIT_NON_INTERACTIVE=1`；仅生成配置而暂不准备镜像时可设置 `PISUAN_INIT_SKIP_IMAGES=1`。已有安全密钥应保留，不要用临时环境变量覆盖。PowerShell 脚本不提供这些开关，也不会把进程环境中的 `CUBE_*` 写入 `.env`。
 
 :::
 

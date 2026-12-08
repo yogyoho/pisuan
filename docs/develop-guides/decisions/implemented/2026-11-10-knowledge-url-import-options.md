@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/knowledge/options.py
+Owner：backend/pisuan/modules/knowledge/options.py
 
 ## 问题
 
@@ -14,7 +14,7 @@ Owner：backend/yuxi/modules/knowledge/options.py
 
 知识域定义 `knowledge_url_import_policy.allowed_hosts`，bootstrap 按现有机制同步 Option 定义，超级管理员通过现有 Options API 保存到 PostgreSQL。设置弹窗增加独立的“安全设置”页，同时承载 URL 导入表单与现有 Skill 来源表单；基本设置移除 Skill 表单，沿用其存储键和规则。桌面和移动导航仅向超级管理员展示，页面沿用现有惰性挂载和草稿保留；不新增通用设置框架或专属 API。
 
-新请求的抓取器读取 Option，以本次读取的列表校验原始 URL 和每次重定向。显式保存空列表关闭导入；未保存时沿用 `YUXI_URL_WHITELIST` 的逗号列表，否则默认关闭。通用 Option 解析支持列表环境变量，表单响应增加不含敏感字段的有效值，避免把部署中的实际白名单展示为空；原始 `value` 契约保留。配置提交和 Redis 缓存失效复用现有服务，不新增进程内缓存。
+新请求的抓取器读取 Option，以本次读取的列表校验原始 URL 和每次重定向。显式保存空列表关闭导入；未保存时沿用 `PISUAN_URL_WHITELIST` 的逗号列表，否则默认关闭。通用 Option 解析支持列表环境变量，表单响应增加不含敏感字段的有效值，避免把部署中的实际白名单展示为空；原始 `value` 契约保留。配置提交和 Redis 缓存失效复用现有服务，不新增进程内缓存。
 
 目标：超级管理员可在页面维护导入域名，下一次请求消费保存后的值；普通管理员和用户不能修改。非目标：不自动允许用户提供的网址，不修改 Skill 策略、Agent 网页供应商、DNS/SSRF、类型/大小限制和文件暂存流程。
 

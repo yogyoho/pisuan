@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/system/readiness.py
+Owner：backend/pisuan/modules/system/readiness.py
 
 ## 问题
 

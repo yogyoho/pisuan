@@ -1,8 +1,8 @@
 # Agent 自主创建 Sandbox 与 exec 工具模式调研
 
-本文回答三个问题：现有产品如何提供“创建沙盒、执行 shell、挂载工作区、切换镜像”；这些实现分别把生命周期和隔离边界放在哪里；Yuxi 在已有 DeepAgents `execute` 工具和 Cube 用户 VM 的前提下，应选择透明 Backend 还是显式 `sandbox.create/exec/destroy` 工具集。本文是源码与官方文档调研，不修改业务代码，也不把厂商文档中的能力当作 Yuxi 已实现或已验证的能力。
+本文回答三个问题：现有产品如何提供“创建沙盒、执行 shell、挂载工作区、切换镜像”；这些实现分别把生命周期和隔离边界放在哪里；Pisuan 在已有 DeepAgents `execute` 工具和 Cube 用户 VM 的前提下，应选择透明 Backend 还是显式 `sandbox.create/exec/destroy` 工具集。本文是源码与官方文档调研，不修改业务代码，也不把厂商文档中的能力当作 Pisuan 已实现或已验证的能力。
 
-调研日期为 2026-10-22。Yuxi 本地基线为 `6d84db563268c7c7c3f5765c219ec5aae2ad24fd`。外部事实优先采用官方文档、官方源码仓库和规范；文末列出实际访问的 URL。厂商托管服务没有在 Yuxi 环境中开通或压测，自托管方案没有安装对比。
+调研日期为 2026-10-22。Pisuan 本地基线为 `6d84db563268c7c7c3f5765c219ec5aae2ad24fd`。外部事实优先采用官方文档、官方源码仓库和规范；文末列出实际访问的 URL。厂商托管服务没有在 Pisuan 环境中开通或压测，自托管方案没有安装对比。
 
 ## 结论摘要
 
@@ -16,7 +16,7 @@
 
 5. **LangChain 1.3.17 自带的 `ShellToolMiddleware` + `DockerExecutionPolicy` 是“显式 shell 工具 + 容器”的第一方先例**：它按每次 agent run 启动一个 Docker 容器，默认 `--network none`、`--rm`，可选 `--read-only`、`--user`、`--cpus`/`--memory`，并把 workspace 绑定挂载进容器。但容器和镜像由代码中的 policy 决定，模型只调用 `shell`，没有 `create/destroy` 或镜像选择权；它也不实现 DeepAgents 的 `SandboxBackendProtocol`。[Shell tool middleware](https://docs.langchain.com/oss/python/langchain/middleware/built-in#shell-tool)、[DockerExecutionPolicy 源码](https://github.com/langchain-ai/langchain/blob/master/libs/langchain_v1/langchain/agents/middleware/_execution.py)
 
-6. **对 Yuxi 的首选方案是实现一个 Docker/Podman 的 `SandboxBackendProtocol`（通常继承 `BaseSandbox`），让现有 `FilesystemMiddleware` 的 `execute` 透明工作；不新增 `sandbox.*` 工具**。这与 DeepAgents 的 provider adapter 模式一致，能复用现有工具审批、结果驱逐、取消和产物回读。显式生命周期工具只在“必须让模型选择镜像/创建多个沙盒”时启用；一旦启用，应让所有 exec/文件工具都走同一个 sandbox 路由，避免两个执行面并存。
+6. **对 Pisuan 的首选方案是实现一个 Docker/Podman 的 `SandboxBackendProtocol`（通常继承 `BaseSandbox`），让现有 `FilesystemMiddleware` 的 `execute` 透明工作；不新增 `sandbox.*` 工具**。这与 DeepAgents 的 provider adapter 模式一致，能复用现有工具审批、结果驱逐、取消和产物回读。显式生命周期工具只在“必须让模型选择镜像/创建多个沙盒”时启用；一旦启用，应让所有 exec/文件工具都走同一个 sandbox 路由，避免两个执行面并存。
 
 7. **无论选哪种 API，执行进程都不应放在 API/worker 进程内直接持有 Docker socket**。Docker socket 等价于宿主 root 控制面；正确做法是独立 `sandbox-runner` 服务或专用执行节点，API/worker 只通过窄 HTTP/Unix socket 调用，且 runner 与不可信负载分节点部署。`ShellToolMiddleware` 的 `DockerExecutionPolicy` 也是从 agent 进程直接调用 `docker` CLI，因此同样不能把 API/worker 当成无隔离的 Docker 控制面。
 
@@ -121,7 +121,7 @@ OpenHands 顶层 README 的部署说明也写明：多 Docker 沙盒模式下每
 
 项目明确把自己定位为“sandbox orchestrator”，不实现底层隔离，而是通过 Pod 的 `RuntimeClass` 交给 gVisor、Kata 等安全运行时。威胁模型建议：默认 `automountServiceAccountToken=false`；用 NetworkPolicy 默认阻断跨 Sandbox 网络并限制 egress；用 Pod 的 `resources.limits` 限制 CPU/内存；管理员通过 `SandboxTemplate` 固定镜像和 runtimeClass。[README](https://github.com/kubernetes-sigs/agent-sandbox)、[Threat model](https://github.com/kubernetes-sigs/agent-sandbox/blob/main/docs/security/threat_model.md)
 
-CRD 本身没有 exec API。执行能力来自 Pod 内运行的 Agent Server 或其它服务；OpenHands 的 `AgentSandboxWorkspace` 就是通过 port-forward 访问 Pod 内的 OpenHands Agent Server。这一层与 Yuxi 的 `UserSandboxBackend` 很像：CRD 负责生命周期，业务代码负责把 exec/文件协议接到 Agent 工具。
+CRD 本身没有 exec API。执行能力来自 Pod 内运行的 Agent Server 或其它服务；OpenHands 的 `AgentSandboxWorkspace` 就是通过 port-forward 访问 Pod 内的 OpenHands Agent Server。这一层与 Pisuan 的 `UserSandboxBackend` 很像：CRD 负责生命周期，业务代码负责把 exec/文件协议接到 Agent 工具。
 
 ### microsandbox
 
@@ -167,7 +167,7 @@ DeepAgents 官方文档把沙盒描述为 backend：配置 sandbox backend 后�
 
 #### LangChain `ShellToolMiddleware` 与 `DockerExecutionPolicy`
 
-Yuxi 锁定的 LangChain 1.3.17 已经包含这条路径，不需要额外依赖。`ShellToolMiddleware` 注册一个名为 `shell` 的持久 shell 工具；`before_agent` 启动 shell 会话，`after_agent` 执行 shutdown 命令并释放资源。它的 `execution_policy` 支持：
+Pisuan 锁定的 LangChain 1.3.17 已经包含这条路径，不需要额外依赖。`ShellToolMiddleware` 注册一个名为 `shell` 的持久 shell 工具；`before_agent` 启动 shell 会话，`after_agent` 执行 shutdown 命令并释放资源。它的 `execution_policy` 支持：
 
 - `HostExecutionPolicy`：宿主直接执行，默认值，无文件系统/网络隔离。
 - `CodexSandboxExecutionPolicy`：复用 Codex CLI sandbox 的 syscall/文件限制。
@@ -180,9 +180,9 @@ Yuxi 锁定的 LangChain 1.3.17 已经包含这条路径，不需要额外依赖
 - **模型权限不同**：镜像、网络、挂载、资源全部由代码中的 policy 决定；模型只能执行命令，不能创建/销毁沙盒或选择镜像。这是“显式 shell 工具”而不是“自主 sandbox 管理”。
 - **安全默认值有限**：默认 `--network none` 和 `--rm` 是好的；但没有默认 `--cap-drop ALL`、`--pids-limit`、`no-new-privileges`、seccomp 自定义；docstring 明确说安全性取决于 Docker daemon 配置，建议 rootless 和 AppArmor/SELinux。
 - **控制面风险**：`spawn()` 在 agent 进程内通过 `subprocess` 调用 `docker` CLI，因此 API/worker 必须能访问 Docker daemon。若直接在生产 API/worker 使用，等于把 Docker 控制面放进业务进程；应放到独立 runner 或专用节点。
-- **中断/审批限制**：官方文档明确写“Persistent shell sessions do not currently work with interrupts (human-in-the-loop)”。Yuxi 已有工具审批和取消中间件，直接采用前必须验证审批等待、取消和恢复不会破坏持久 shell 会话。
+- **中断/审批限制**：官方文档明确写“Persistent shell sessions do not currently work with interrupts (human-in-the-loop)”。Pisuan 已有工具审批和取消中间件，直接采用前必须验证审批等待、取消和恢复不会破坏持久 shell 会话。
 
-对 Yuxi 的含义：如果只需要一个显式 shell 工具，`ShellToolMiddleware(DockerExecutionPolicy(...))` 是最小可运行原型；但它与现有 `execute` 并存会产生两个 shell 工具，且 per-run 容器不满足“用户跨对话保留软件/Home”的现有产品语义。若目标是替换 Cube 的透明执行后端，仍应走 `SandboxBackendProtocol` 而不是这个中间件。
+对 Pisuan 的含义：如果只需要一个显式 shell 工具，`ShellToolMiddleware(DockerExecutionPolicy(...))` 是最小可运行原型；但它与现有 `execute` 并存会产生两个 shell 工具，且 per-run 容器不满足“用户跨对话保留软件/Home”的现有产品语义。若目标是替换 Cube 的透明执行后端，仍应走 `SandboxBackendProtocol` 而不是这个中间件。
 
 ## 横向模式：什么成熟，什么是产品差异
 
@@ -190,7 +190,7 @@ Yuxi 锁定的 LangChain 1.3.17 已经包含这条路径，不需要额外依赖
 
 1. **生命周期由平台拥有**：创建、空闲回收、TTL、孤儿清理、快照都在应用/控制面完成。Agent 看到的是 `exec`/文件工具，而不是“创建任意容器”的权限。E2B、Daytona、Modal、Cloudflare、Vercel、OpenHands、k8s agent-sandbox 都是这一模式。
 2. **执行是 session 级而不是 per-exec**：先创建/恢复一个 sandbox，再在它上面多次 `exec`。per-exec 创建只适合一次性任务（microsandbox `sandbox_run`、CI 场景）；对交互式 Agent，每次命令都启动容器会破坏 Home、依赖缓存和并发语义。
-3. **文件传输与执行分离**：`exec` 适合命令，文件读写有独立 API（E2B `files.*`、Daytona `fs.*`、Modal `filesystem.*`、Vercel `fs.*`、Cloudflare `Files`）。Yuxi 的 `BaseSandbox` 也是这个结构，但文件操作可以走宿主共享挂载而不必全部走 exec。
+3. **文件传输与执行分离**：`exec` 适合命令，文件读写有独立 API（E2B `files.*`、Daytona `fs.*`、Modal `filesystem.*`、Vercel `fs.*`、Cloudflare `Files`）。Pisuan 的 `BaseSandbox` 也是这个结构，但文件操作可以走宿主共享挂载而不必全部走 exec。
 4. **镜像/模板是受控构建产物**：E2B 模板、Daytona snapshot、Modal Image、Vercel Managed Image/OCI、Cloudflare Dockerfile、k8s PodTemplate 都由平台/管理员定义。允许自定义镜像的产品通常也要求预构建、registry 权限和平台侧配置，而不是让模型在运行时传一个字符串。
 5. **快照语义必须显式**：E2B 区分 pause（内存+文件）与 snapshot（可派生多实例）；Modal 区分 filesystem/directory/memory snapshot；Cloudflare snapshot 只含根盘；Vercel 持久 sandbox 停止时自动快照；microsandbox 的普通 snapshot 是磁盘态。把这些混称为“持久化”会导致恢复后进程、内存或挂载内容与预期不符。
 
@@ -198,23 +198,23 @@ Yuxi 锁定的 LangChain 1.3.17 已经包含这条路径，不需要额外依赖
 
 - **隔离技术**：Firecracker（E2B、Vercel）、每实例 microVM（Cloudflare）、gVisor/VM 二选一（Modal）、容器命名空间/VM 两类（Daytona）、libkrun microVM（microsandbox）、纯 Docker（OpenHands DockerWorkspace）。这决定了能否承载真正的不可信多租户代码。
 - **启动延迟**：E2B 用预启动 VM 快照做到约 80ms 恢复；Daytona 有 warm pool；k8s agent-sandbox 用 `SandboxWarmPool`；microsandbox 宣称 <100ms。Docker 冷启动通常更慢，但可通过预拉镜像、预热容器池缓解。
-- **持久化模型**：per-thread 临时（DeepAgents 默认建议）、per-user 持久（Yuxi Cube 当前）、per-sandbox 持久（E2B pause、Vercel persistent、Cloudflare snapshot/R2）是不同产品承诺。
+- **持久化模型**：per-thread 临时（DeepAgents 默认建议）、per-user 持久（Pisuan Cube 当前）、per-sandbox 持久（E2B pause、Vercel persistent、Cloudflare snapshot/R2）是不同产品承诺。
 - **网络出口**：E2B 默认有公网但可配 allow/deny；Daytona 按 tier 限制并可 CIDR/域名 allowlist；Modal 可 `block_network`；microsandbox 默认拒绝私网/宿主；Cloudflare 通过 Worker/网关控制；Docker 需要平台自己实现。
-- **多租户身份**：Daytona 以 organization 为边界；Cloudflare 以 Durable Object 名称/Worker 为边界；Vercel 支持每 sandbox 多 Linux user；Yuxi 以本地用户与 Workspace 为边界。沙盒 API 本身不自动继承 Yuxi 的用户授权。
+- **多租户身份**：Daytona 以 organization 为边界；Cloudflare 以 Durable Object 名称/Worker 为边界；Vercel 支持每 sandbox 多 Linux user；Pisuan 以本地用户与 Workspace 为边界。沙盒 API 本身不自动继承 Pisuan 的用户授权。
 
-## 对 Yuxi 的适用性
+## 对 Pisuan 的适用性
 
-### Yuxi 当前事实
+### Pisuan 当前事实
 
-Yuxi 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox`，通过 `CubeSandboxProvider` 把命令发到每用户持久 Cube VM；`create_agent_composite_backend()` 把它作为 `CompositeBackend.default`，`routes={}`，并设置 `artifacts_root`。`backend/yuxi/modules/agents/runtime/sandbox/backend.py`、`backend/yuxi/modules/agents/runtime/sandbox/provider.py`
+Pisuan 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox`，通过 `CubeSandboxProvider` 把命令发到每用户持久 Cube VM；`create_agent_composite_backend()` 把它作为 `CompositeBackend.default`，`routes={}`，并设置 `artifacts_root`。`backend/pisuan/modules/agents/runtime/sandbox/backend.py`、`backend/pisuan/modules/agents/runtime/sandbox/provider.py`
 
-`execute` 工具由 `FilesystemMiddleware` 在检测到 backend 实现 `SandboxBackendProtocol` 后提供；Yuxi 的 `YuxiFilesystemMiddleware` 只额外处理大工具结果驱逐，并显式保留 `ls/read_file/write_file/edit_file/glob/grep/execute`，排除 `delete`。`backend/yuxi/modules/agents/runtime/middlewares/filesystem.py`、`backend/yuxi/modules/agents/runtime/agent_backends/chatbot/graph.py`
+`execute` 工具由 `FilesystemMiddleware` 在检测到 backend 实现 `SandboxBackendProtocol` 后提供；Pisuan 的 `PisuanFilesystemMiddleware` 只额外处理大工具结果驱逐，并显式保留 `ls/read_file/write_file/edit_file/glob/grep/execute`，排除 `delete`。`backend/pisuan/modules/agents/runtime/middlewares/filesystem.py`、`backend/pisuan/modules/agents/runtime/agent_backends/chatbot/graph.py`
 
 文件边界是混合的：`/home/user/workspace` 和 `~/workspace` 由宿主 UserWorkspace 直接读写，`/home/user/skills` 是只读共享投影，其他路径通过 Cube VM 的普通账号进程访问；模型不能指定执行账号。[sandbox.md](../../mechanisms/sandbox.md)
 
 生命周期是每用户一个持久 VM：PostgreSQL 保存实例引用、代次和凭据；用户锁协调创建/恢复/休眠/重建；命令句柄保存 Run/attempt、进程组和清理状态；空闲默认 300 秒暂停；API/worker 重启不删除环境；重建保留 Workspace/Skills，清除 Home 和软件。[sandbox.md](../../mechanisms/sandbox.md)、[sandbox-operations.md](../../advanced/sandbox-operations.md)
 
-标准部署需要专用 Linux/KVM 节点和 Cube 控制面；模板固定为 `CUBE_TEMPLATE_ID`（默认 `yuxi-user`），每个用户 VM 只挂载自己的 Workspace 子目录和只读 Skills，平台来源目录、数据库目录、`.env`、Docker socket 都不挂载。[sandbox-operations.md](../../advanced/sandbox-operations.md)、`backend/yuxi/modules/agents/runtime/sandbox/cube.py`
+标准部署需要专用 Linux/KVM 节点和 Cube 控制面；模板固定为 `CUBE_TEMPLATE_ID`（默认 `pisuan-user`），每个用户 VM 只挂载自己的 Workspace 子目录和只读 Skills，平台来源目录、数据库目录、`.env`、Docker socket 都不挂载。[sandbox-operations.md](../../advanced/sandbox-operations.md)、`backend/pisuan/modules/agents/runtime/sandbox/cube.py`
 
 ### 选项 A：Docker/Podman 的透明 `SandboxBackendProtocol`（推荐作为第一步）
 
@@ -223,9 +223,9 @@ Yuxi 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox
 优点：
 
 - 不改变 Agent 工具面：模型仍然只有 `execute` 和文件工具，不需要学习 `sandbox_create` 等新工具。
-- 复用现有 `FilesystemMiddleware` 的 `execute` 参数校验、超时上限、结果驱逐、ToolMessage/artifact 语义；复用 Yuxi 的审批、取消和 Run 归属。
+- 复用现有 `FilesystemMiddleware` 的 `execute` 参数校验、超时上限、结果驱逐、ToolMessage/artifact 语义；复用 Pisuan 的审批、取消和 Run 归属。
 - 默认不把镜像和挂载暴露给模型，符合 E2B/Daytona/Modal/Vercel/OpenHands 的成熟模式。
-- DeepAgents 官方已有 E2B/Daytona/Modal/Vercel adapter 作为同构先例；Yuxi 只是把 Cube provider 换成容器 provider。
+- DeepAgents 官方已有 E2B/Daytona/Modal/Vercel adapter 作为同构先例；Pisuan 只是把 Cube provider 换成容器 provider。
 
 限制：
 
@@ -237,14 +237,14 @@ Yuxi 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox
 
 先例：microsandbox MCP 的 `sandbox_create`/`sandbox_exec`/`sandbox_remove`，以及 Cloudflare/OpenHands 的 coding-agent 按任务创建 sandbox。它们共同点是生命周期由工具服务器或平台拥有，且工具有明确的宿主路径 allowlist、镜像/网络策略。
 
-如果 Yuxi 要做，必须同时满足：
+如果 Pisuan 要做，必须同时满足：
 
 1. **单一执行面**：要么禁用 `FilesystemMiddleware` 的 `execute`，只保留 `sandbox_exec`；要么让 `sandbox_create` 选中的沙盒成为 backend 的“当前沙盒”，使 `execute` 和文件工具都路由到它。两者同时可用会让模型面对两个等价的 shell 工具，审批、超时、结果驱逐和取消逻辑分叉。
 2. **服务端策略**：镜像只能从 allowlist（最好 digest）选择；挂载路径只能由认证用户和 Workspace 记录推导，模型不能传宿主路径；网络、CPU/内存/pids、TTL 由服务端强制。
 3. **资源归属**：每个 sandbox 绑定 user/thread/run，数据库记录 owner、generation、状态；API 崩溃后能按 label 清理孤儿；不能让模型创建后不销毁就泄漏。
 4. **文件工具一致性**：`read_file`/`write_file`/`glob` 默认指向哪个 sandbox 必须明确；如果模型创建了第二个 sandbox，现有文件工具仍指向第一个，会造成“命令在 A、文件读 B”的错位。
 
-结论：显式工具集是成熟的产品模式，但更适合作为**独立的 sandbox MCP/工具服务器**，而不是直接塞进现有 `FilesystemMiddleware` 旁边。对 Yuxi 首版，不建议同时提供两套 exec。
+结论：显式工具集是成熟的产品模式，但更适合作为**独立的 sandbox MCP/工具服务器**，而不是直接塞进现有 `FilesystemMiddleware` 旁边。对 Pisuan 首版，不建议同时提供两套 exec。
 
 ### 两者能否共存
 
@@ -262,7 +262,7 @@ Yuxi 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox
 3. **生命周期**：优先“每 Run 临时容器 + 宿主 Workspace 持久化”，适合不可信一次性任务；如果产品要求保留用户安装的软件和 Home，则“每用户持久容器 + 空闲 stop + 显式 rebuild”，并明确 rebuild 清除 Home。两种都比 per-exec 创建更符合现有 Agent 语义。
 4. **镜像**：固定默认镜像，预拉取并 pin digest；如允许选择，只允许服务端 allowlist 中的镜像，禁止模型传任意 registry/tag。不要在容器内放私有 registry 凭据。
 5. **挂载**：只挂载认证用户的 Workspace 子目录（读写）和只读 Skills 投影；不挂 `/`、`/home` 根、`/var/run`、`/proc`、`/sys`、`/dev`、Docker socket；路径在 runner 侧用已解析的绝对路径 + allowlist 校验，拒绝 `..` 和 symlink 逃逸。
-6. **执行取消**：Docker `exec` 没有内建超时，杀客户端不等于杀容器内进程。runner 应在容器内运行一个小 supervisor（启动进程组、记录 pgid、按 cancel token 杀整个组），或使用 Agent Server 模式（OpenHands 的做法），保证 Yuxi 现有“取消/超时清理进程组”的语义不退化。
+6. **执行取消**：Docker `exec` 没有内建超时，杀客户端不等于杀容器内进程。runner 应在容器内运行一个小 supervisor（启动进程组、记录 pgid、按 cancel token 杀整个组），或使用 Agent Server 模式（OpenHands 的做法），保证 Pisuan 现有“取消/超时清理进程组”的语义不退化。
 7. **资源与网络**：`--memory`、`--cpus`、`--pids-limit`、`--ulimit nofile`；`--network none` 或自定义网络 + egress allowlist；默认阻断私网、link-local、云元数据 `169.254.169.254` 和宿主；需要公网装包时显式放行代理。
 8. **容器硬化**：`--user 1000:1000`、`--read-only` 根文件系统、`--tmpfs /tmp`、`--cap-drop ALL`、`--security-opt no-new-privileges`、`--init`、不使用 `--privileged`、不共享 host PID/IPC/network、不挂设备。Home 若需可写，用独立 volume 而不是放开根盘。
 
@@ -289,7 +289,7 @@ Yuxi 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox
 | 有 KVM、多租户 | Kata Containers 或 microVM（Firecracker/microsandbox）或现有 Cube | 资源开销、镜像构建、运维复杂度更高 |
 | 已有 Kubernetes | agent-sandbox CRD + gVisor/Kata RuntimeClass + 默认 NetworkPolicy + 禁用 ServiceAccount token | 控制器本身不提供隔离；PodTemplate 权限必须管理员控制 |
 
-对 Yuxi 的现实建议：**Cube 继续作为强隔离生产后端；轻量部署增加容器后端，但默认只承诺“单租户/可信代码”安全等级；如果轻量部署也要承载不可信多租户，则必须把容器后端升级为 gVisor/Kata/microVM，而不是仅加 Docker。**
+对 Pisuan 的现实建议：**Cube 继续作为强隔离生产后端；轻量部署增加容器后端，但默认只承诺“单租户/可信代码”安全等级；如果轻量部署也要承载不可信多租户，则必须把容器后端升级为 gVisor/Kata/microVM，而不是仅加 Docker。**
 
 ## 未核实与不确定
 
@@ -301,10 +301,10 @@ Yuxi 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox
 6. **OpenHands DockerWorkspace 的安全默认值**：源码显示 `docker run` 只显式设置 `--ulimit`、端口、volume、GPU/network 等，没有默认 `--cap-drop`、`--security-opt no-new-privileges`、`--read-only`；实际隔离强度取决于调用方和宿主 Docker 配置，本文不把它视为强隔离实现。
 7. **k8s agent-sandbox 的 exec 协议**：CRD 本身没有 exec API；实际执行由 Pod 内 runtime 提供。OpenHands 用 port-forward + Agent Server，其他实现可能用 sandbox-router；本文没有验证所有路径。
 8. **microsandbox 的 snapshot 内存语义**：安全文档明确普通 snapshot 是磁盘态、不含内存/进程/网络；README 和 CLI 另有 full snapshot/fork 能力，二者关系需要按版本核对，本文不把 full snapshot 当作默认行为。
-9. **Docker/Podman 的 rootless 与 gVisor 组合在 Yuxi 目标内核/发行版上的可用性**：未在 Yuxi 部署环境安装验证；`runsc` 对镜像系统调用、文件系统、网络和 GPU 的兼容性需要真实 E2E。
-10. **Yuxi 现有取消语义在 Docker exec 下的等价实现**：Cube provider 已用进程组和持久命令句柄实现取消；Docker exec 没有内建超时，必须新增 supervisor 或 Agent Server。本文没有实现或压测该方案。
+9. **Docker/Podman 的 rootless 与 gVisor 组合在 Pisuan 目标内核/发行版上的可用性**：未在 Pisuan 部署环境安装验证；`runsc` 对镜像系统调用、文件系统、网络和 GPU 的兼容性需要真实 E2E。
+10. **Pisuan 现有取消语义在 Docker exec 下的等价实现**：Cube provider 已用进程组和持久命令句柄实现取消；Docker exec 没有内建超时，必须新增 supervisor 或 Agent Server。本文没有实现或压测该方案。
 11. **Workspace 挂载的 UID/GID 与文件所有权**：Cube 固定 UID/GID 1000；容器若使用不同用户或 rootless 映射，可能出现宿主文件不可写或属主变化，需要在原型中验证。
-12. **Yuxi 的审批/取消与 `ShellToolMiddleware` 的兼容性**：官方文档明确持久 shell 会话目前不支持 interrupts；Yuxi 的 `create_tool_approval_middleware` 和 Run 取消路径是否能在该中间件上保持现有语义，未做原型验证。
+12. **Pisuan 的审批/取消与 `ShellToolMiddleware` 的兼容性**：官方文档明确持久 shell 会话目前不支持 interrupts；Pisuan 的 `create_tool_approval_middleware` 和 Run 取消路径是否能在该中间件上保持现有语义，未做原型验证。
 13. **镜像 supply chain 与多租户镜像构建**：本文只讨论 allowlist/pin digest，没有评估镜像签名、扫描、私有 registry 隔离和构建节点的供应链安全。
 
 ## 实际访问的关键来源
@@ -422,7 +422,7 @@ Yuxi 的 Agent backend 是 `UserSandboxBackend`，继承 DeepAgents `BaseSandbox
 - https://github.com/langchain-ai/deepagents/blob/main/libs/deepagents/deepagents/middleware/filesystem.py
 - https://pypi.org/pypi/deepagents/0.7.9/json
 
-### Yuxi 本地基线
+### Pisuan 本地基线
 
 - https://github.com/xerrors/Yuxi/blob/main/docs/mechanisms/sandbox.md
 - https://github.com/xerrors/Yuxi/blob/main/docs/advanced/sandbox-operations.md

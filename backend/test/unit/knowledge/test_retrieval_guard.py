@@ -4,11 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.knowledge.implementations import milvus as milvus_module
-from yuxi.modules.knowledge.implementations.milvus import MilvusKB
-from yuxi.modules.knowledge.repositories.files import MAX_FILTER_FILE_IDS
-from yuxi.modules.knowledge.services.retrieval import normalize_query_overrides
-from yuxi.shared.errors import InvalidInputError
+from pisuan.modules.knowledge.implementations import milvus as milvus_module
+from pisuan.modules.knowledge.implementations.milvus import MilvusKB
+from pisuan.modules.knowledge.repositories.files import MAX_FILTER_FILE_IDS
+from pisuan.modules.knowledge.services.retrieval import normalize_query_overrides
+from pisuan.shared.errors import InvalidInputError
 
 pytestmark = pytest.mark.unit
 
@@ -42,9 +42,9 @@ def test_query_override_keeps_declared_values_and_caps_file_ids():
 
 @pytest.mark.asyncio
 async def test_query_route_rejects_override_and_foreign_file_ids(monkeypatch):
-    from yuxi.api.routers.knowledge import management
-    from yuxi.modules.knowledge.repositories.files import KnowledgeFileRepository
-    from yuxi.modules.knowledge.runtime import knowledge_base
+    from pisuan.api.routers.knowledge import management
+    from pisuan.modules.knowledge.repositories.files import KnowledgeFileRepository
+    from pisuan.modules.knowledge.runtime import knowledge_base
 
     calls = []
 

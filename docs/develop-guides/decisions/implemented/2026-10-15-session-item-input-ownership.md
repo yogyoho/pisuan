@@ -38,7 +38,7 @@ Owner：ARCHITECTURE.md
 | 三份相同的 PostgreSQL 连接池 fixture、chat router 内重复 DSN helper | 既有 integration/conftest.py 的 postgres_sessions 与 support/postgres.py；连接池仍按函数和同一事件循环创建、关闭，各用例继续拥有自己的数据与清理 |
 | checkpoint 测试中的 Context/prompt 样板、旧签名 TypeError 墓碑 | Context 用例归 test_context_auth.py，保留真实工作区文件和两种 prompt 结果；删除重复装配案例、空壳 import helper，以及只验证 Python 必需参数绑定的用例 |
 
-资源清理只认当前生成器发布的统一标题、显式 `_yuxi_test` metadata 和统一 Receipt 前缀；删除历史标题正则、单独 `_yuxi_e2e` marker、旧回执前缀和按 Agent 名称猜测 Thread 归属的路径。Agent 清理保留当前测试实际生成的精确前缀及创建者约束。无标记的历史数据不再自动认领；负向案例要求旧标记不能授权删除。
+资源清理只认当前生成器发布的统一标题、显式 `_pisuan_test` metadata 和统一 Receipt 前缀；删除历史标题正则、单独 `_pisuan_e2e` marker、旧回执前缀和按 Agent 名称猜测 Thread 归属的路径。Agent 清理保留当前测试实际生成的精确前缀及创建者约束。无标记的历史数据不再自动认领；负向案例要求旧标记不能授权删除。
 
 `get_user_data_dir()/thread_id` 已没有生产者，删除其目录解析、删除函数、E2E 调用和人工旧目录 fixture。文件删除由当前 Project Workdir 清理拥有；保留真实 UserWorkspace 符号链接负控、路径边界、幂等与 PostgreSQL 并发和提交后失败验证。
 

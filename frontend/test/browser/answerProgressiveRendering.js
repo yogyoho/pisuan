@@ -11,12 +11,12 @@ async page => {
   const fenced = [withCode, '', '~~~js', code, '~~~', '', '数学公式 $x^2$'].join('\n')
   const agent = { agent_id: 'answer-test', name: '会话助手', can_run: true, config_json: { context: {} }, configurable_items: {} }
   const thread = { id: 'answer-history', agent: { id: agent.agent_id }, status: 'completed',
-    yuxi: { title, current_turn: null, project_id: null, config: {} } }
+    pisuan: { title, current_turn: null, project_id: null, config: {} } }
   const items = [plain + '\n\n' + rawTag, '继续说明', withCode].map((text, i) => {
     const role = i === 1 ? 'user' : 'assistant'
     return { id: 'msg-' + i, turn_id: 'turn-' + i, type: 'message', role, status: 'completed',
       content: [{ type: role === 'user' ? 'input_text' : 'output_text', text }],
-      yuxi: { message_id: i + 1, run_id: 'run-' + i, created_at: '2026-11-01T00:00:00Z' } }
+      pisuan: { message_id: i + 1, run_id: 'run-' + i, created_at: '2026-11-01T00:00:00Z' } }
   })
   await page.addInitScript(() => localStorage.setItem('user_token', 'answer-progressive-fixture'))
   await page.route('**/api/**', async route => {
@@ -30,7 +30,7 @@ async page => {
     else if (path === '/api/mention/resources') json = {}
     else if (path.endsWith('/sessions')) json = { data: [thread], has_more: false }
     else if (path.endsWith('/answer-history') || path.endsWith('/viewed')) json = thread
-    else if (path.endsWith('/items')) json = { data: [...items].reverse(), has_more: false, yuxi: { runs: [] } }
+    else if (path.endsWith('/items')) json = { data: [...items].reverse(), has_more: false, pisuan: { runs: [] } }
     else if (path.endsWith('/state')) json = { agent_state: {}, interrupt: null }
     else if (path.endsWith('/queue')) json = { inputs: [], status: 'ready' }
     else if (path.endsWith('/cooperation')) json = { sessions: [] }

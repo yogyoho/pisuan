@@ -9,8 +9,8 @@ import base64
 
 import pytest
 
-from yuxi.modules.agents.services.message_recorder import RunMessageRecorder
-from yuxi.modules.agents.tool_results import MEDIA_NOTE_PREFIX, normalize_tool_result
+from pisuan.modules.agents.services.message_recorder import RunMessageRecorder
+from pisuan.modules.agents.tool_results import MEDIA_NOTE_PREFIX, normalize_tool_result
 
 pytestmark = [pytest.mark.unit]
 
@@ -25,7 +25,7 @@ def _image_output() -> dict:
             {"type": "image", "base64": _PNG_B64, "mime_type": "image/png"},
             {"type": "text", "text": f"{MEDIA_NOTE_PREFIX}\n/home/user/workspace/projects/p1/outputs/tool_media/browser_open-abc123.png"},
         ],
-        "additional_kwargs": {"yuxi_saved_media": _SAVED},
+        "additional_kwargs": {"pisuan_saved_media": _SAVED},
         "status": "success",
     }
 
@@ -54,7 +54,7 @@ def test_note_lookalike_business_text_is_not_filtered():
     """仅前缀相同但路径不一致的回显文本按业务文本保留，不因前缀被丢弃。"""
     lookalike = [{"type": "text", "text": f"{MEDIA_NOTE_PREFIX}\n/not/a/saved/path.png"}]
     result = normalize_tool_result(
-        {"content": lookalike, "additional_kwargs": {"yuxi_saved_media": _SAVED}, "status": "success"},
+        {"content": lookalike, "additional_kwargs": {"pisuan_saved_media": _SAVED}, "status": "success"},
         artifact_url_factory=lambda path: path,
     )
     assert result.public_content == [{"type": "input_text", "text": lookalike[0]["text"]}]
@@ -63,7 +63,7 @@ def test_note_lookalike_business_text_is_not_filtered():
 def test_index_mismatch_falls_back_to_data_url():
     """保存记录与块位置不对应时不猜测引用，退回 data URL。"""
     output = _image_output()
-    output["additional_kwargs"]["yuxi_saved_media"] = [{"index": 0, "path": "/wrong/index.png", "mime_type": "image/png"}]
+    output["additional_kwargs"]["pisuan_saved_media"] = [{"index": 0, "path": "/wrong/index.png", "mime_type": "image/png"}]
     result = normalize_tool_result(output, artifact_url_factory=lambda path: path)
     assert result.public_content[1]["image_url"].startswith("data:image/png;base64,")
 

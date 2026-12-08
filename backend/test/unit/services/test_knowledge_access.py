@@ -5,9 +5,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from yuxi.modules.knowledge.runtime import knowledge_base
-from yuxi.modules.knowledge.services import access as knowledge_access
-from yuxi.modules.knowledge.services.access import visible_knowledge_bases
+from pisuan.modules.knowledge.runtime import knowledge_base
+from pisuan.modules.knowledge.services import access as knowledge_access
+from pisuan.modules.knowledge.services.access import visible_knowledge_bases
 
 
 @pytest.mark.asyncio

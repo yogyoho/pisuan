@@ -3,9 +3,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.knowledge.evaluation import service as eval_service_module
-from yuxi.modules.knowledge.evaluation.service import EvaluationService, build_evaluation_run_name
-from yuxi.shared.errors import InvalidInputError
+from pisuan.modules.knowledge.evaluation import service as eval_service_module
+from pisuan.modules.knowledge.evaluation.service import EvaluationService, build_evaluation_run_name
+from pisuan.shared.errors import InvalidInputError
 
 
 class FakeEvaluationRepository:
@@ -223,7 +223,7 @@ async def test_run_evaluation_rejects_retrieval_override_outside_schema(job_subm
     """评估启动不能把超限 top_k 写进后续会原样展开的检索配置。"""
 
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.implementations.milvus.model_cache.get_all_specs",
+        "pisuan.modules.knowledge.implementations.milvus.model_cache.get_all_specs",
         lambda _kind=None: [],
     )
     repo = FakeEvaluationRepository()

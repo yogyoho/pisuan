@@ -20,11 +20,11 @@ test('模型重试通知按事件去重，只显示当前 Thread 的活动 Run',
   try {
     const state = { activeRunId: 'run', itemState: createItemState() }
     const { handlePublicEvent } = useAgentStreamHandler({ getThreadState: () => state })
-    const event = { type: 'yuxi.session.turn.model_retry', event_id: 'retry-1',
-      session_id: 'thread', yuxi: { run_id: 'run' }, retry: { attempt: 1, delay_seconds: 2 } }
+    const event = { type: 'pisuan.session.turn.model_retry', event_id: 'retry-1',
+      session_id: 'thread', pisuan: { run_id: 'run' }, retry: { attempt: 1, delay_seconds: 2 } }
     handlePublicEvent(event, 'thread')
     handlePublicEvent(event, 'thread')
-    handlePublicEvent({ ...event, event_id: 'other-run', yuxi: { run_id: 'old-run' } }, 'thread')
+    handlePublicEvent({ ...event, event_id: 'other-run', pisuan: { run_id: 'old-run' } }, 'thread')
     handlePublicEvent({ ...event, event_id: 'other-thread', session_id: 'other' }, 'thread')
     state.activeRunId = null
     handlePublicEvent({ ...event, event_id: 'finished' }, 'thread')

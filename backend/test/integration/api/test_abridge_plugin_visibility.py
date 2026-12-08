@@ -8,17 +8,17 @@ import pytest
 from sqlalchemy import select
 
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.api.dependencies.auth import get_db, get_required_user
-from yuxi.api.routers.agents.management import agent_router
-from yuxi.api.routers.extensions.mcp import mcp
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.agents.runtime.context import normalize_agent_context_config
-from yuxi.modules.extensions.mcp.builtin import BUILTIN_MCP_SERVERS
-from yuxi.modules.extensions.mcp.models import MCPServer
-from yuxi.modules.extensions.mcp.service import available_mcp_servers, get_enabled_mcp_servers
-from yuxi.modules.extensions.skills.models import Skill
-from yuxi.modules.identity.models import User
-from yuxi.modules.system.models import ConfigOption
+from pisuan.api.dependencies.auth import get_db, get_required_user
+from pisuan.api.routers.agents.management import agent_router
+from pisuan.api.routers.extensions.mcp import mcp
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.agents.runtime.context import normalize_agent_context_config
+from pisuan.modules.extensions.mcp.builtin import BUILTIN_MCP_SERVERS
+from pisuan.modules.extensions.mcp.models import MCPServer
+from pisuan.modules.extensions.mcp.service import available_mcp_servers, get_enabled_mcp_servers
+from pisuan.modules.extensions.skills.models import Skill
+from pisuan.modules.identity.models import User
+from pisuan.modules.system.models import ConfigOption
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_managed_resources]
 
@@ -27,9 +27,9 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_man
 async def test_owned_mcp_is_selected_only_as_plugin_and_remains_manageable(monkeypatch, slug, plugin_id):
     """直接选择被拒绝且不落库，all 不包含专属连接器，插件和普通 MCP 仍可保存。"""
     monkeypatch.setenv("ABRIDGE_PUBLIC_ORIGIN", "https://bridge.example")
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_ENABLED", "true")
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_ENABLED", "true")
     # 资源配置目录只测试连接与插件，不需要查询知识库内容。
-    monkeypatch.setattr("yuxi.modules.knowledge.mcp.client.knowledge_resource_options", _empty_knowledge_options)
+    monkeypatch.setattr("pisuan.modules.knowledge.mcp.client.knowledge_resource_options", _empty_knowledge_options)
     async with isolated_audit_store(monkeypatch) as (_, sessions):
         async with sessions() as db:
             owner = User(uid="abridge-plugin-owner", username="abridge-plugin-owner", password_hash="unused", role="user")

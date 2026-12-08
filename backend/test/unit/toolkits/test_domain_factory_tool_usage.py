@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-import yuxi.modules.domain_factory.repositories.domain_factory_repository as repository_module
-import yuxi.modules.extensions.tools.domain_factory_tools as tools_mod
+import pisuan.modules.domain_factory.repositories.domain_factory_repository as repository_module
+import pisuan.modules.extensions.tools.domain_factory_tools as tools_mod
 
 pytestmark = pytest.mark.unit
 

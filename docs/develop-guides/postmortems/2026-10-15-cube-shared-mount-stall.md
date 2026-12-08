@@ -22,7 +22,7 @@ Owner：docker/cube/run-vm.sh
 
 ## 因果链
 
-共享通道有两层：外层系统 virtiofsd 通过 QEMU 将宿主目录导出为节点的 `/data/shared/yuxi`，Cubelet 再将用户子目录绑定到内层用户 VM。两次故障的内核栈都在外层路径解析阶段等待：`readlink → filename_lookup → fuse_dentry_revalidate`，或 `inode_permission → fuse_permission → fuse_do_getattr`，最终停在 `fuse_simple_request → request_wait_answer`。较早故障的 ls 经 statx 进入同一等待。现有栈定位的是 LOOKUP/GETATTR 一类元数据通道，未记录写入或 fsync 阻塞。
+共享通道有两层：外层系统 virtiofsd 通过 QEMU 将宿主目录导出为节点的 `/data/shared/pisuan`，Cubelet 再将用户子目录绑定到内层用户 VM。两次故障的内核栈都在外层路径解析阶段等待：`readlink → filename_lookup → fuse_dentry_revalidate`，或 `inode_permission → fuse_permission → fuse_do_getattr`，最终停在 `fuse_simple_request → request_wait_answer`。较早故障的 ls 经 statx 进入同一等待。现有栈定位的是 LOOKUP/GETATTR 一类元数据通道，未记录写入或 fsync 阻塞。
 
 外层 FUSE 元数据请求等待使 Cubelet 的挂载无法完成，进而阻止用户环境恢复和命令执行。Cubelet 的 mount 子进程即使收到超时后的 SIGKILL，内核等待仍可持续；本轮关机时 Cubelet 两次被强制结束仍未退出，共享目录卸载报 busy，随后文件系统同步超时。导出进程和控制服务存活只能证明进程在线。
 

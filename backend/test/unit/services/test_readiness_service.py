@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.infrastructure.worker_health as job_health
-import yuxi.modules.system.readiness as readiness_service
+import pisuan.infrastructure.worker_health as job_health
+import pisuan.modules.system.readiness as readiness_service
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.unit]
 

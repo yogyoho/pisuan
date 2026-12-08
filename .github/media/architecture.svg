@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440" role="img" aria-labelledby="title desc">
-  <title id="title">Yuxi 知识库与多智能体平台架构</title>
+  <title id="title">Pisuan 知识库与多智能体平台架构</title>
   <desc id="desc">五栏从入口、调度、Agent 构建与运行，延伸至知识检索和模型扩展。平台治理与观测、数据与基础设施横向支撑各栏。</desc>
   <rect width="2560" height="1440" fill="#FFFEFA" />
   <g transform="translate(0,-120)" font-family="Arial, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">

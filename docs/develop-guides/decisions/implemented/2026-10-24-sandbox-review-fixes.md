@@ -2,11 +2,11 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/runtime/sandbox/cube.py
+Owner：backend/pisuan/modules/agents/runtime/sandbox/cube.py
 
 ## 问题
 
-代码审查发现三个行为缺陷：本地 Workspace 的 grep 逐文件完整读入最多 100MB 且无单文件上限，与 VM Guest 脚本跳过超过 10MB 文件的既有语义不一致；`upload_files`/`download_files` 把大小、路径校验等失败统一折叠成 `permission_denied`；Cube 取消脚本在异常路径（用户取消、超时、断流清理、残留句柄回收）创建的 `/tmp/.yuxi-cancel-<execution_id>` tombstone 只在取得真实 end 时移除，长期存活的用户 VM 上无限累积。同一审查发现 `_cleanup_command` 遇到代次不匹配的残留句柄时选择 raise，一旦可达会让该句柄永久阻塞用户 VM 休眠并让维护循环反复失败。
+代码审查发现三个行为缺陷：本地 Workspace 的 grep 逐文件完整读入最多 100MB 且无单文件上限，与 VM Guest 脚本跳过超过 10MB 文件的既有语义不一致；`upload_files`/`download_files` 把大小、路径校验等失败统一折叠成 `permission_denied`；Cube 取消脚本在异常路径（用户取消、超时、断流清理、残留句柄回收）创建的 `/tmp/.pisuan-cancel-<execution_id>` tombstone 只在取得真实 end 时移除，长期存活的用户 VM 上无限累积。同一审查发现 `_cleanup_command` 遇到代次不匹配的残留句柄时选择 raise，一旦可达会让该句柄永久阻塞用户 VM 休眠并让维护循环反复失败。
 
 ## 决策
 

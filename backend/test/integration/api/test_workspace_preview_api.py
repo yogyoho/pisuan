@@ -34,7 +34,7 @@ async def test_office_preview_and_download_return_the_original_file(test_client,
         preview = await test_client.get("/api/workspace/file", params={"path": workspace_path}, headers=admin_headers)
         assert preview.status_code == 200, preview.text
         assert preview.headers["content-type"] == "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        assert preview.headers["x-yuxi-preview-type"] == "office"
+        assert preview.headers["x-pisuan-preview-type"] == "office"
         assert preview.headers["content-disposition"].startswith("attachment;")
         assert preview.headers["x-content-type-options"] == "nosniff"
         assert preview.content == original

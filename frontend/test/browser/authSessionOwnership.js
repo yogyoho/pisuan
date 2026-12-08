@@ -41,7 +41,7 @@ async page => {
         }
         return route.fulfill({ json: { config: {} } })
       case '/api/system/info':
-        return route.fulfill({ json: { data: { branding: { name: 'Yuxi' } } } })
+        return route.fulfill({ json: { data: { branding: { name: 'Pisuan' } } } })
       case '/api/system/discovery':
         return route.fulfill({ json: { capabilities: { features: { knowledge: false } } } })
       case '/api/agent':

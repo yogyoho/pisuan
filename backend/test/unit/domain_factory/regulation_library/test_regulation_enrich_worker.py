@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.domain_factory.regulation_library.enrichment_service as enrichment_service
-import yuxi.modules.domain_factory.regulation_library.enrichment_worker as worker
-from yuxi.modules.background_jobs.registry import get_job_definition
-from yuxi.modules.domain_factory.jobs import TaskHookOutcome
-from yuxi.modules.domain_factory.regulation_library.enrichment_service import EnrichRunStateError
+import pisuan.modules.domain_factory.regulation_library.enrichment_service as enrichment_service
+import pisuan.modules.domain_factory.regulation_library.enrichment_worker as worker
+from pisuan.modules.background_jobs.registry import get_job_definition
+from pisuan.modules.domain_factory.jobs import TaskHookOutcome
+from pisuan.modules.domain_factory.regulation_library.enrichment_service import EnrichRunStateError
 
 RUN = {
     "run_id": "run-1",
@@ -703,7 +703,7 @@ async def test_cancel_finish_is_guarded_to_active_run(monkeypatch):
 
 def test_regulation_enrich_task_is_registered():
     definition = get_job_definition("regulation_enrich")
-    assert definition.module == "yuxi.modules.domain_factory.regulation_library.enrichment_worker"
+    assert definition.module == "pisuan.modules.domain_factory.regulation_library.enrichment_worker"
     assert definition.function == "run_regulation_enrich"
     # 上游 0.8 没有独立的取消钩子：取消路径复用失败钩子（见下方分流用例）
     assert definition.failure_function == "fail_regulation_enrich"

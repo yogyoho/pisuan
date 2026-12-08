@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
-import yuxi.modules.agents.services.checkpoint_retention as retention
+import pisuan.modules.agents.services.checkpoint_retention as retention
 
 
 class _FailingDb:
@@ -165,7 +165,7 @@ async def test_sweep_counts_trimmed_and_skipped_separately(monkeypatch):
 @pytest.mark.asyncio
 async def test_sweeper_leader_slot_dedupes(monkeypatch):
     """每日槽位只属于一个副本：未抢到锁的 worker 不得重复清扫。"""
-    from yuxi.bootstrap import worker as worker_bootstrap
+    from pisuan.bootstrap import worker as worker_bootstrap
 
     hits: list[int] = []
 
@@ -188,7 +188,7 @@ async def test_sweeper_leader_slot_dedupes(monkeypatch):
 @pytest.mark.asyncio
 async def test_sweeper_runs_once_when_slot_acquired(monkeypatch):
     """抢到当日槽位的副本必须真正清扫一次，否则去重测试可以靠永不执行蒙绿。"""
-    from yuxi.bootstrap import worker as worker_bootstrap
+    from pisuan.bootstrap import worker as worker_bootstrap
 
     hits: list[int] = []
 

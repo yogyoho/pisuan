@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/services/inputs.py
+Owner：backend/pisuan/modules/agents/services/inputs.py
 
 ## 问题
 
@@ -12,7 +12,7 @@ Owner：backend/yuxi/modules/agents/services/inputs.py
 
 ### 实现方案
 
-Input 保存有序原始 messages、提交级 attachment_file_ids 和冻结配置。HTTP 创建 Session 与消息事件统一在 yuxi.attachment_file_ids 接收最多 20 个文件，拒绝旧逐消息字段；同一幂等键的正文或附件列表变化返回冲突。附件只在接收时绑定 input_id，消费事务创建完整消息后一次绑定该 Input 最后一条用户 Message。保留 Message.input_position 的原始定位和唯一约束，附件复合外键保证最终消息来自同一 Input。
+Input 保存有序原始 messages、提交级 attachment_file_ids 和冻结配置。HTTP 创建 Session 与消息事件统一在 pisuan.attachment_file_ids 接收最多 20 个文件，拒绝旧逐消息字段；同一幂等键的正文或附件列表变化返回冲突。附件只在接收时绑定 input_id，消费事务创建完整消息后一次绑定该 Input 最后一条用户 Message。保留 Message.input_position 的原始定位和唯一约束，附件复合外键保证最终消息来自同一 Input。
 
 Receipt 固定记录命令意图及目标，提交、转换、取消输入只指向 Input；消费不修改回执。执行控制保留自己的 Turn/Run 目标，输入的执行归属由 Input 查询和 Run 生命周期事件读取。Web、CLI、Demo、协作和定时任务同步采用该读取方式。正式历史直接按 message_id 装配附件；pending/cancelled Input 返回原文、原始文件 ID 与现存附件，items 为空。
 
@@ -45,7 +45,7 @@ Receipt 固定记录命令意图及目标，提交、转换、取消输入只指
 
 ### 验证结果
 
-验证日期为 2026-10-10。Compose 独立项目 `yuxi-input-attachment` 使用新建 PostgreSQL、Redis、对象存储与 Workdir；business=8、knowledge=3，PostgreSQL fsync 保持开启。现有数据库未迁移、清空或重排。下表只记录本方案实际执行结果，不引用 Schema 7 阶段的旧方案证据。
+验证日期为 2026-10-10。Compose 独立项目 `pisuan-input-attachment` 使用新建 PostgreSQL、Redis、对象存储与 Workdir；business=8、knowledge=3，PostgreSQL fsync 保持开启。现有数据库未迁移、清空或重排。下表只记录本方案实际执行结果，不引用 Schema 7 阶段的旧方案证据。
 
 后端命令在该隔离项目的 API 容器使用已安装测试环境执行 `python -m pytest`，前端在 frontend 容器执行 pnpm，CLI、Demo、文档在各自目录执行 npm。测试文件的命令选择由[系统测试工作流](https://github.com/xerrors/Yuxi/blob/main/.github/workflows/system-tests.yml)与[测试规范](../../testing-guidelines.md)维护。
 

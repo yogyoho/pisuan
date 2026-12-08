@@ -9,7 +9,7 @@ async (page) => {
   const thread = {
     id: threadId, object: 'agent.session', status: 'completed', agent: { id: agentId },
     created_at: 1791580000, metadata: {},
-    yuxi: { title: '历史消息加载验证', current_turn: null, context: {}, project_id: 'history-project', config: {}, is_pinned: false, tool_approval_mode: 'default' }
+    pisuan: { title: '历史消息加载验证', current_turn: null, context: {}, project_id: 'history-project', config: {}, is_pinned: false, tool_approval_mode: 'default' }
   }
   const agent = { agent_id: agentId, name: '历史验证助手', description: '用于历史阅读验证', config_json: { context: {} }, configurable_items: {}, metadata: {} }
   const completedTurn = { id: 'turn-long', status: 'completed', current_run_id: 'run-long', result_run_id: 'run-long' }
@@ -20,7 +20,7 @@ async (page) => {
     id: String(id), object: 'agent.session.item', type: 'message',
     role: longRun ? 'user' : id % 2 ? 'user' : 'assistant', status: 'completed', turn_id: longRun || (coldHistory && id > 600) ? 'turn-long' : `turn-${Math.ceil(id / 2)}`,
     content: [{ type: longRun || id % 2 ? 'input_text' : 'output_text', text: `历史消息 ${String(id).padStart(4, '0')}：这是一条用于验证阅读位置的消息。` }],
-    yuxi: { message_id: String(id), run_id: longRun || (coldHistory && id > 600) ? 'run-long' : `run-${Math.ceil(id / 2)}`, created_at: new Date(1791580000000 + id * 1000).toISOString() }
+    pisuan: { message_id: String(id), run_id: longRun || (coldHistory && id > 600) ? 'run-long' : `run-${Math.ceil(id / 2)}`, created_at: new Date(1791580000000 + id * 1000).toISOString() }
   })
   const requests = [], unknown = new Set()
   let failNext = false, delayed = false, release
@@ -65,8 +65,8 @@ async (page) => {
       const remaining = scoped && coldHistory ? newest - 600 : newest
       const data = Array.from({ length: Math.min(limit, remaining) }, (_, index) => item(newest - index))
       json = { data, last_id: data.at(-1)?.id || null, has_more: remaining > limit,
-        yuxi: { runs: [...new Set(data.map(item => item.yuxi.run_id))].map(id => ({ id, turn_id: id.replace('run-', 'turn-'), status: 'completed', artifacts: [] })) } }
-    } else if (path.endsWith('/turns/turn-long')) json = { id: completedTurn.id, status: completedTurn.status, yuxi: {
+        pisuan: { runs: [...new Set(data.map(item => item.pisuan.run_id))].map(id => ({ id, turn_id: id.replace('run-', 'turn-'), status: 'completed', artifacts: [] })) } }
+    } else if (path.endsWith('/turns/turn-long')) json = { id: completedTurn.id, status: completedTurn.status, pisuan: {
       current_run_id: completedTurn.current_run_id, result_run_id: completedTurn.result_run_id, output: [],
       runs: [{ id: 'run-long', turn_id: 'turn-long', status: 'completed', artifacts: [] }] } }
     else if (path === '/api/v1/agents/sessions') {
@@ -86,7 +86,7 @@ async (page) => {
     await route.fulfill({ json })
   })
   await page.setViewportSize({ width: 1440, height: 900 })
-  thread.yuxi.current_turn = completedTurn
+  thread.pisuan.current_turn = completedTurn
   await page.goto(`${origin}/agent/${threadId}`)
   try {
     await agentRequest.promise
@@ -96,7 +96,7 @@ async (page) => {
       '直接读取的标题应显示在工作区，且不新增侧栏条目')
     await page.getByText('历史消息 0950：', { exact: false }).waitFor()
     check(!await page.locator('.agent-view [contenteditable="true"]').isVisible(), '输入准备前出现可编辑的输入框')
-    await page.screenshot({ path: '/tmp/yuxi-history-detail-before-agent.png' })
+    await page.screenshot({ path: '/tmp/pisuan-history-detail-before-agent.png' })
   } finally {
     releaseAgent.resolve()
   }
@@ -132,7 +132,7 @@ async (page) => {
     check(await selectThread() === true, '重复刷新等待了输入准备')
     check(await page.getByText('历史消息 0950：', { exact: false }).isVisible(), 'Agent 详情在途遮住了历史')
     check(await page.locator('.agent-view [contenteditable="true"]').count() === 0, 'Agent 详情就绪前开放了输入')
-    await page.screenshot({ path: '/tmp/yuxi-history-agent-pending.png' })
+    await page.screenshot({ path: '/tmp/pisuan-history-agent-pending.png' })
   } finally {
     refreshAgent.resolve()
     await selection
@@ -141,7 +141,7 @@ async (page) => {
   await page.unroute(agentUrl)
   check(agentRequests === 1, `在途输入准备产生 ${agentRequests} 次 Agent 详情请求`)
   coldHistory = false
-  thread.yuxi.current_turn = null
+  thread.pisuan.current_turn = null
   failNext = true
   requests.length = 0
   await page.goto(`${origin}/agent/${threadId}`)
@@ -179,7 +179,7 @@ async (page) => {
   const anchor = chat.locator(`[data-history-key=${JSON.stringify(anchorKey)}]`)
   await chat.evaluate(el => { el.scrollTop = 0 })
   const movedTop = await anchor.evaluate(el => el.getBoundingClientRect().top)
-  await page.screenshot({ path: '/tmp/yuxi-history-loading.png' })
+  await page.screenshot({ path: '/tmp/pisuan-history-loading.png' })
   check(requests.length === 4, '在途追加产生重复请求')
   release()
   await page.getByText('历史消息 0351：', { exact: false }).waitFor()
@@ -188,7 +188,7 @@ async (page) => {
   const restoredTop = await anchor.evaluate(el => el.getBoundingClientRect().top)
   check(Math.abs(restoredTop - movedTop) < 2, `阅读位置偏移 ${restoredTop - movedTop}px`)
   check(requests.length === 6, `追加请求数 ${requests.length}`)
-  await page.screenshot({ path: '/tmp/yuxi-history-loaded.png' })
+  await page.screenshot({ path: '/tmp/pisuan-history-loaded.png' })
   failNext = true
   await chat.evaluate(el => { el.scrollTop = 400 })
   await page.getByRole('button', { name: '加载失败，点击重试', exact: true }).waitFor({ state: 'attached' })
@@ -196,7 +196,7 @@ async (page) => {
   await page.waitForTimeout(200)
   check(requests.length === 7, '失败后发生自动重试')
   await chat.evaluate(el => { el.scrollTop = 0 })
-  await page.screenshot({ path: '/tmp/yuxi-history-error.png' })
+  await page.screenshot({ path: '/tmp/pisuan-history-error.png' })
   await page.getByRole('button', { name: '加载失败，点击重试', exact: true }).click()
   await page.getByText('历史消息 0051：', { exact: false }).waitFor()
   await page.getByRole('button', { name: '加载更早消息', exact: true }).waitFor({ state: 'attached' })
@@ -208,7 +208,7 @@ async (page) => {
   await page.waitForFunction(() => !document.querySelector('.history-load-btn'))
   check(requests.length === 11, `末页没有停止读取: ${requests.length}`)
   await page.locator('.ant-message-notice').waitFor({ state: 'hidden' })
-  await page.screenshot({ path: '/tmp/yuxi-history-dark-768.png' })
+  await page.screenshot({ path: '/tmp/pisuan-history-dark-768.png' })
   const completedRequests = [...requests]
   longRun = true
   requests.length = 0
@@ -236,9 +236,9 @@ async (page) => {
   const inputId = 'accepted-input', turnId = 'accepted-turn', runId = 'accepted-run'
   const history = item(950)
   const human = { ...item(951), id: 'accepted-human', role: 'user', turn_id: turnId,
-    content: [{ type: 'input_text', text: '冻结输入内容' }], yuxi: { run_id: runId, input_id: inputId, message_id: 951, output_index: 0, created_at: '2026-10-16T00:10:00Z' } }
+    content: [{ type: 'input_text', text: '冻结输入内容' }], pisuan: { run_id: runId, input_id: inputId, message_id: 951, output_index: 0, created_at: '2026-10-16T00:10:00Z' } }
   const answer = { ...item(952), id: 'answer', role: 'assistant', turn_id: turnId, phase: 'final_answer',
-    content: [{ type: 'output_text', text: '唯一流的最终回答' }], yuxi: { run_id: runId, message_id: 952, output_index: 1, created_at: '2026-10-16T00:10:01Z' } }
+    content: [{ type: 'output_text', text: '唯一流的最终回答' }], pisuan: { run_id: runId, message_id: 952, output_index: 1, created_at: '2026-10-16T00:10:01Z' } }
   let sends = 0, receipts = 0, streams = 0, frozen, completed = false
   await page.route('**/api/**', async route => {
     const request = route.request()
@@ -264,16 +264,16 @@ async (page) => {
         { type: 'agent.session.turn.item.added', item: { ...answer, status: 'in_progress', content: [] } },
         { type: 'agent.session.turn.output_text.delta', item_id: answer.id, content_index: 0, delta: '唯一流的最终回答' },
         { type: 'agent.session.turn.item.done', item: answer },
-        { type: 'yuxi.session.turn.state', turn: { status: 'completed' }, yuxi: { run_id: runId, current_run_id: runId } }
-      ].map((event, index) => ({ ...event, event_id: `input-event-${index}`, session_id: threadId, turn_id: turnId, yuxi: { run_id: runId, ...event.yuxi } }))
+        { type: 'pisuan.session.turn.state', turn: { status: 'completed' }, pisuan: { run_id: runId, current_run_id: runId } }
+      ].map((event, index) => ({ ...event, event_id: `input-event-${index}`, session_id: threadId, turn_id: turnId, pisuan: { run_id: runId, ...event.pisuan } }))
       completed = true
       return route.fulfill({ contentType: 'text/event-stream', body: events.map(event => `data: ${JSON.stringify(event)}\n\n`).join('') })
     } else if (path.endsWith('/items') && completed) {
-      json = { data: [answer, human, history], has_more: false, last_id: history.id, yuxi: { runs: [] } }
+      json = { data: [answer, human, history], has_more: false, last_id: history.id, pisuan: { runs: [] } }
     } else if (path.endsWith(`/${threadId}`) || path.endsWith('/viewed')) {
-      json = { ...thread, yuxi: { ...thread.yuxi, current_turn: sends >= 2 ? { id: turnId, status: completed ? 'completed' : 'in_progress' } : null } }
+      json = { ...thread, pisuan: { ...thread.pisuan, current_turn: sends >= 2 ? { id: turnId, status: completed ? 'completed' : 'in_progress' } : null } }
     } else if (path.endsWith(`/turns/${turnId}`)) {
-      json = { id: turnId, status: completed ? 'completed' : 'in_progress', yuxi: { current_run_id: runId, result_run_id: runId, output: [human, answer], runs: [{ id: runId, turn_id: turnId, status: 'completed', artifacts: [] }] } }
+      json = { id: turnId, status: completed ? 'completed' : 'in_progress', pisuan: { current_run_id: runId, result_run_id: runId, output: [human, answer], runs: [{ id: runId, turn_id: turnId, status: 'completed', artifacts: [] }] } }
     } else if (path.endsWith(`/runs/${runId}`)) {
       json = { id: runId, turn_id: turnId, status: 'completed', output: [answer] }
     } else if (path.endsWith('/references')) {
@@ -314,13 +314,13 @@ async (page) => {
   await page.route(`**/api/v1/agents/sessions/${threadId}/events`, route => {
     if (route.request().method() !== 'POST') return route.fallback()
     const [event] = route.request().postDataJSON().events
-    if (event.type === 'yuxi.session.input.continue') {
+    if (event.type === 'pisuan.session.input.continue') {
       missingQueueControl++
       return route.fulfill({ status: 409, json: { detail: {
         code: 'session_workdir_unavailable', message: '对话的工作目录已不存在或不可访问'
       } } })
     }
-    if (event.type === 'agent.session.input.cancel' && event.yuxi.expected_run_id === runId) {
+    if (event.type === 'agent.session.input.cancel' && event.pisuan.expected_run_id === runId) {
       stopRequests++
       return route.fulfill({ status: 202, json: { status: 'accepted', run_id: runId, turn_id: turnId } })
     }

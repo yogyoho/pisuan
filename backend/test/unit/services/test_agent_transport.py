@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-import yuxi.modules.agents.services.transport as transport
+import pisuan.modules.agents.services.transport as transport
 
 
 class _FakeStreamRedis:
@@ -84,15 +84,15 @@ async def test_run_stream_event_roundtrip(monkeypatch: pytest.MonkeyPatch):
         "delta": "text",
         "session_id": "child-thread",
         "turn_id": "child-turn",
-        "yuxi": {"run_id": run_id},
+        "pisuan": {"run_id": run_id},
     }
     second = {
-        "type": "yuxi.session.run.settled",
+        "type": "pisuan.session.run.settled",
         "event_id": "logical-2",
         "status": "completed",
         "session_id": "child-thread",
         "turn_id": "child-turn",
-        "yuxi": {"run_id": run_id},
+        "pisuan": {"run_id": run_id},
     }
     seq1, seq2 = await transport.append_run_stream_events(run_id, [first, second])
     assert seq1 < seq2
@@ -109,7 +109,7 @@ async def test_run_stream_event_roundtrip(monkeypatch: pytest.MonkeyPatch):
     ("fields", "error"),
     [
         ({"event_type": "custom", "payload": "not-json", "ts": "1700000000000"}, "Redis 事件格式版本不兼容"),
-        ({"version": "2", "event": '{"yuxi":{"run_id":"another-run"}}'}, "Redis 事件 Run 归属不一致"),
+        ({"version": "2", "event": '{"pisuan":{"run_id":"another-run"}}'}, "Redis 事件 Run 归属不一致"),
     ],
 )
 async def test_run_stream_event_decoder_rejects_incompatible_rows(monkeypatch: pytest.MonkeyPatch, fields, error):

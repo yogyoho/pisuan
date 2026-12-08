@@ -51,7 +51,7 @@ async originalPage => {
         await page.locator(`#${id} ${selector}`).waitFor()
       }
       await page.setViewportSize({ width: 1024, height: 768 })
-      await page.screenshot({ path: `/tmp/yuxi-renderer-sharing-${failure ? 'failure' : 'success'}.png` })
+      await page.screenshot({ path: `/tmp/pisuan-renderer-sharing-${failure ? 'failure' : 'success'}.png` })
       results.push({ failure, bothEntrypoints: true, loadingCard: true, mentionIcon: true, unknownTool: true })
     } finally {
       release()

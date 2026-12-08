@@ -7,9 +7,9 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.modules.extensions.mcp.models import MCPServer
-from yuxi.modules.extensions.mcp.service import ensure_builtin_mcp_servers_in_db, get_mcp_tools, is_builtin_mcp_server
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.modules.extensions.mcp.models import MCPServer
+from pisuan.modules.extensions.mcp.service import ensure_builtin_mcp_servers_in_db, get_mcp_tools, is_builtin_mcp_server
 
 pytestmark = pytest.mark.e2e
 
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.e2e
 @pytest_asyncio.fixture
 async def current_loop_pg_manager():
     """让全局 PostgreSQL 引擎绑定到当前测试事件循环。"""
-    from yuxi.infrastructure.postgres.models import load_models
+    from pisuan.infrastructure.postgres.models import load_models
 
     load_models()
     if pg_manager.async_engine is not None:

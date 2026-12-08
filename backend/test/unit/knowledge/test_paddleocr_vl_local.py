@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from PIL import Image
 
-import yuxi.infrastructure.document_parsing.engines.paddleocr_vl_local as mod
-from yuxi.infrastructure.document_parsing.engines.paddleocr_vl_local import (
+import pisuan.infrastructure.document_parsing.engines.paddleocr_vl_local as mod
+from pisuan.infrastructure.document_parsing.engines.paddleocr_vl_local import (
     PaddleOCRVLLocalParser,
     _convert_table_markers,
 )

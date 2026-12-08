@@ -1,12 +1,12 @@
 import sys
 
 
-def test_import_yuxi_does_not_eagerly_import_knowledge(monkeypatch):
+def test_import_pisuan_does_not_eagerly_import_knowledge(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
-    monkeypatch.delitem(sys.modules, "yuxi", raising=False)
-    monkeypatch.delitem(sys.modules, "yuxi.modules.knowledge", raising=False)
+    monkeypatch.delitem(sys.modules, "pisuan", raising=False)
+    monkeypatch.delitem(sys.modules, "pisuan.modules.knowledge", raising=False)
 
-    import yuxi
+    import pisuan
 
-    assert yuxi.get_version() == yuxi.__version__
-    assert "yuxi.modules.knowledge" not in sys.modules
+    assert pisuan.get_version() == pisuan.__version__
+    assert "pisuan.modules.knowledge" not in sys.modules

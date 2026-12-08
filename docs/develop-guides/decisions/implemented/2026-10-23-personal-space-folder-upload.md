@@ -2,11 +2,11 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/workspace/services/files.py
+Owner：backend/pisuan/modules/workspace/services/files.py
 
 ## 问题
 
-事实：改动前的个人空间上传入口只接受普通多选文件；前端输入框没有 `webkitdirectory`，API 只发送 `parent_path + files`，服务层用 `Path(file.filename).name` 把客户端文件名压成单段并拒绝同批重名（`frontend/src/pages/WorkspaceView.vue`、`frontend/src/apis/workspace_api.js`、`backend/yuxi/modules/workspace/services/files.py`，HEAD 版本）。知识库在 `462bb204` 单独实现了目录上传，通过 `webkitRelativePath` 和 `source_paths` 保留层级；个人空间没有跟进。仓库中没有找到个人空间文件夹上传的既决或否决记录。推断：个人空间未跟进知识库的目录上传，是两套上传链路造成的能力缺口，而不是已记录的技术限制。
+事实：改动前的个人空间上传入口只接受普通多选文件；前端输入框没有 `webkitdirectory`，API 只发送 `parent_path + files`，服务层用 `Path(file.filename).name` 把客户端文件名压成单段并拒绝同批重名（`frontend/src/pages/WorkspaceView.vue`、`frontend/src/apis/workspace_api.js`、`backend/pisuan/modules/workspace/services/files.py`，HEAD 版本）。知识库在 `462bb204` 单独实现了目录上传，通过 `webkitRelativePath` 和 `source_paths` 保留层级；个人空间没有跟进。仓库中没有找到个人空间文件夹上传的既决或否决记录。推断：个人空间未跟进知识库的目录上传，是两套上传链路造成的能力缺口，而不是已记录的技术限制。
 
 ## 决策
 
@@ -48,7 +48,7 @@ Owner：backend/yuxi/modules/workspace/services/files.py
 - Passed：真实 HTTP integration 30 项。除了既有路径、冲突和权限边界，根目录列表明确验证上传产物是目录，51 文件分两请求后回读完整文件集合和每份字节；中文与前导空白名称能继续浏览并下载；不合法名称及同批祖先冲突不留下目录。
 - Passed：前端定向测试 30 项，包含原始相对路径、数量/字节切批、菜单语义、真实 FormData 字段/文件顺序/Blob 字节与普通上传兼容。前导空白回归在修复前失败，修复后通过。
 - Passed：Chromium 真实页面选择目录，53 文件按 50 + 3 两批请求上传。根目录在列表中显示为文件夹，51 个子目录中的同名文件、根文件与隐藏文件共 53 份下载字节全部匹配；进入嵌套目录可见对应文件。空目录不上传。另一组 51 文件的末批目标预先存在时，真实页面显示已上传 50 个文件、第 2/2 批失败；回读前批 50 份字节匹配，冲突文件保留原字节。前导空白名称可下载，尾随空白名称显示具体拒绝原因。
-- Passed：前端全量 unit 803 项、`pnpm run lint:check` 和 `pnpm run build`；后端全量 `pytest test/unit -m "not slow" -q` 3100 passed、107 skipped；`yuxi` 全目录 Ruff check/format/import 排序；工程契约检查及其 66 项单测、docs build 和 `git diff --check`。
+- Passed：前端全量 unit 803 项、`pnpm run lint:check` 和 `pnpm run build`；后端全量 `pytest test/unit -m "not slow" -q` 3100 passed、107 skipped；`pisuan` 全目录 Ruff check/format/import 排序；工程契约检查及其 66 项单测、docs build 和 `git diff --check`。
 - Inspected：Compose 的 API 命令不带 `--reload`。运行中的旧路由曾不声明 `relative_paths`，实际上传产物是根下的散落文件；重启开发 API 后 OpenAPI 声明该字段，同一文件夹能保留根与嵌套目录。此验证直接读取协议及目录结果，不能用单元测试替代。
 - Not run：真实 100 MB 单文件 HTTP、非 Chromium 浏览器、客户端符号链接展开、真实 OS 空目录选择是否触发 `change`。自带 nginx 的 20M 上限仍由部署配置拥有；未重新执行入口大文件探针。
 

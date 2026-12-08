@@ -2,17 +2,17 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/extensions/plugins/abridge/service.py
+Owner：backend/pisuan/modules/extensions/plugins/abridge/service.py
 
 ## 问题
 
-用户需要用 Yuxi 账户连接个人 aBridge 设备，并直接阅读工具结果。共享管理员凭证不能表达个人权限；另建账户、复制 Agent Key 会割裂登录、设置与执行。
+用户需要用 Pisuan 账户连接个人 aBridge 设备，并直接阅读工具结果。共享管理员凭证不能表达个人权限；另建账户、复制 Agent Key 会割裂登录、设置与执行。
 
 ## 决策
 
 ### 实现方案
 
-aBridge 使用 [Yuxi OIDC Provider](2026-11-14-oidc-provider.md) 登录，按 issuer 与稳定 sub 建立身份，不按同名账户合并。首次统一登录创建默认访问本人全部设备及全部能力的平台连接，用户可在连接设置中收窄。重复登录不恢复撤销或重置已保存策略。显式重新授权创建新的默认全部授权连接。设置页和部署文档说明该默认值。
+aBridge 使用 [Pisuan OIDC Provider](2026-11-14-oidc-provider.md) 登录，按 issuer 与稳定 sub 建立身份，不按同名账户合并。首次统一登录创建默认访问本人全部设备及全部能力的平台连接，用户可在连接设置中收窄。重复登录不恢复撤销或重置已保存策略。显式重新授权创建新的默认全部授权连接。设置页和部署文档说明该默认值。
 
 aBridge 能力发现同时要求 OIDC 已启用、有效实例地址和公开来源；地址沿用 Options 的数据库覆盖与环境回退，仅开启通用 OIDC 不会启用设备连接器。Extensions 适配器拥有设备读取与 MCP 认证装配：每次出站确认运行用户，在设备适配模块中复用 Identity 的有效用户校验与签名，签发最多一分钟的平台委托；aBridge 校验用途、签名、issuer、audience 和有效期，再与本地设备策略取交集。登录 ID Token 不用于设备执行，个人连接表不保存长期凭据，通用 MCP 不解释设备协议。
 
@@ -32,13 +32,13 @@ session 的 [回执解析](https://github.com/xerrors/Yuxi/blob/main/frontend/sr
 
 ## 替代方案
 
-- 个人静态 Agent Key 或 Device Flow 不能同时解决账户来源与统一登录；直接复用 Yuxi 登录 JWT 会扩大凭据用途。
-- 仅使用外部 IdP 不能覆盖 Yuxi 本地账户；自动同名合并会混淆身份。默认空授权需要修改外部服务，采用其发布版本的默认全部授权并明确告知用户，避免 Yuxi 维护平行权限逻辑。
+- 个人静态 Agent Key 或 Device Flow 不能同时解决账户来源与统一登录；直接复用 Pisuan 登录 JWT 会扩大凭据用途。
+- 仅使用外部 IdP 不能覆盖 Pisuan 本地账户；自动同名合并会混淆身份。默认空授权需要修改外部服务，采用其发布版本的默认全部授权并明确告知用户，避免 Pisuan 维护平行权限逻辑。
 - 通用 JSON 难以阅读工具结果；逐工具建组件会重复协议解析；复用工作区文件渲染器会混淆设备路径归属，因此扩展单一 aBridge 渲染器。
 
 ## 后果
 
-Yuxi 成为身份信任根，签发能力失陷可冒充用户；设备授权、暂停与撤销仍由 aBridge 拥有。已签发委托最多继续有效一分钟，退出浏览器不等于取消设备任务。issuer/sub 变化会产生不同身份，既有本地账户与设备不自动迁移。图标与结果展示不新增设备操作或权限，原始回执保留核对入口。
+Pisuan 成为身份信任根，签发能力失陷可冒充用户；设备授权、暂停与撤销仍由 aBridge 拥有。已签发委托最多继续有效一分钟，退出浏览器不等于取消设备任务。issuer/sub 变化会产生不同身份，既有本地账户与设备不自动迁移。图标与结果展示不新增设备操作或权限，原始回执保留核对入口。
 
 ## 验证
 

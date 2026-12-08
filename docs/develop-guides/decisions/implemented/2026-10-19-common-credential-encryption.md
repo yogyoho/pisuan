@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/infrastructure/crypto.py
+Owner：backend/pisuan/infrastructure/crypto.py
 
 ## 问题
 
@@ -12,7 +12,7 @@ MCP 为持久凭据单独引入加密密钥和完整回调 URL 配置。加密�
 
 ### 实现方案
 
-`YUXI_ENCRYPTION_KEY` 替换 MCP 专用密钥，由 infrastructure 中的单个函数读取 Fernet 密钥，MCP 拥有凭据载荷及领域错误语义。公开站点来源由 `runtime_settings` 读取 `YUXI_PUBLIC_URL`，只允许无路径、query、fragment 和用户信息的 HTTP(S) 来源；MCP 拼接代码固定的回调路径后执行已有 HTTPS/实验来源检查。不引入密钥注册、派生、轮换或兼容回退机制，不改动 JWT、API Key、OIDC 登录与实验 HTTP 白名单。
+`PISUAN_ENCRYPTION_KEY` 替换 MCP 专用密钥，由 infrastructure 中的单个函数读取 Fernet 密钥，MCP 拥有凭据载荷及领域错误语义。公开站点来源由 `runtime_settings` 读取 `PISUAN_PUBLIC_URL`，只允许无路径、query、fragment 和用户信息的 HTTP(S) 来源；MCP 拼接代码固定的回调路径后执行已有 HTTPS/实验来源检查。不引入密钥注册、派生、轮换或兼容回退机制，不改动 JWT、API Key、OIDC 登录与实验 HTTP 白名单。
 
 ## 替代方案
 

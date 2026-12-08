@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/services/execution.py
+Owner：backend/pisuan/modules/agents/services/execution.py
 
 ## 问题
 
@@ -31,7 +31,7 @@ HTTP 与 SSE 调用方不再收到 `agent_state.files`。前端文件候选与�
 
 - `docker compose exec -T api uv run --no-sync pytest test/unit/services/test_checkpoint_state_reader.py test/unit/services/test_chat_service_langfuse_stream.py -q`：Passed，37 passed；非空旧字段不会出现在 HTTP 投影和实时/最终状态 chunk。
 - `docker compose exec -T api uv run --no-sync pytest test/integration/api/test_checkpoint_state_view.py -q`：Passed，1 passed；真实 PostgreSQL/HTTP 的空状态与保存状态均只返回保留字段。
-- `docker compose exec -T api uv run --group test --no-sync pytest test/unit -m 'not slow' -q`：Passed，2388 passed、55 skipped；跳过项依赖容器未挂载的仓库配置。默认同步命令在构建 editable package 时因 `yuxi.egg-info` 权限失败，使用容器现有依赖运行。
+- `docker compose exec -T api uv run --group test --no-sync pytest test/unit -m 'not slow' -q`：Passed，2388 passed、55 skipped；跳过项依赖容器未挂载的仓库配置。默认同步命令在构建 editable package 时因 `pisuan.egg-info` 权限失败，使用容器现有依赖运行。
 - `docker compose exec -T frontend pnpm run lint:check`、`docker compose exec -T frontend pnpm run test:unit`、`docker compose exec -T frontend pnpm run build`：Passed，386 个前端测试通过；附件候选保留元数据、按路径去重并响应附件更新。
 - `playwright-cli -s=agent-files-removal run-code --filename=/tmp/agent-files-browser.js`：Passed；真实上传并确认测试附件，读取 HTTP 状态没有文件镜像，DOM 的附件列表与文件提及候选保留测试附件。截图仅包含测试文件候选，测试资源已清理。
 - `python3 scripts/verify_engineering_contracts.py`、`python3 -m unittest scripts.test_verify_engineering_contracts`、`cd docs && pnpm run build`、`git diff --check`：Passed。

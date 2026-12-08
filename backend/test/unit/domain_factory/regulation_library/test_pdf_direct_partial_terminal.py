@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-import yuxi.modules.domain_factory.regulation_library.pdf_direct_worker as worker
-from yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction import (
+import pisuan.modules.domain_factory.regulation_library.pdf_direct_worker as worker
+from pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction import (
     DirectClauseCandidate,
     DirectExtractReport,
     DirectTableCandidate,
@@ -81,7 +81,7 @@ def test_terminal_status_partial_with_only_clauses():
 @pytest.mark.asyncio
 async def test_extract_pdf_file_isolates_per_page_failure(monkeypatch, tmp_path):
     """单页抽取失败只跳过该页并记录 failed_pages/errors,其余页照常产出。"""
-    import yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
+    import pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
 
     async def fake_download(file_id, *, target_dir, doc_code=None):
         target_dir.mkdir(parents=True, exist_ok=True)

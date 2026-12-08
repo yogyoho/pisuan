@@ -1,6 +1,6 @@
 # 飞书知识库授权与检索阅读接入调研
 
-调研日期：2026-10-16。本文面向 Yuxi 集成开发者，属于外部能力与配置的调研材料。前置知识是飞书应用、OAuth 和知识空间。目标是厘清授权粒度、检索与阅读边界，并核对 WeKnora 的实现。本文不声明飞书连接器已在 Yuxi 实现，不保存账号、租户标识、应用凭据或文档内容。
+调研日期：2026-10-16。本文面向 Pisuan 集成开发者，属于外部能力与配置的调研材料。前置知识是飞书应用、OAuth 和知识空间。目标是厘清授权粒度、检索与阅读边界，并核对 WeKnora 的实现。本文不声明飞书连接器已在 Pisuan 实现，不保存账号、租户标识、应用凭据或文档内容。
 
 本页保留接入前的调查和建议，后续实现采用管理员配置用户 token 的共享连接，当前行为见[飞书只读连接器决定](../decisions/implemented/2026-10-16-feishu-readonly-connector.md)。下文“尚未实现”和“未取得用户 token”限定于本次调研。这不表示当前产品没有飞书连接能力。
 
@@ -12,12 +12,12 @@ API 权限（scope）、实际调用身份和资源访问权共同限制结果�
 
 | 调用身份 | 资源范围由谁决定 | 适合的使用方式 |
 | --- | --- | --- |
-| `user_access_token` | 授权用户原有的可读写范围，并受其实际授予的 scope 限制 | 每个 Yuxi 用户绑定自己的飞书账号，在线检索和阅读 |
+| `user_access_token` | 授权用户原有的可读写范围，并受其实际授予的 scope 限制 | 每个 Pisuan 用户绑定自己的飞书账号，在线检索和阅读 |
 | `tenant_access_token` | 应用身份拥有的资源权限，知识空间或节点需给应用授权 | 无人值守同步明确授权给应用的共享资料 |
 
 上表依据[访问凭证说明](https://open.feishu.cn/document/server-docs/api-call-guide/calling-process/get-access-token)和[OAuth 用户令牌接口](https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/authentication-management/access-token/get-user-access-token-v3)。用户授权是代理该用户使用能力。它不是把该用户的全部组织角色复制给应用身份。按 `space_id` 或 `node_id` 缩小搜索范围属于调用参数约束。它本身不会把用户 OAuth 凭证的其他访问能力撤销。
 
-“给外部系统接入”与“将内容公开到企业外”需要分别判断。Yuxi 作为服务端，可以持有本企业应用和用户授予的凭证调用 API。目标文档不需要因此改为互联网公开。若要分享给其他企业的成员，则文档、知识库、企业三层策略均可能限制对外分享。公开链接也不能代替 API 所需凭证及权限。[云文档权限常见问题](https://www.feishu.cn/hc/zh-CN/articles/360044508113-%E4%BA%91%E6%96%87%E6%A1%A3%E6%9D%83%E9%99%90%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)、[知识库权限说明](https://open.feishu.cn/document/uAjLw4CM/ugTN1YjL4UTN24CO1UjN/trouble-shooting/how-to-add-permissions-to-app)
+“给外部系统接入”与“将内容公开到企业外”需要分别判断。Pisuan 作为服务端，可以持有本企业应用和用户授予的凭证调用 API。目标文档不需要因此改为互联网公开。若要分享给其他企业的成员，则文档、知识库、企业三层策略均可能限制对外分享。公开链接也不能代替 API 所需凭证及权限。[云文档权限常见问题](https://www.feishu.cn/hc/zh-CN/articles/360044508113-%E4%BA%91%E6%96%87%E6%A1%A3%E6%9D%83%E9%99%90%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98)、[知识库权限说明](https://open.feishu.cn/document/uAjLw4CM/ugTN1YjL4UTN24CO1UjN/trouble-shooting/how-to-add-permissions-to-app)
 
 企业自建应用的常规发布和使用范围是同一企业；面向多个企业分发的官方路径是商店应用，由各企业安装并审核权限。不能据此推断“个人企业中创建一个应用，经任意公司的员工登录就能读取所有公司知识库”。跨企业外部协作、应用安装和 API 可见性要结合目标企业策略实测。[应用类型与开发流程](https://open.feishu.cn/document/home/introduction-to-custom-app-development/self-built-application-development-process)、[商店应用权限审核](https://open.feishu.cn/document/ukTMukTMukTM/uQjN3QjL0YzN04CN2cDN)
 
@@ -46,13 +46,13 @@ Wiki 可挂载新版文档、旧版文档、电子表格、多维表格、文件
 | 配置类别 | 基本版本所需内容 | 处理位置 |
 | --- | --- | --- |
 | 应用凭据 | App ID、App Secret；所在飞书/Lark 区域 | 服务端密钥配置；不写研究报告或代码仓库 |
-| OAuth 回调 | 开发和部署入口所用回调必须与飞书安全设置一致 | 身份模块负责发起授权、校验 state 和绑定 Yuxi 用户 |
+| OAuth 回调 | 开发和部署入口所用回调必须与飞书安全设置一致 | 身份模块负责发起授权、校验 state 和绑定 Pisuan 用户 |
 | 只读 scope | 已有 `search:docs:read`；Wiki 检索及节点读取补 `wiki:wiki:readonly`；docx 正文补 `docx:document:readonly` | 飞书应用的用户身份权限，用户授权时请求相同 scope |
 | 持续访问 | `offline_access`、token 有效期、单次使用的 refresh token 轮换 | 服务端用户凭证存储；撤销或过期应重新授权 |
 | 检索边界 | 目标 `space_id`；需要节点子树限制时加 `node_id` | 知识库连接配置；不把检索参数误写成飞书 OAuth 资源授权 |
 | 应用身份方案 | 应用机器人或 open_id，以及知识空间/节点 ACL | 仅在选择无人值守应用身份时配置；在线用户身份方案无须借用管理员 token |
 
-scope 和接口对应关系见上一节；回调与用户授权边界见[授权码说明](https://open.feishu.cn/document/common-capabilities/sso/api/obtain-oauth-code)。表中 Yuxi 职责是接入建议，尚未实现。
+scope 和接口对应关系见上一节；回调与用户授权边界见[授权码说明](https://open.feishu.cn/document/common-capabilities/sso/api/obtain-oauth-code)。表中 Pisuan 职责是接入建议，尚未实现。
 
 已使用用户现有登录会话只读核查 Yuxi-Dev 开发者后台：App ID 可见；App Secret 被界面遮蔽，未揭示或导出。当前权限配置中可见用户身份 `search:docs:read`、应用身份 `tenant:tenant:readonly`，界面状态均为 Added。后者用于租户信息读取。它不构成知识文档授权。安全设置已配置开发 OAuth 回调，实际地址未写入材料，需与最终使用入口核对。版本页面有 `1.0.1 Released`。应用顶部同时显示 Pending release，因此必须区分已发布版本与待发布的配置，不能把待发布权限当作线上生效证据。
 
@@ -70,11 +70,11 @@ WeKnora 的飞书 Wiki 连接器要求 `app_id` 和 `app_secret`，通过 `/auth
 
 其正文抓取默认将 doc/docx 异步导出为 docx，sheet/bitable 导出为 xlsx，普通文件下载原文件后交给本地解析。docx 可切换 `FEISHU_DOCX_PARSE_MODE=blocks`，通过 blocks 转 Markdown 并处理附件；API 失败或转换为空时回退导出。该模式服务于同步摄取，复杂度超出基本在线阅读所需。[Wiki 抓取实现](https://github.com/Tencent/WeKnora/blob/main/internal/datasource/connector/feishu/wiki/connector.go)、[共享正文抓取](https://github.com/Tencent/WeKnora/blob/main/internal/datasource/connector/feishu/core/shared.go)、[官方数据源说明](https://github.com/Tencent/WeKnora/blob/main/website-docs/03-features/10-datasource.md)、[官方飞书云盘说明](https://github.com/Tencent/WeKnora/blob/main/website-docs/03-features/24-feishu-drive.md)
 
-可参考它的资源树选择、Wiki token 解析、分页、token 缓存和按类型抓取。首个在线检索阅读版本只需复用边界处理经验。它无须引入同步调度与本地索引。若后续采用应用身份同步，飞书中原有的每个终端用户 ACL 不能靠一个共享应用 token 自动保留，Yuxi 必须定义导入后的访问范围与撤权语义。此处为基于身份模型的接入风险判断。它并非对 WeKnora 完整权限系统的审计结论。
+可参考它的资源树选择、Wiki token 解析、分页、token 缓存和按类型抓取。首个在线检索阅读版本只需复用边界处理经验。它无须引入同步调度与本地索引。若后续采用应用身份同步，飞书中原有的每个终端用户 ACL 不能靠一个共享应用 token 自动保留，Pisuan 必须定义导入后的访问范围与撤权语义。此处为基于身份模型的接入风险判断。它并非对 WeKnora 完整权限系统的审计结论。
 
-## 对 Yuxi 的接入判断与待验证项
+## 对 Pisuan 的接入判断与待验证项
 
-现有 [DifyKB](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/knowledge/implementations/dify.py) 提供外部只读检索的配置与请求模式，但 Dify 的分块和分数契约不能直接复制给飞书文档搜索。飞书用户凭据须归属于绑定的 Yuxi 用户。不能把本次登录用户的 token 保存为所有 Yuxi 用户共享的知识库访问凭证。首个实现可沿用现有知识库检索与阅读入口，在线调用用户身份搜索，并对 docx 提供纯文本阅读。
+现有 [DifyKB](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/knowledge/implementations/dify.py) 提供外部只读检索的配置与请求模式，但 Dify 的分块和分数契约不能直接复制给飞书文档搜索。飞书用户凭据须归属于绑定的 Yuxi 用户。不能把本次登录用户的 token 保存为所有 Yuxi 用户共享的知识库访问凭证。首个实现可沿用现有知识库检索与阅读入口，在线调用用户身份搜索，并对 docx 提供纯文本阅读。
 
 实现前需确认：选用全云文档搜索还是限定空间的 Wiki 搜索；目标用户完成最小 scope 授权；真实请求验证官方 Wiki v2 URL；读取时重新检查当前用户与空间边界；撤销用户授权或资源权限后明确拒绝。最小验收应覆盖目标空间内可读 docx 搜索并读取正文，以及空间外、无阅读权、token 失效、非 docx 类型、限频和分页结果。当前这些 API 验证均为 Not run，原因是尚未取得用户 token。
 

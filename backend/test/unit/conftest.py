@@ -5,8 +5,8 @@ from itertools import count
 import pytest
 from sqlalchemy import event
 
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.infrastructure.postgres.models import load_models
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.infrastructure.postgres.models import load_models
 
 load_models()
 
@@ -15,7 +15,7 @@ load_models()
 def isolated_user_data(tmp_path_factory):
     """单测的文件副作用与用量标记只存放在 pytest 临时目录。"""
     with pytest.MonkeyPatch.context() as env:
-        env.setenv("YUXI_USER_DATA_DIR", str(tmp_path_factory.mktemp("user-data")))
+        env.setenv("PISUAN_USER_DATA_DIR", str(tmp_path_factory.mktemp("user-data")))
         yield
 
 

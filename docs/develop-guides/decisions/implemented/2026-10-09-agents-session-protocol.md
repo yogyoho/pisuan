@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/api/routers/public_v1/agents/threads.py
+Owner：backend/pisuan/api/routers/public_v1/agents/threads.py
 
 ## 问题
 
@@ -12,13 +12,13 @@ Owner：backend/yuxi/api/routers/public_v1/agents/threads.py
 
 资源结构、更新方法、列表 cursor 和客户端消费由[公开资源决定](2026-10-09-agents-resource-contract.md)部分取代；本记录继续拥有 Session 路径、初始输入、持久 Items 与长期 SSE 的核心子集边界。当前公开行为以[API 参考](../../../advanced/agents-public-api.md)和后续决定为准。
 
-公开资源使用 Session，ID 沿用 Thread UUID。HTTP 实现 OpenAI Agents 核心会话契约的显式子集：创建与详情返回 `agent.session`，支持字符串初始输入、普通消息和取消事件、持久 Session Items 及 SSE。FIFO、Input/Run、等待点和协作树属于 Yuxi 扩展。当前维护入口见[维护索引](../../agents-api-alignment-plan.md)，客户端限制由[公开 API 参考](../../../advanced/agents-public-api.md)维护。
+公开资源使用 Session，ID 沿用 Thread UUID。HTTP 实现 OpenAI Agents 核心会话契约的显式子集：创建与详情返回 `agent.session`，支持字符串初始输入、普通消息和取消事件、持久 Session Items 及 SSE。FIFO、Input/Run、等待点和协作树属于 Pisuan 扩展。当前维护入口见[维护索引](../../agents-api-alignment-plan.md)，客户端限制由[公开 API 参考](../../../advanced/agents-public-api.md)维护。
 
 ### 实现方案
 
-[Public Session 适配层](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/api/routers/public_v1/agents/threads.py)拥有请求、响应、HTTP 状态码和 OpenAPI。创建返回 201，事件持久接收返回 202；会话核心字段与 `yuxi` 业务快照分开装配。Web、CLI 与 Demo 在各自 HTTP 边界读取新契约，内部 Thread、Turn 和 Run 名称继续表达业务归属。现有 CLI 决定的公开入口由本记录部分取代，见[CLI 决定](2026-10-01-npm-cli-public-v1.md)。
+[Public Session 适配层](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/api/routers/public_v1/agents/threads.py)拥有请求、响应、HTTP 状态码和 OpenAPI。创建返回 201，事件持久接收返回 202；会话核心字段与 `yuxi` 业务快照分开装配。Web、CLI 与 Demo 在各自 HTTP 边界读取新契约，内部 Thread、Turn 和 Run 名称继续表达业务归属。现有 CLI 决定的公开入口由本记录部分取代，见[CLI 决定](2026-10-01-npm-cli-public-v1.md)。
 
-[公开 Items 投影](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/services/public_items.py)复用实时事件与历史查询的同一登记结果；repository 使用用户、APP 与 Session 作用域查询。Session Items 的 `after` 只定位该授权会话的公开 item。请求边界校验输入长度与图片，响应内容块允许多块文本合并后的持久正文及执行中的空工具结果。
+[公开 Items 投影](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/services/public_items.py)复用实时事件与历史查询的同一登记结果；repository 使用用户、APP 与 Session 作用域查询。Session Items 的 `after` 只定位该授权会话的公开 item。请求边界校验输入长度与图片，响应内容块允许多块文本合并后的持久正文及执行中的空工具结果。
 
 agents services/repositories 继续拥有权限、持久输入、回执、FIFO、执行状态和结果归属。适配层不改变事务提交与 worker 投递顺序，也不根据模型文本结束或相邻 Run 推断结果。SSE 是长期订阅；客户端以目标 Turn 的整轮终态回读明确结果并主动关闭连接。创建流先发送 `agent.session.created`。无旧路径 alias、数据库迁移或新增依赖。
 
@@ -52,7 +52,7 @@ agents services/repositories 继续拥有权限、持久输入、回执、FIFO�
 | 真实前端浏览器与 HTTP / PostgreSQL 回读 | Session 创建、详情适配、真实聊天路由 DOM 与归档通过；仅清理该测试 Session |
 | CLI `npm run typecheck`、`npm test`、`npm run pack:check` | Passed；10 tests passed；pack 为 dry run |
 | Demo `npm test`、`npm run lint`、`npm run build`、`npm run test:browser` | Passed；13 unit 与 15 browser passed（浏览器测试使用 mock HTTP） |
-| `uvx ruff check backend/yuxi` 与修改的公开适配层格式检查 | Passed |
+| `uvx ruff check backend/pisuan` 与修改的公开适配层格式检查 | Passed |
 | Swagger 实际页面 | 创建 201、JSON/SSE 类型、响应模型、幂等字段和长期连接说明可见 |
 | 文档相对链接、`cd docs && pnpm run build`、`git diff --check` | Passed |
 
@@ -64,4 +64,4 @@ E2E 实际命令为 `docker compose exec -T api uv run --no-sync pytest test/e2e
 
 并行提问与协作等待的取消专项由[配置及取消决定](2026-10-09-agents-session-lifecycle.md)拥有；原图清理保留完成结果与业务增量，并支持提交后崩溃恢复。该专项的真实 checkpoint、worker 与负向证据独立于本记录的协议核心子集验收。
 
-标准 `uv run --group test` 在当前容器的 editable package 构建阶段因 `yuxi.egg-info` 写权限失败；测试使用容器既有依赖的 `--no-sync` 执行。真实外部模型、官方 SDK、长历史容量及生产 nginx 部署为 Not run。
+标准 `uv run --group test` 在当前容器的 editable package 构建阶段因 `pisuan.egg-info` 写权限失败；测试使用容器既有依赖的 `--no-sync` 执行。真实外部模型、官方 SDK、长历史容量及生产 nginx 部署为 Not run。

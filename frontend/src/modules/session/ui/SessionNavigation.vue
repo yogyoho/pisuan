@@ -45,14 +45,14 @@ const isAgentView = computed(() => ['AgentComp', 'AgentCompWithThreadId'].includ
 const activeSessionThreadId = computed(() =>
   isAgentView.value ? route.params.thread_id || null : null
 )
-const productName = computed(() => infoStore.branding.name || 'Yuxi')
+const productName = computed(() => infoStore.branding.name || 'Pisuan')
 const visible = computed(() =>
   props.panel ? props.active && (sessionsPinned.value || sessionPeekOpen.value) : props.visible
 )
 /** 侧栏与搜索只列顶层且未归档的会话；归档会话仍可经 URL 打开。 */
 const visibleThreads = computed(() =>
   hasLoadedThreads.value
-    ? threads.value.filter((thread) => !thread.yuxi?.parent_session_id && !thread.yuxi?.archived)
+    ? threads.value.filter((thread) => !thread.pisuan?.parent_session_id && !thread.pisuan?.archived)
     : []
 )
 const chatsLoading = computed(() => !hasLoadedThreads.value && !threadsLoadError.value)
@@ -258,7 +258,7 @@ const handleTogglePinChat = async (threadId) => {
   if (!thread) return
   const state = runtime.peekThreadState(threadId)
   try {
-    const detail = await chatThreadsStore.updateThread(threadId, null, !thread.yuxi.is_pinned)
+    const detail = await chatThreadsStore.updateThread(threadId, null, !thread.pisuan.is_pinned)
     if (state) runtime.applyThreadDetail(threadId, detail, state)
     await chatThreadsStore.loadThreads()
   } catch (error) {
@@ -297,7 +297,7 @@ const handleDeleteProject = async (projectId) => {
     projectsStore.removeProject(projectId)
     const routedThreadId = route.params.thread_id
     if (removedThreadIds.includes(routedThreadId) ||
-        runtime.peekThreadState(routedThreadId)?.detail?.yuxi.project_id === projectId) {
+        runtime.peekThreadState(routedThreadId)?.detail?.pisuan.project_id === projectId) {
       await router.replace({ name: 'AgentComp' })
     }
     message.success('项目已删除，其中对话已归档，项目文件夹已保留')

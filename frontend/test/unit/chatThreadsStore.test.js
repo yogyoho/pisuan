@@ -40,11 +40,11 @@ test('Project 删除后列表只移除对应 Session', async () => {
     )
     const store = useChatThreadsStore()
     store.threads = [
-      { id: 'a', yuxi: { project_id: 'project-a' } },
-      { id: 'b', yuxi: { project_id: 'project-b' } }
+      { id: 'a', pisuan: { project_id: 'project-a' } },
+      { id: 'b', pisuan: { project_id: 'project-b' } }
     ]
     assert.deepEqual(store.removeThreadsByProject('project-a'), ['a'])
-    assert.deepEqual(store.threads, [{ id: 'b', yuxi: { project_id: 'project-b' } }])
+    assert.deepEqual(store.threads, [{ id: 'b', pisuan: { project_id: 'project-b' } }])
   } finally {
     await server.close()
   }
@@ -67,17 +67,17 @@ for (const mutation of ['pin', 'archive', 'create', 'detail']) {
           ? {
               object: 'list',
               data: [
-                { id: 'first', yuxi: { is_pinned: true } },
-                { id: 'boundary', yuxi: {} }
+                { id: 'first', pisuan: { is_pinned: true } },
+                { id: 'boundary', pisuan: {} }
               ],
               last_id: 'boundary',
               has_more: true
             }
-          : { object: 'list', data: [{ id: 'next', yuxi: {} }], last_id: 'next', has_more: false }
+          : { object: 'list', data: [{ id: 'next', pisuan: {} }], last_id: 'next', has_more: false }
       }
-      threadApi.updateThread = async () => ({ id: 'boundary', yuxi: { is_pinned: true } })
-      threadApi.archiveThread = async () => ({ id: 'boundary', yuxi: { archived: true } })
-      threadApi.createThread = async () => ({ id: 'created', yuxi: {} })
+      threadApi.updateThread = async () => ({ id: 'boundary', pisuan: { is_pinned: true } })
+      threadApi.archiveThread = async () => ({ id: 'boundary', pisuan: { archived: true } })
+      threadApi.createThread = async () => ({ id: 'created', pisuan: {} })
       const { useChatThreadsStore } = await server.ssrLoadModule(
         '/src/modules/session/model/chatThreads.js'
       )
@@ -119,7 +119,7 @@ test('下一页与归档串行执行，归档结果不会重新出现在列表',
     threadApi.getThreads = async (_agentId, _limit, after, { isPinned } = {}) => {
       if (isPinned) return { data: [], last_id: null, has_more: false }
       if (!after)
-        return { data: [{ id: 'boundary', yuxi: {} }], last_id: 'boundary', has_more: true }
+        return { data: [{ id: 'boundary', pisuan: {} }], last_id: 'boundary', has_more: true }
       operations.push('page')
       return new Promise((resolve) => {
         resolvePage = resolve
@@ -137,7 +137,7 @@ test('下一页与归档串行执行，归档结果不会重新出现在列表',
     await new Promise(setImmediate)
     const archiving = store.archiveThread('boundary')
     assert.deepEqual(operations, ['page'])
-    resolvePage({ data: [{ id: 'next', yuxi: {} }], last_id: 'next', has_more: false })
+    resolvePage({ data: [{ id: 'next', pisuan: {} }], last_id: 'next', has_more: false })
     await Promise.all([loading, archiving])
     assert.deepEqual(operations, ['page', 'archive'])
     assert.deepEqual(
@@ -162,14 +162,14 @@ test('较老的置顶 Session 始终展示，刷新状态不改变普通列表�
     threadApi.getThreads = async (_agentId, _limit, after, { isPinned } = {}) => {
       if (isPinned)
         return {
-          data: [{ id: 'old-pin', status: pinnedStatus, yuxi: { is_pinned: true } }],
+          data: [{ id: 'old-pin', status: pinnedStatus, pisuan: { is_pinned: true } }],
           last_id: 'old-pin',
           has_more: false
         }
       if (after) nextCursors.push(after)
       return after
-        ? { data: [{ id: 'next', yuxi: {} }], last_id: 'next', has_more: false }
-        : { data: [{ id: 'newest', yuxi: {} }], last_id: 'newest', has_more: true }
+        ? { data: [{ id: 'next', pisuan: {} }], last_id: 'next', has_more: false }
+        : { data: [{ id: 'newest', pisuan: {} }], last_id: 'newest', has_more: true }
     }
     const { useChatThreadsStore } = await server.ssrLoadModule(
       '/src/modules/session/model/chatThreads.js'
@@ -212,24 +212,24 @@ test('后台状态读取与改名串行，迟到资源不会覆盖已保存的�
     }
     threadApi.updateThread = async () => {
       writes.push('rename')
-      return { id: 'session', yuxi: { title: '已保存的新标题' } }
+      return { id: 'session', pisuan: { title: '已保存的新标题' } }
     }
     const { useChatThreadsStore } = await server.ssrLoadModule(
       '/src/modules/session/model/chatThreads.js'
     )
     const store = useChatThreadsStore()
-    store.threads = [{ id: 'session', yuxi: { title: '旧标题' } }]
+    store.threads = [{ id: 'session', pisuan: { title: '旧标题' } }]
     const syncing = store.syncThreadStatuses()
     await new Promise(setImmediate)
     const renamed = store.updateThread('session', '已保存的新标题')
     assert.deepEqual(writes, [])
     resolvePage({
-      data: [{ id: 'session', status: 'idle', yuxi: { title: '旧标题' } }],
+      data: [{ id: 'session', status: 'idle', pisuan: { title: '旧标题' } }],
       has_more: false
     })
     await Promise.all([syncing, renamed])
     assert.deepEqual(writes, ['rename'])
-    assert.equal(store.threads[0].yuxi.title, '已保存的新标题')
+    assert.equal(store.threads[0].pisuan.title, '已保存的新标题')
   } finally {
     await server.close()
   }
@@ -262,7 +262,7 @@ test('条件刷新逐页复用置顶游标，变化页更新侧栏且换账号�
     if (sent === etag) return new Response(null, { status: 304, headers: { ETag: etag } })
     return Response.json({
       data: [{
-        id, status, yuxi: { is_pinned: pinned, title: status === 'completed' ? '完成' : '初始', tool_approval_mode: 'ask' }
+        id, status, pisuan: { is_pinned: pinned, title: status === 'completed' ? '完成' : '初始', tool_approval_mode: 'ask' }
       }],
       has_more: pinned && !after,
       last_id: id
@@ -274,7 +274,7 @@ test('条件刷新逐页复用置顶游标，变化页更新侧栏且换账号�
   assert.deepEqual(store.threads.map(thread => thread.id), ['normal', 'pin-boundary', 'old-pin'])
   assert.ok(calls.every(call => call[2] === undefined))
   // 模拟编辑器对审批模式的乐观更新，分页快照仍须代表 ETag 对应的服务端正文。
-  store.threads.find(thread => thread.id === 'normal').yuxi.tool_approval_mode = 'always_trust'
+  store.threads.find(thread => thread.id === 'normal').pisuan.tool_approval_mode = 'always_trust'
 
   calls.length = 0
   refreshed = true
@@ -284,8 +284,8 @@ test('条件刷新逐页复用置顶游标，变化页更新侧栏且换账号�
     ['pin-boundary', 'W/"pin-boundary-idle"'],
     ['old-pin', 'W/"old-pin-idle"']
   ])
-  assert.equal(store.threads.find(thread => thread.id === 'old-pin').yuxi.title, '完成')
-  assert.equal(store.threads.find(thread => thread.id === 'normal').yuxi.tool_approval_mode, 'ask')
+  assert.equal(store.threads.find(thread => thread.id === 'old-pin').pisuan.title, '完成')
+  assert.equal(store.threads.find(thread => thread.id === 'normal').pisuan.tool_approval_mode, 'ask')
 
   calls.length = 0
   heldNormal = { started: Promise.withResolvers(), finish: Promise.withResolvers() }

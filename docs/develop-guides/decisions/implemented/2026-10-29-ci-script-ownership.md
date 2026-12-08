@@ -41,7 +41,7 @@ PR 继续由一个 gate 根据粗粒度改动选择工作流，必需结果缺�
 - `backend/.venv/bin/python -m unittest scripts.ci.test_gate scripts.ci.test_reporting scripts.ci.test_resource_boundaries scripts.ci.test_dependency_update_policy scripts.ci.test_release_workflows scripts.ci.test_verify_engineering_contracts scripts.ci.test_bump_version scripts.ci.test_cube_node_setup`：95 项通过，覆盖真实 Git 差异、失败传播、报告、临时入口和既有负控。
 - `python3 -m unittest scripts.ci.test_docker_build_context scripts.ci.test_container_permissions`：3 项通过，使用真实 Docker 和合成临时目录、独立镜像与 Compose project。
 - `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m 'not slow' -q`：3357 passed、125 skipped；宿主 `uv run --project backend --no-sync --group test pytest backend/test/unit/config -q`：207 passed，补充容器缺少仓库根文件的配置验证。
-- `python3 scripts/ci/verify_engineering_contracts.py`、CI Shell 语法与 actionlint：通过。actionlint 临时配置声明已有 `yuxi-cube` 标签，未执行未安装的 shellcheck/pyflakes。
+- `python3 scripts/ci/verify_engineering_contracts.py`、CI Shell 语法与 actionlint：通过。actionlint 临时配置声明已有 `pisuan-cube` 标签，未执行未安装的 shellcheck/pyflakes。
 - 脚本移动前后对照，57 个系统运行命令块除迁移路径外内容与顺序不变。活动调用方无旧 CI 入口，历史执行证据保留原命令。
 - 独立 Reviewer 未发现阻断项；修改文档相对链接、`pnpm --dir docs run build` 与 `git diff --check` 通过。
 

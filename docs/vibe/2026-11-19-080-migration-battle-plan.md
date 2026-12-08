@@ -59,7 +59,7 @@ Neo4j 备份方法变更的原因与坑见 buglog bug-4223~4226。
 | #1108 README 图片链接迁移 R2（`ed70a2af1`） | **已包含**：README 图片链接全部为 `oss-img.xerrors.cn` | 放弃 |
 | **#1100 Compose 长格式 bind 自动创建宿主目录（`1d6640528`）** | **⚠️ 丢失**。新树 17 处 `type: bind` 长格式挂载全部未设 `create_host_path`；守卫测试 `test_dev_compose_long_binds_set_create_host_path` 与决策文档均不在；`storage-init` 不是替代机制（它只 chown/chmod 已挂载的 5 个路径，且自身用短格式） | **B 类重放** |
 
-**#1100 丢失的影响**：这正是上游自己的 Issue #1089（新克隆后 `compose up` 因宿主目录不存在失败）。新栈全新部署会直接撞上，尤其新路径 `yuxi/threads`、`yuxi/skill-sources`、`yuxi/skill-projections` 本机不存在。处理：Phase 2 工具链批次中把 `create_host_path: true` 加回全部长格式 bind 并恢复守卫测试（Phase 4 部署前必须完成）。可顺带向上游提 PR。
+**#1100 丢失的影响**：这正是上游自己的 Issue #1089（新克隆后 `compose up` 因宿主目录不存在失败）。新栈全新部署会直接撞上，尤其新路径 `pisuan/threads`、`pisuan/skill-sources`、`pisuan/skill-projections` 本机不存在。处理：Phase 2 工具链批次中把 `create_host_path: true` 加回全部长格式 bind 并恢复守卫测试（Phase 4 部署前必须完成）。可顺带向上游提 PR。
 
 ## 4. Phase 2：定制迁移——分类补丁重放（核心，2–4 天）
 
@@ -105,7 +105,7 @@ Neo4j 备份方法变更的原因与坑见 buglog bug-4223~4226。
 | 本地 PaddleOCR-VL 引擎 | **保留并移植**（用户裁决） | 改 8 处（基类、`engine_id`、`output_dir` 参数、PDF 锁等）、注册 2 处（`ENGINE_SPECS`、`OCR_ENGINE_OPTIONS`）、前端零改动 |
 | 任务队列 Redis 取消信号 | 上游无此通道，且有意改为协作式取消 | Redis 通道放弃；**必须**移植 3 处 `raise_if_cancelled()` 并审计全部 LLM 调用循环 |
 | Docling DOCX 硬超时 | 上游未覆盖 | 在新引擎层重做；子进程须产出完整产物目录；动手前核实 docling-slim 2.132.0 |
-| 轻量部署 | 上游有 `YUXI_KNOWLEDGE_ENABLED` 原生开关 | 采纳，清理 lite 自定义 |
+| 轻量部署 | 上游有 `PISUAN_KNOWLEDGE_ENABLED` 原生开关 | 采纳，清理 lite 自定义 |
 | storage/redis 定制 | 上游该层已重写 | 随层废弃（postgres 部分见 DDL） |
 
 原计划的「C 类（被上游原生能力替代则放弃）」实际只剩轻量部署与 redis 定制两项——其余三项经核实均**不能**被上游替代。
@@ -183,7 +183,7 @@ Neo4j 备份方法变更的原因与坑见 buglog bug-4223~4226。
 **发现**（影响 B2「领域工厂工具抽包」与 B6/A1「Skills 内容包」的做法，原计划的前提已不成立）：
 
 - 上游 0.8 的技能解析 `skills/package.py::parse_skill_markdown` 明确拒绝依赖声明：frontmatter 里只要出现 `tool_dependencies` / `mcp_dependencies` / `skill_dependencies` 就报错「普通 Skill 不再支持运行依赖，请将能力声明迁移到部署插件」。localized 的 7 个内置技能**全部**带依赖声明（`template-recommender`、`slot-filler`、`coal-eia-writer`、`coal-eia-chapter-writer`、`coal-eia-reviewer`、`compliance-checker`、以及已被上游插件化的 `knowledge-base`），原样搬入会被直接拒绝。
-- 上游 0.8 的替代机制是**部署插件**（`modules/extensions/plugins/base.py::YuxiPlugin`）：一个插件声明 `entry_skill`（入口技能）+ `skills`（捆绑的私有技能）+ `tools`（插件专属工具）+ `mcps`（专属或共享的 MCP）。运行时是渐进披露：智能体启用了插件后，模型看到「可加载插件」目录，调用 `load_plugin` 读到入口技能正文并激活，插件的工具与 MCP 从下一轮起可用。上游自己的 `knowledge-base` 技能就是这样迁成 `KnowledgePlugin` 的。
+- 上游 0.8 的替代机制是**部署插件**（`modules/extensions/plugins/base.py::PisuanPlugin`）：一个插件声明 `entry_skill`（入口技能）+ `skills`（捆绑的私有技能）+ `tools`（插件专属工具）+ `mcps`（专属或共享的 MCP）。运行时是渐进披露：智能体启用了插件后，模型看到「可加载插件」目录，调用 `load_plugin` 读到入口技能正文并激活，插件的工具与 MCP 从下一轮起可用。上游自己的 `knowledge-base` 技能就是这样迁成 `KnowledgePlugin` 的。
 - 插件的**入口技能不能被单独选择**（`agents/runtime/context.py`：「插件入口 Skill 不能独立选择，请启用对应插件」）。上游为历史智能体配置写了离线转换脚本 `migrations/agent_plugins.py`（`skills` 选择 → `plugins` 选择）。
 - 注册表是硬编码元组 `plugins/registry.py::REGISTERED_PLUGINS = (KnowledgePlugin, AbridgePlugin)`（「部署插件的唯一注册目录」）。加插件必须改这一行；另有一条只支持声明式（不能带代码工具）的 `deployed/*.json` 通道。
 - 规模：localized 的领域工厂工具共 18 个 `@tool`（`agents/toolkits/buildin/tools.py`，均为 `category="buildin"`）；技能体积 `coal-eia-writer` 1164 个文件约 72 MB、`coal-eia-chapter-writer` 63 个文件约 0.8 MB，其余都在 20 KB 以内（上游 0.8 自带的技能与插件也都在 20 KB 以内）。另有 4 个 2–4 KB 的 `.rar`（`slot-filler` 等，2026-04-30 随「领域知识库工厂模块」提交加入）。
@@ -211,10 +211,10 @@ Neo4j 备份方法变更的原因与坑见 buglog bug-4223~4226。
 
 ## 5. Phase 3：工具链改造（约 1 天）
 
-1. `scripts/apply_pisuan_rename.py`：STRUCTURAL_RULES 重 derive——`backend/package/yuxi→backend/yuxi`、`web/→frontend/`（views→pages）、compose 服务键（`web→frontend`、`neo4j→graph`、新增 app-init/storage-init/sandbox-image/sandbox-runner/mineru-api、paddlex 无）；**dry-run 残余报告零意外后**再 apply
+1. `scripts/apply_pisuan_rename.py`：STRUCTURAL_RULES 重 derive——`backend/package/pisuan→backend/pisuan`、`web/→frontend/`（views→pages）、compose 服务键（`web→frontend`、`neo4j→graph`、新增 app-init/storage-init/sandbox-image/sandbox-runner/mineru-api、paddlex 无）；**dry-run 残余报告零意外后**再 apply
 2. `scripts/sync-dev.ps1`：syncPaths/copyFiles/compose 服务名按新布局改写
 3. `scripts/sync-upstream.*`：保留 ff 快路 + 新增重写恢复路（本次流程固化）
-4. `uv lock` ×2 路径确认（`backend/`、`packages/pisuan-cli/`——上游 packages/yuxi-cli 仍为仓库源码，链路存活）
+4. `uv lock` ×2 路径确认（`backend/`、`packages/pisuan-cli/`——上游 packages/pisuan-cli 仍为仓库源码，链路存活）
 5. 不可覆盖清单重立（依 G4 品牌裁决结果）
 6. **验证门**：对 migration-081 全树 dry-run，残余清单人工过目
 
@@ -226,7 +226,7 @@ Neo4j 备份方法变更的原因与坑见 buglog bug-4223~4226。
 2. 新栈独立 compose project（不共享旧卷）；长构建前宿主余_mem ≥3GB
 3. `docker compose up -d` → app-init/storage-init 完成态 → 全容器 healthy
 4. **验证门**：就绪检查端点 + 登录冒烟
-5. **对 `C:\workspace\pisuan-localized\` 做一次 yuxi→pisuan 改名同步**（用户 2026-12-04 要求，升级后验证时执行）。走既有链路：停 web 容器 → `sync-dev.ps1 -Revert` → 官方 rebuild（reset 到迁移后的 pisuan-custom → `apply_pisuan_rename.py --apply` → `uv lock`×2 → 提交 → 推 github）→ 起容器。前置条件：Phase 3 第 1 项的改名规则已按新目录结构重 derive，否则 `backend/yuxi`、`frontend/`、`api/routers/domain_factory` 等新路径不会被改名。
+5. **对 `C:\workspace\pisuan-localized\` 做一次 pisuan→pisuan 改名同步**（用户 2026-12-04 要求，升级后验证时执行）。走既有链路：停 web 容器 → `sync-dev.ps1 -Revert` → 官方 rebuild（reset 到迁移后的 pisuan-custom → `apply_pisuan_rename.py --apply` → `uv lock`×2 → 提交 → 推 github）→ 起容器。前置条件：Phase 3 第 1 项的改名规则已按新目录结构重 derive，否则 `backend/pisuan`、`frontend/`、`api/routers/domain_factory` 等新路径不会被改名。
    - ⚠️ 该目录当前是**运行中的旧栈（0.7）的代码源**。改名同步会改动其内容，必须在旧栈停用、新栈接管时进行，不可提前执行。
 5. 回滚：新栈整体 down -v（新卷），旧栈原样未动
 
@@ -234,7 +234,7 @@ Neo4j 备份方法变更的原因与坑见 buglog bug-4223~4226。
 > - 部署载体：临时 compose 项目 `pisuan-081`（pisuan-migration 工作树）完成镜像构建与验证门；随后执行改名同步，正式栈改为 **localized 树的改名版 compose**（容器名沿用 pisuan-localized-*，端口段 API 5051 / frontend 5174 / pg 5433 / redis 6380 / neo4j 7475+7688 / minio 9002+9003 / milvus 19531+9092）。
 > - 验证门：`/api/system/ready` degraded=false；admin 初始化（`/api/auth/initialize`）+ `/api/auth/token` 登录冒烟（正负用例）；`backfill_agent_tools.py` dry-run/--apply 干净跑完（新库 0 待补）；OCR 真实转写冒烟 PASS（healthy + 31 字符 1.18s，`http://192.168.2.38:8111/v1` 已入管理端配置）。
 > - 收编：`pisuan-custom` reset 到 migration-081 顶端（`162ef8426`+改名规则修复 `a932b8a85`），旧 tip 存 `archive/pisuan-custom-0.7-final`。改名层重建 `aad1dfda7` 已推 github（dry-run 残余 399 处逐条过目；改名规则补 `YUXI_(?=["'])` 引号边界）。
-> - 数据卷：0.8 新卷 `docker/volumes-081`（由 pisuan-081 验证卷拷贝 + `yuxi_schema_migrations`→`pisuan_schema_migrations` ALTER；跨改名代际迁移库必须盘点代码派生的运行时命名）；**0.7 旧数据完整保留在 `docker/volumes`**，待 Phase 6 数据去向执行。
+> - 数据卷：0.8 新卷 `docker/volumes-081`（由 pisuan-081 验证卷拷贝 + `pisuan_schema_migrations`→`pisuan_schema_migrations` ALTER；跨改名代际迁移库必须盘点代码派生的运行时命名）；**0.7 旧数据完整保留在 `docker/volumes`**，待 Phase 6 数据去向执行。
 > - 旧栈：12 容器 compose down（卷未动），`pisuan-081` 项目同日 down 退役；镜像与 pisuan-migration 工作树保留作回滚载体。
 > - 遗留：admin 密码 `Pisuan@081` 待用户自改；LANGFUSE_ENABLED 暂关（栈未运行）；0.7 残留未跟踪目录（backend/package、web/public 4 文件）待 Phase 7 清理；`promo=YUXI` 定制链接未随 B7 重放，是否恢复待裁决。
 

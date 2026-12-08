@@ -4,7 +4,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
-from yuxi.modules.identity.provider import ProviderConfig, ProviderError, require_provider_config
+from pisuan.modules.identity.provider import ProviderConfig, ProviderError, require_provider_config
 
 
 @pytest.fixture
@@ -17,18 +17,18 @@ def configured(monkeypatch, tmp_path):
         "ENABLED": "true",
         "CLIENT_SECRET": "x" * 32,
         "CLIENT_ID": "test-client",
-        "ISSUER": "https://yuxi.example/api/auth/provider",
+        "ISSUER": "https://pisuan.example/api/auth/provider",
         "REDIRECT_URI": "https://client.example/auth/callback",
         "PRIVATE_KEY_FILE": str(pem),
     }.items():
-        monkeypatch.setenv("YUXI_OIDC_PROVIDER_" + name, value)
+        monkeypatch.setenv("PISUAN_OIDC_PROVIDER_" + name, value)
     return pem
 
 
 def test_disabled_provider_requires_no_key(configured, monkeypatch):
-    """独立 Yuxi 部署不因可选接入缺配置而失败。"""
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_ENABLED", "false")
-    monkeypatch.delenv("YUXI_OIDC_PROVIDER_PRIVATE_KEY_FILE")
+    """独立 Pisuan 部署不因可选接入缺配置而失败。"""
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_ENABLED", "false")
+    monkeypatch.delenv("PISUAN_OIDC_PROVIDER_PRIVATE_KEY_FILE")
     require_provider_config()
     with pytest.raises(ProviderError, match="access_denied"):
         ProviderConfig.from_env()
@@ -39,14 +39,14 @@ def test_disabled_provider_requires_no_key(configured, monkeypatch):
     [
         ("CLIENT_SECRET", "short"),
         ("REDIRECT_URI", ""),
-        ("ISSUER", "https://yuxi.example/api/auth/provider?x=1"),
+        ("ISSUER", "https://pisuan.example/api/auth/provider?x=1"),
         ("REDIRECT_URI", "https://client.example/callback#fragment"),
         ("REDIRECT_URI", "https://user:secret@bridge.example/callback"),
     ],
 )
 def test_enabled_provider_rejects_incomplete_or_unsafe_config(configured, monkeypatch, name, value):
     """不能以弱客户端认证或不可信地址启动身份提供端。"""
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_" + name, value)
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_" + name, value)
     with pytest.raises(ValueError):
         require_provider_config()
 
@@ -61,6 +61,6 @@ def test_provider_requires_dedicated_rsa_key(configured):
 
 def test_provider_requires_explicit_client_id(configured, monkeypatch):
     """身份提供端不默认绑定任何业务客户端。"""
-    monkeypatch.delenv("YUXI_OIDC_PROVIDER_CLIENT_ID")
+    monkeypatch.delenv("PISUAN_OIDC_PROVIDER_CLIENT_ID")
     with pytest.raises(ValueError, match="客户端 ID"):
         require_provider_config()

@@ -10,9 +10,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import yuxi.modules.extensions.tools.domain_factory_tools as tools_mod
+import pisuan.modules.extensions.tools.domain_factory_tools as tools_mod
 from test.unit.support.domain_factory_tools import make_runtime
-from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
+from pisuan.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
 
 pytestmark = pytest.mark.unit
 
@@ -24,7 +24,7 @@ def workspace_root(tmp_path, monkeypatch):
     """工具输出使用真实且隔离的 UserWorkspace 文件边界。"""
     root = tmp_path / "workspace"
     (root / WORKDIR).mkdir(parents=True)
-    monkeypatch.setattr("yuxi.modules.workspace.filesystem.user_workspace_dir", lambda _uid: root)
+    monkeypatch.setattr("pisuan.modules.workspace.filesystem.user_workspace_dir", lambda _uid: root)
     return root
 
 

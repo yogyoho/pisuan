@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from yuxi.infrastructure.file_preview import (
+from pisuan.infrastructure.file_preview import (
     MAX_TEXT_PREVIEW_CHARS,
     detect_preview_type,
     prepare_file_preview,

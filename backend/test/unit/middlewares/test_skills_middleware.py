@@ -7,8 +7,8 @@ import pytest
 from langchain.agents.middleware.types import ModelRequest
 from langchain_core.messages import SystemMessage
 
-from yuxi.modules.agents.runtime.middlewares.skills import SkillsMiddleware
-from yuxi.modules.extensions.tools.runtime import resolve_configured_runtime_tools
+from pisuan.modules.agents.runtime.middlewares.skills import SkillsMiddleware
+from pisuan.modules.extensions.tools.runtime import resolve_configured_runtime_tools
 
 
 def _system_message_text(message: SystemMessage) -> str:
@@ -47,7 +47,7 @@ def _as_model_request(request):
 
 async def _authorized_model_call(monkeypatch, middleware, request, handler, *, mcp_policy=None):
     """按生产顺序组合 Skills 与真实授权中间件，只替换持久权限读取。"""
-    from yuxi.modules.agents.runtime.middlewares import authorization
+    from pisuan.modules.agents.runtime.middlewares import authorization
 
     context = request.runtime.context
     context.tools = getattr(context, "tools", [])
@@ -235,7 +235,7 @@ async def test_skill_disclosure_does_not_grant_tools(monkeypatch):
 async def test_improvement_tool_without_run_rejects_untraceable_write():
     """工具可被注册，但缺少真实执行归属时明确拒绝保存。"""
     from langchain_core.tools import ToolException
-    from yuxi.modules.extensions.tools.builtin.mark_for_improvement import mark_for_improvement
+    from pisuan.modules.extensions.tools.builtin.mark_for_improvement import mark_for_improvement
 
     runtime = SimpleNamespace(context=SimpleNamespace(run_id=None), tool_call_id="call-test")
     with pytest.raises(ToolException, match="未绑定真实 Run"):

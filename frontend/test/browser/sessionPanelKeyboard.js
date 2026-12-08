@@ -106,7 +106,7 @@ async page => {
     if (wide <= narrow || wide > width - 32) throw Error('键盘最大宽度超出面板范围')
     await page.keyboard.press('Home')
     await waitForWidth(Math.round(minWidth * 100 / available), 'Home')
-    await page.screenshot({ path: `/tmp/yuxi-session-panel-${dark ? 'dark' : 'light'}.png` })
+    await page.screenshot({ path: `/tmp/pisuan-session-panel-${dark ? 'dark' : 'light'}.png` })
   }
   await page.getByRole('button', { name: '打开主会话报告' }).click()
   await page.getByText('主会话正文', { exact: true }).waitFor()

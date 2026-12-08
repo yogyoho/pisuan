@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.agents.runtime.context import BaseContext
-from yuxi.modules.agents.runtime.middlewares.authorization import tool_allowed
+from pisuan.modules.agents.runtime.context import BaseContext
+from pisuan.modules.agents.runtime.middlewares.authorization import tool_allowed
 
 
 @pytest.fixture
@@ -74,7 +74,7 @@ async def test_dynamic_mcp_loading_requires_prior_tool_source_assembly():
     """插件动态建连不能在缺失来源记录时开始。"""
     from unittest.mock import AsyncMock
     from langchain.agents.middleware.types import ModelRequest
-    from yuxi.modules.agents.runtime.middlewares.plugins import PluginLoaderMiddleware
+    from pisuan.modules.agents.runtime.middlewares.plugins import PluginLoaderMiddleware
 
     context = BaseContext(mcps=["server"])
     request = ModelRequest(model=SimpleNamespace(), messages=[], tools=[], runtime=SimpleNamespace(context=context), state={})
@@ -84,8 +84,8 @@ async def test_dynamic_mcp_loading_requires_prior_tool_source_assembly():
 
 def test_missing_mcp_connection_blocks_plugin_but_preserves_explicit_tools(context, monkeypatch):
     """插件引用连接不可用时关闭其能力，显式工具仍独立可用。"""
-    from yuxi.modules.extensions.plugins.base import YuxiPlugin
-    from yuxi.modules.agents.runtime.middlewares import authorization
+    from pisuan.modules.extensions.plugins.base import PisuanPlugin
+    from pisuan.modules.agents.runtime.middlewares import authorization
 
     from langchain_core.tools import tool
 
@@ -94,7 +94,7 @@ def test_missing_mcp_connection_blocks_plugin_but_preserves_explicit_tools(conte
         """返回插件专属工具结果。"""
         return "owned-result"
 
-    class ReportPlugin(YuxiPlugin):
+    class ReportPlugin(PisuanPlugin):
         plugin_id = "report"
         entry_skill = "report"
         skills = ("report", "shared-guide")

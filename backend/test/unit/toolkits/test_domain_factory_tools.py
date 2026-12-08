@@ -12,15 +12,15 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from pydantic import ValidationError
 
-import yuxi.modules.domain_factory.services.graph_query_service as gqs_mod
-import yuxi.modules.extensions.tools.domain_factory_tools as tools_mod
+import pisuan.modules.domain_factory.services.graph_query_service as gqs_mod
+import pisuan.modules.extensions.tools.domain_factory_tools as tools_mod
 from test.unit.support.domain_factory_tools import DEFAULT_WORLD, make_runtime, patch_visible_knowledge_bases
-from yuxi.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
-from yuxi.modules.extensions.tools.catalog import (
+from pisuan.modules.domain_factory.repositories.domain_factory_repository import GENERAL_DOMAIN_CODE
+from pisuan.modules.extensions.tools.catalog import (
     get_tool_instances_by_category,
     get_tool_metadata,
 )
-from yuxi.modules.extensions.tools.registry import get_all_tool_instances, get_extra_metadata
+from pisuan.modules.extensions.tools.registry import get_all_tool_instances, get_extra_metadata
 
 pytestmark = pytest.mark.unit
 
@@ -70,7 +70,7 @@ def _graph_service(monkeypatch, **methods):
 
 def test_registered_as_generic_builtin_tools():
     """领域工具是通用工具：注册在内置工具之列。category 必须是 builtin，运行时才解析得到配置的工具名。"""
-    importlib.import_module("yuxi.modules.extensions.tools.builtin")
+    importlib.import_module("pisuan.modules.extensions.tools.builtin")
     registered = {tool.name for tool in get_tool_instances_by_category("builtin")}
     assert set(DOMAIN_TOOL_NAMES) <= registered
     for name in DOMAIN_TOOL_NAMES:
@@ -81,7 +81,7 @@ def test_registered_as_generic_builtin_tools():
 
 def test_domain_tools_are_opt_in():
     """领域工具不进所有智能体共有的基础工具集合，由各智能体的配置按需选用。"""
-    from yuxi.modules.extensions.tools.builtin import BASE_TOOL_NAMES
+    from pisuan.modules.extensions.tools.builtin import BASE_TOOL_NAMES
 
     assert not set(DOMAIN_TOOL_NAMES) & set(BASE_TOOL_NAMES)
     assert tools_mod.lookup_regional_fact in get_all_tool_instances()
@@ -99,12 +99,12 @@ def test_importing_builtin_tools_package_registers_domain_tools():
     import sys
     from pathlib import Path
 
-    import yuxi
+    import pisuan
 
-    backend_root = Path(yuxi.__file__).resolve().parents[1]
+    backend_root = Path(pisuan.__file__).resolve().parents[1]
     code = (
-        "import yuxi.modules.extensions.tools.builtin;"
-        "from yuxi.modules.extensions.tools.registry import get_all_tool_instances;"
+        "import pisuan.modules.extensions.tools.builtin;"
+        "from pisuan.modules.extensions.tools.registry import get_all_tool_instances;"
         "print(sorted(t.name for t in get_all_tool_instances()))"
     )
     result = subprocess.run(
@@ -132,7 +132,7 @@ def test_every_registered_tool_has_a_serializable_schema_without_runtime():
     这个版本的 LangChain 推断入参模型时会把 runtime 留成一个字段，调用即抛错，
     `/system/tools` 与智能体的工具选项加载都会跟着失败。所以带 runtime 的工具必须显式声明入参模型。
     """
-    importlib.import_module("yuxi.modules.extensions.tools.builtin")
+    importlib.import_module("pisuan.modules.extensions.tools.builtin")
     for tool in get_all_tool_instances():
         properties = tool.args_schema.model_json_schema()["properties"]
         assert "runtime" not in properties, tool.name
@@ -142,8 +142,8 @@ async def test_runtime_resolves_domain_tools_selected_in_agent_config():
     """智能体配置里选了领域工具，构图前就能解析成可执行工具——category 必须是 builtin 的原因。"""
     from types import SimpleNamespace
 
-    from yuxi.modules.extensions.tools.builtin import BASE_TOOL_NAMES
-    from yuxi.modules.extensions.tools.runtime import resolve_configured_runtime_tools
+    from pisuan.modules.extensions.tools.builtin import BASE_TOOL_NAMES
+    from pisuan.modules.extensions.tools.runtime import resolve_configured_runtime_tools
 
     context = SimpleNamespace(tools=["get_templates", "calculate_a_value", "lookup_regional_fact"], mcps=[], uid="user-1")
     resolved = await resolve_configured_runtime_tools(context)

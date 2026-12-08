@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/services/message_recorder.py
+Owner：backend/pisuan/modules/agents/services/message_recorder.py
 
 ## 问题
 
@@ -42,7 +42,7 @@ Langfuse callbacks、Debug 审计接口与混合展示、Schema、公开协议�
 实际命令与范围：
 
 - `tmp/events/compose exec -T api uv run --group test pytest test/unit/services/test_model_message_audit_service.py test/unit/services/test_tool_message_audit_service.py test/unit/services/test_run_message_recorder.py test/unit/services/test_openai_event_adapter.py test/unit/services/test_chat_service_langfuse_stream.py test/unit/agents/test_base_tool_event_normalize.py test/unit/services/test_base_agent_langfuse_config.py test/unit/services/test_conversation_message_audits.py test/unit/services/test_chat_service_sync.py -q`：101 passed。
-- `docker compose exec -T api uv run --group test pytest test/unit -m "not slow" -q`：在运行测试前因现有 `yuxi.egg-info` 写权限失败。使用已安装依赖执行 `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m "not slow" -q`：2416 passed、55 skipped；skip 不作为产品链路通过证据。
+- `docker compose exec -T api uv run --group test pytest test/unit -m "not slow" -q`：在运行测试前因现有 `pisuan.egg-info` 写权限失败。使用已安装依赖执行 `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m "not slow" -q`：2416 passed、55 skipped；skip 不作为产品链路通过证据。
 - `tmp/events/test test/integration/services/test_agent_run_lease.py --confcutdir=test/integration/services -k 'message_recorder or model_audit or tool_audit or langfuse_identity' -q`：4 passed。此集合直接使用真实 PostgreSQL 与自身资源清理，confcutdir 排除需要不可用 HTTP API 的上层共享清理 fixture；没有替代 repository 或数据约束。新增用例回读已提交模型、工具、唯一 ToolCall 和公开快照，验证公开写入拒绝后工具仍 completed，以及错误 owner 不能覆盖。
 - 同一 integration 文件直接 PG 全集：6 passed、2 failed。未修改的 lease 恢复测试引用当前 runner 已不存在的 `reconcile_pending_runtime_cleanups`；未修改的子 Run 测试构造的 pending Run 不满足运行环境的 `ck_agent_runs_nonterminal_shape`。两项不属于记录器变更范围，保留失败，不计入通过。
 - 不指定 confcutdir 的 integration：8 个 setup error，API 登录超时。API/worker 重载后报告运行数据库 business=11、当前工作树 required=12；HTTP/E2E 未执行，不修改已有数据库或版本记录来绕过启动校验。当前工作树另有未提交的生命周期与 Schema 改动，本决定只覆盖记录器整合增量。

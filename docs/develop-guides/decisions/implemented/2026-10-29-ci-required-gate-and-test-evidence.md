@@ -48,7 +48,7 @@ pytest 入口在 CI 显式启用 JUnit 和慢测试输出。不同调用各自�
 - `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m 'not slow' -q`：3359 passed、125 skipped。容器缺少仓库根文件的配置测试另由宿主 `uv run --project backend --no-sync --group test pytest backend/test/unit/config -q` 验证，207 passed；其余跳过不算产品通过。
 - 对照变更前的业务执行节点：系统、unit、运行脚本和独立服务脚本的测试路径、节点与顺序保留；不包含已迁移的事件路径过滤。
 - CI Shell 语法、新增 Python 脚本 Ruff 检查、`git diff --check`：通过。
-- actionlint v1.7.12 对全部工作流通过；临时配置声明已有 `yuxi-cube` 自托管标签，未安装的 shellcheck/pyflakes 未执行。
+- actionlint v1.7.12 对全部工作流通过；临时配置声明已有 `pisuan-cube` 自托管标签，未安装的 shellcheck/pyflakes 未执行。
 - 修改文档相对链接检查与 `pnpm --dir docs run build`：通过。
 
 Not run：完整 Compose integration/E2E 未重跑，业务测试与选择节点未变；Windows PowerShell 执行、GitHub fork PR 调度、实际 artifact 上传、Pages 部署与远端 required rule 未验证。本地测试不证明远端合并已经阻断。

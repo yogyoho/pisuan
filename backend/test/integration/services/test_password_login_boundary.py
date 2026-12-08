@@ -15,13 +15,13 @@ from fastapi import FastAPI
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from yuxi.api.routers.identity import auth as router
-from yuxi.infrastructure.postgres.models import load_models
-from yuxi.infrastructure.postgres.base import BusinessBase
-from yuxi.modules.identity.models import Department, User
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.identity.services import password_login
-from yuxi.shared.datetime import utc_now
+from pisuan.api.routers.identity import auth as router
+from pisuan.infrastructure.postgres.models import load_models
+from pisuan.infrastructure.postgres.base import BusinessBase
+from pisuan.modules.identity.models import Department, User
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.identity.services import password_login
+from pisuan.shared.datetime import utc_now
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 

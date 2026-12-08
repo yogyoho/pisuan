@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/extensions/skills/personal.py
+Owner：backend/pisuan/modules/extensions/skills/personal.py
 
 ## 问题
 

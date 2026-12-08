@@ -2,11 +2,11 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/knowledge/implementations/feishu.py
+Owner：backend/pisuan/modules/knowledge/implementations/feishu.py
 
 ## 问题
 
-用户需要在 Yuxi 搜索飞书知识空间并读取普通文档的当前正文，不需要同步、解析或向量入库。飞书搜索要求用户凭证，文档管理与在线阅读需要分别表达能力。
+用户需要在 Pisuan 搜索飞书知识空间并读取普通文档的当前正文，不需要同步、解析或向量入库。飞书搜索要求用户凭证，文档管理与在线阅读需要分别表达能力。
 
 ## 决策
 
@@ -30,7 +30,7 @@ KnowledgeExecutor.supports_document_read 独立于本地文档管理能力 suppo
 
 用户 token 过期需人工更换。搜索与阅读分别鉴权，撤权、删除和类型变化可使候选文档读取失败。搜索返回文档候选，不包含伪造的分块正文或相关性分数。阅读范围为新版普通文档的正文文本，旧版文档、表格、附件、快捷方式和富文本完整还原不在当前范围。
 
-共享连接表示使用其配置身份的飞书权限；管理员需要按实际资料共享范围配置 Yuxi 读取权限。空间限制在 executor 的远端读取边界执行，不能通过直接传入其他空间的节点绕过。
+共享连接表示使用其配置身份的飞书权限；管理员需要按实际资料共享范围配置 Pisuan 读取权限。空间限制在 executor 的远端读取边界执行，不能通过直接传入其他空间的节点绕过。
 
 ## 验证
 
@@ -42,4 +42,4 @@ KnowledgeExecutor.supports_document_read 独立于本地文档管理能力 suppo
 - `pnpm --dir docs run build`：Passed。工程契约、脚本单测、Ruff 与 `git diff --check` 在最终交付前检查。
 - 独立 Reviewer 审查源码、权限边界、凭据处理、测试与文档，无待处理问题。真实飞书撤权及全类型读取未执行；权限变化由协议层负向测试覆盖，正文更新由下述真实网页链路验证。
 
-导航补充验证：`playwright-cli -s=feishu-ui --raw run-code --filename=frontend/test/browser/feishuConnectorNavigation.js` 使用固定 HTTP 夹具通过真实页面验证卡片导航、详情直达、查询面板可见及上传隐藏。另以用户授权的测试身份，实际通过飞书网页创建仅成员可见的测试知识库、保存普通文档并在 Yuxi 网页创建指定用户可读的连接；真实搜索和正文阅读验证 V1 后，在飞书改为 V2 并重新打开确认持久化，Yuxi 重新读取获得 V2。PostgreSQL 回读本地文件记录为零。凭据、空间标识及用户资源地址不写入仓库。
+导航补充验证：`playwright-cli -s=feishu-ui --raw run-code --filename=frontend/test/browser/feishuConnectorNavigation.js` 使用固定 HTTP 夹具通过真实页面验证卡片导航、详情直达、查询面板可见及上传隐藏。另以用户授权的测试身份，实际通过飞书网页创建仅成员可见的测试知识库、保存普通文档并在 Pisuan 网页创建指定用户可读的连接；真实搜索和正文阅读验证 V1 后，在飞书改为 V2 并重新打开确认持久化，Pisuan 重新读取获得 V2。PostgreSQL 回读本地文件记录为零。凭据、空间标识及用户资源地址不写入仓库。

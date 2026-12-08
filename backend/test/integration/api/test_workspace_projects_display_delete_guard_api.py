@@ -17,7 +17,7 @@ from test.e2e.e2e_helpers import (
     wait_for_terminal_turn,
 )
 from test.live_api_cleanup import make_test_resource_id, make_test_session_title
-from yuxi.modules.workspace.paths import ensure_user_workspace, user_workspace_dir
+from pisuan.modules.workspace.paths import ensure_user_workspace, user_workspace_dir
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 
@@ -70,8 +70,8 @@ async def test_session_workdir_visible_and_ancestor_delete_allowed(test_client, 
     replay = await test_client.post("/api/agent/threads", headers=create_headers, json=body)
     assert replay.status_code == 201, replay.text
     assert replay.json()["id"] == thread_id
-    assert replay.json()["yuxi"]["project_id"] == response.json()["yuxi"]["project_id"]
-    assert replay.json()["yuxi"]["receipt"] == response.json()["yuxi"]["receipt"]
+    assert replay.json()["pisuan"]["project_id"] == response.json()["pisuan"]["project_id"]
+    assert replay.json()["pisuan"]["receipt"] == response.json()["pisuan"]["receipt"]
 
     conflict = await test_client.post(
         "/api/agent/threads", headers=create_headers, json={**body, "workdir_naming_text": "Changed draft"}
@@ -97,12 +97,12 @@ async def test_session_workdir_visible_and_ancestor_delete_allowed(test_client, 
     assert expected_name in await _tree_names(test_client, headers, date_layer)
 
     new_title = make_test_session_title("renamed-display")
-    response = await test_client.post(f"/api/v1/agents/sessions/{thread_id}", headers=headers, json={"yuxi": {"title": new_title}})
+    response = await test_client.post(f"/api/v1/agents/sessions/{thread_id}", headers=headers, json={"pisuan": {"title": new_title}})
     assert response.status_code == 200, response.text
     reopened = await test_client.get(f"/api/v1/agents/sessions/{thread_id}", headers=headers)
     assert reopened.status_code == 200, reopened.text
-    assert reopened.json()["yuxi"]["project_id"] == row["project_id"]
-    assert reopened.json()["yuxi"]["title"] == new_title
+    assert reopened.json()["pisuan"]["project_id"] == row["project_id"]
+    assert reopened.json()["pisuan"]["title"] == new_title
     async with _database_connection() as db:
         assert await db.fetchval("SELECT workdir_path FROM projects WHERE id = $1", row["project_id"]) == workdir
 
@@ -288,7 +288,7 @@ async def test_reopen_legacy_workdir_and_send_message_preserves_binding(
 
         reopened = await test_client.get(session_url, headers=headers)
         assert reopened.status_code == 200, reopened.text
-        assert reopened.json()["yuxi"]["project_id"] == project_id
+        assert reopened.json()["pisuan"]["project_id"] == project_id
         viewer_params = {"thread_id": thread_id, "path": "/keep.txt"}
         before = await test_client.get("/api/viewer/filesystem/download", params=viewer_params, headers=headers)
         assert before.status_code == 200, before.text
@@ -298,7 +298,7 @@ async def test_reopen_legacy_workdir_and_send_message_preserves_binding(
         accepted = await test_client.post(
             f"{session_url}/events",
             headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
-            json={"events": [{"type": "agent.session.input.message", "input": [public_message(message)], "yuxi": {"mode": "follow_up"}}]},
+            json={"events": [{"type": "agent.session.input.message", "input": [public_message(message)], "pisuan": {"mode": "follow_up"}}]},
         )
         assert accepted.status_code == 202, accepted.text
         receipt = accepted.json()

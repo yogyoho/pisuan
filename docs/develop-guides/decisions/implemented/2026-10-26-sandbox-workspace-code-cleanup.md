@@ -2,9 +2,9 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/workspace/filesystem.py
+Owner：backend/pisuan/modules/workspace/filesystem.py
 
-本决定跨越两个事实 Owner，正文分工如下：Workspace 文件边界与路径契约由 `backend/yuxi/modules/workspace/paths.py`、`filesystem.py` 与 `services/` 拥有，sandbox_runner 的装配与容器执行由 `backend/yuxi/sandbox_runner/main.py`、`manager.py`、`engine.py` 拥有；Owner 字段指向其中安全语义最集中的 no-follow 文件边界实现。
+本决定跨越两个事实 Owner，正文分工如下：Workspace 文件边界与路径契约由 `backend/pisuan/modules/workspace/paths.py`、`filesystem.py` 与 `services/` 拥有，sandbox_runner 的装配与容器执行由 `backend/pisuan/sandbox_runner/main.py`、`manager.py`、`engine.py` 拥有；Owner 字段指向其中安全语义最集中的 no-follow 文件边界实现。
 
 ## 问题
 
@@ -33,7 +33,7 @@ sandbox_runner 与 workspace 两个模块经多轮功能迭代后积累了局部
 
 ## 验证
 
-- `ruff check yuxi`、`ruff format yuxi --check`、`ruff check --select I yuxi` 通过；`git diff --check` 干净。
+- `ruff check pisuan`、`ruff format pisuan --check`、`ruff check --select I pisuan` 通过；`git diff --check` 干净。
 - API 容器内 `uv run --no-sync --group test pytest test/unit -m "not slow" -q`：3314 passed、125 skipped；容器缺少仓库根文件的配置用例由宿主配置与 provider 测试补验，共 225 项通过。本地旧镜像已按当前锁文件补齐 chardet，并按 Dockerfile 从 wheel 预置 OCR 模型；全新镜像仍由发布 CI 构建验证。
 - `test/integration/sandbox/test_container_sandbox.py` 在宿主真实 Docker、预构建 sandbox 镜像与独立合成目录上 26 项通过，覆盖文件字节、隔离、命令执行和清理。
 - 加载当前源码后的真实 API 运行 `test_viewer_filesystem_router.py`、`test_workspace_folder_upload_api.py`、`test_workspace_runtime_cache_api.py`，连同 API Key/MCP 回归共 59 项通过，验证上传、预览、下载、文件隔离与持久结果。

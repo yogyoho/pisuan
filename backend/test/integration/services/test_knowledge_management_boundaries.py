@@ -12,18 +12,18 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from test.integration.support.module_audit import serve_http
 from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
-from yuxi.api.dependencies.auth import get_admin_user, get_required_user
-from yuxi.api.errors import domain_error_handler
-from yuxi.api.routers.knowledge import management as router
-from yuxi.api.routers.workspace.workspace import workspace_knowledge
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.infrastructure.redis import close_async_redis_client
-from yuxi.migrations.schema import create_business_tables, create_knowledge_tables
-from yuxi.modules.identity.models import User
-from yuxi.modules.knowledge.models import KnowledgeBase, KnowledgeFile, KnowledgeProjectionOutbox
-from yuxi.modules.knowledge.repositories.files import KnowledgeFileRepository
-from yuxi.modules.knowledge.services import statistics
-from yuxi.shared.errors import DomainError
+from pisuan.api.dependencies.auth import get_admin_user, get_required_user
+from pisuan.api.errors import domain_error_handler
+from pisuan.api.routers.knowledge import management as router
+from pisuan.api.routers.workspace.workspace import workspace_knowledge
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.infrastructure.redis import close_async_redis_client
+from pisuan.migrations.schema import create_business_tables, create_knowledge_tables
+from pisuan.modules.identity.models import User
+from pisuan.modules.knowledge.models import KnowledgeBase, KnowledgeFile, KnowledgeProjectionOutbox
+from pisuan.modules.knowledge.repositories.files import KnowledgeFileRepository
+from pisuan.modules.knowledge.services import statistics
+from pisuan.shared.errors import DomainError
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -78,9 +78,9 @@ async def test_management_metadata_create_update_visible_list_and_delete(managem
     """创建更新与软删除的响应来自持久行，权限列表保留读者的管理拒绝边界。"""
     client, sessions, user, kb_id = management_http
     monkeypatch.setattr(
-        "yuxi.modules.models.providers.cache.model_cache.get_model_info", lambda _spec: SimpleNamespace(model_type="embedding")
+        "pisuan.modules.models.providers.cache.model_cache.get_model_info", lambda _spec: SimpleNamespace(model_type="embedding")
     )
-    monkeypatch.setattr("yuxi.modules.models.providers.cache.model_cache.get_all_specs", lambda _kind: [])
+    monkeypatch.setattr("pisuan.modules.models.providers.cache.model_cache.get_all_specs", lambda _kind: [])
     response = await client.post(
         "/api/knowledge/knowledge-bases",
         json={
@@ -195,7 +195,7 @@ async def test_folder_failure_reports_only_committed_facts(management_http, monk
 
 async def test_workspace_download_keeps_read_only_type_boundary(management_http, monkeypatch):
     """工作区下载保留原类型准入，不把限制扩展到内部正文读取函数。"""
-    from yuxi.modules.knowledge.services import documents
+    from pisuan.modules.knowledge.services import documents
 
     client, sessions, _user, kb_id = management_http
     async with sessions.begin() as session:

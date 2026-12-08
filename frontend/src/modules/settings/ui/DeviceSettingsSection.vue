@@ -51,12 +51,12 @@
           <a-alert
             v-else-if="data.state === 'login_required'"
             type="info"
-            message="请进入 aBridge，使用 Yuxi 账户登录并确认对 Yuxi 的连接授权，再刷新列表。"
+            message="请进入 aBridge，使用 Pisuan 账户登录并确认对 Pisuan 的连接授权，再刷新列表。"
             show-icon
           />
           <template v-else>
             <p v-if="!data.devices.length" class="settings-section-description">
-              暂无授权给 Yuxi 的设备。请进入 aBridge 绑定设备或检查连接授权。
+              暂无授权给 Pisuan 的设备。请进入 aBridge 绑定设备或检查连接授权。
             </p>
             <ul v-else class="device-list" aria-label="我的设备">
               <li v-for="device in devices" :key="device.id">

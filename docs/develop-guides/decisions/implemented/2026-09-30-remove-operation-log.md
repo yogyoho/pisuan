@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/identity/services/administration.py
+Owner：backend/pisuan/modules/identity/services/administration.py
 
 ## 问题
 
@@ -28,7 +28,7 @@ Schema 入口只初始化新库，已有部署不自动执行破坏性 DDL。历
 - Passed：`docker compose exec api uv run --no-sync --group test pytest test/unit/services/test_oidc_service.py test/integration/services/test_identity_admin_service.py test/integration/api/test_auth_router.py -q` 中的 6 个 OIDC unit 案例。
 - Passed：通过 `docker compose exec api uv run --no-sync --group test python` 加载全部 ORM 后直接执行 identity service 测试函数，真实 PostgreSQL 回读证明用户冲突回滚、并发初始化只有一套部门与用户、新 Schema 不存在日志表。该执行不使用集成测试公共 fixture。
 - Not run：上述 pytest 命令的 15 个 integration 案例在公共 fixture 阶段失败，数据库缺少 `agent_input_receipts` 表，HTTP 行为尚未验证。
-- Not run：`docker compose exec api uv run --group test pytest test/unit -m "not slow" -q` 在 editable package 构建时因 `yuxi.egg-info` 权限失败；加 `--no-sync` 的全量 unit 执行被并行环境重建中断，退出码 137，不能认定全量通过。
+- Not run：`docker compose exec api uv run --group test pytest test/unit -m "not slow" -q` 在 editable package 构建时因 `pisuan.egg-info` 权限失败；加 `--no-sync` 的全量 unit 执行被并行环境重建中断，退出码 137，不能认定全量通过。
 - Inspected：独立 Reviewer 核对完整需求、本变更 diff、规范及上述测试限制；源码中无日志模型、关系、写入函数和专属参数。
 
 旧能力不存在：日志函数、模型、关系、写入点及专属测试移除，新库不存在日志表。

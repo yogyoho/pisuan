@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/services/inputs.py
+Owner：backend/pisuan/modules/agents/services/inputs.py
 
 ## 问题
 
@@ -12,7 +12,7 @@ Owner：backend/yuxi/modules/agents/services/inputs.py
 
 ### 实现方案
 
-Public 创建与消息输入通过 `yuxi.mcps` 携带会话连接器配置增量。Agents 输入 service 在现有 Thread 锁与接收事务中，将选择合入 `Session.config_snapshot.mcps`；Input 继续冻结接收时的配置。保留 `all` 的动态选择语义，列表按首次出现顺序去重。创建空会话也可挂载，省略或空列表不移除既有选择。重试意图包含显式新增选择，未传选择的既有幂等意图保持兼容。
+Public 创建与消息输入通过 `pisuan.mcps` 携带会话连接器配置增量。Agents 输入 service 在现有 Thread 锁与接收事务中，将选择合入 `Session.config_snapshot.mcps`；Input 继续冻结接收时的配置。保留 `all` 的动态选择语义，列表按首次出现顺序去重。创建空会话也可挂载，省略或空列表不移除既有选择。重试意图包含显式新增选择，未传选择的既有幂等意图保持兼容。
 
 Public schema 的 `SessionConnectorOptions` 拥有会话连接器追加，`InputAttachmentOptions` 只拥有本次输入的附件引用；创建和消息 DTO 组合两类选项，共用传输入口不改变各自归属。附件先绑定 Input，消费时绑定其最后一条用户 Message，不进入会话配置。创建或更新时的模型选择属于会话配置；消息事件的模型覆盖只影响本次 follow-up，steer 不接受该覆盖。
 
@@ -49,8 +49,8 @@ Session 配置拥有后续输入的默认选择；Input 快照拥有已经接受
 - `docker compose exec -T api uv run --no-sync --group test pytest test/e2e/test_session_mcp_selection_e2e.py -q`：1 passed，复核组合后的请求 DTO 经过真实 worker，8 轮工具调用、会话持久化和身份隔离结果成立。
 - 持久化故障注入：在独立 pytest 进程中将输入合并替换为“仅返回旧选择”，上述真实数据库 / HTTP 用例在 `config_snapshot` 断言处失败；没有修改生产源码。
 - `docker compose exec -T frontend pnpm run test:unit`：1066 passed；`docker compose exec -T frontend pnpm exec node --test test/unit/agentMentionConfig.test.js test/unit/publicAgentApi.test.js test/unit/sessionCommands.test.js`：22 passed，覆盖最终候选投影、提交与冻结重试。`lint:check`、`build` 通过，构建仍提示既有 CSS / 大 chunk 警告。
-- `playwright-cli -s=connectors --raw run-code --filename=frontend/test/browser/connectorMentions.js`：真实页面通过产品名称、创建弹窗、Agent 范围外候选、键盘插入与整体删除、刷新候选、Public 提交载荷，以及浅深色和 768 / 1440 宽度检查。最终截图为 `yuxi-connectors-list.png`、`yuxi-connectors-create.png` 和 `yuxi-connectors-mention-{light,dark}-{1440,768}.png`。浏览器提交用明确的 422 fixture 截获并检查载荷；持久化和实际执行由上述独立 worker E2E 证明。临时用户和会话均定向清理。
-- 后端工作目录下 `uv run --no-sync ruff check yuxi`、`uv run --no-sync ruff format yuxi --check`、`uv run --no-sync ruff check --select I yuxi` 通过。
+- `playwright-cli -s=connectors --raw run-code --filename=frontend/test/browser/connectorMentions.js`：真实页面通过产品名称、创建弹窗、Agent 范围外候选、键盘插入与整体删除、刷新候选、Public 提交载荷，以及浅深色和 768 / 1440 宽度检查。最终截图为 `pisuan-connectors-list.png`、`pisuan-connectors-create.png` 和 `pisuan-connectors-mention-{light,dark}-{1440,768}.png`。浏览器提交用明确的 422 fixture 截获并检查载荷；持久化和实际执行由上述独立 worker E2E 证明。临时用户和会话均定向清理。
+- 后端工作目录下 `uv run --no-sync ruff check pisuan`、`uv run --no-sync ruff format pisuan --check`、`uv run --no-sync ruff check --select I pisuan` 通过。
 - `python3 scripts/ci/verify_engineering_contracts.py`、`python3 -m unittest scripts.ci.test_verify_engineering_contracts`（56 项）、`git diff --check` 通过。文档目录 `pnpm run build` 通过，工程契约检查同时验证文档相对链接。
 
 独立 Reviewer 使用不继承开发上下文的新 Agent 审查原始需求、方案必要性、完整 diff、规范和直接证据；审查已通过，没有剩余发现。未探测第三方生产连接器或真实供应商 OAuth 兼容性，不将确定性协议 fixture 的通过扩大为这些结论。

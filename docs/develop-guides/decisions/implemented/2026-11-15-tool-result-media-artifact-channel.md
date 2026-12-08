@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/runtime/middlewares/tool_media.py
+Owner：backend/pisuan/modules/agents/runtime/middlewares/tool_media.py
 
 ## 问题
 
@@ -12,12 +12,12 @@ Owner：backend/yuxi/modules/agents/runtime/middlewares/tool_media.py
 
 ### 实现方案
 
-新增 ToolMediaPersistMiddleware，装配在 ToolErrorGuard 内层：工具结果 ToolMessage 中的 image 块（base64 + 白名单 mime）按内容寻址写入当前 Workdir 的 `outputs/tool_media/<tool>-<digest16>.<ext>`（RuntimeFiles 二进制写入），image 块保留供模型视觉使用，末尾追加路径注记，保存事实记入 `additional_kwargs.yuxi_saved_media`。ToolErrorGuard 发布审计与公开投影时优先携带该无损增量。normalize_tool_result 将 image 块投影为 `input_image`：优先经 RunMessageRecorder 构造的线程 artifact 预览地址（`/api/v1/agents/sessions/{id}/artifacts/{path}?preview=true`），退回内嵌 data URL，最后维持 JSON 文本兜底；模型注记不进入公开内容。前端零改动：工具卡片与历史回放按既有 input_image 渲染，模型用 Image widget 的 `path` 直接引用落盘文件。装配只看用户与 Workdir，不看沙盒 backend 是否存在。
+新增 ToolMediaPersistMiddleware，装配在 ToolErrorGuard 内层：工具结果 ToolMessage 中的 image 块（base64 + 白名单 mime）按内容寻址写入当前 Workdir 的 `outputs/tool_media/<tool>-<digest16>.<ext>`（RuntimeFiles 二进制写入），image 块保留供模型视觉使用，末尾追加路径注记，保存事实记入 `additional_kwargs.pisuan_saved_media`。ToolErrorGuard 发布审计与公开投影时优先携带该无损增量。normalize_tool_result 将 image 块投影为 `input_image`：优先经 RunMessageRecorder 构造的线程 artifact 预览地址（`/api/v1/agents/sessions/{id}/artifacts/{path}?preview=true`），退回内嵌 data URL，最后维持 JSON 文本兜底；模型注记不进入公开内容。前端零改动：工具卡片与历史回放按既有 input_image 渲染，模型用 Image widget 的 `path` 直接引用落盘文件。装配只看用户与 Workdir，不看沙盒 backend 是否存在。
 
 ## 替代方案
 
 - 仅投影内嵌 base64（Claude Code 式会话记录）：改动最小，但模型仍拿不到可引用路径，D-1 式搬运绕路无法消除，且消息表持续膨胀。
-- 在 aBridge 侧落盘并返回 URL：设备文件体系与 Yuxi Workdir 是两个信任域，widget/预览/权限链都要重造；且未来其他 MCP 图片工具仍无通道。
+- 在 aBridge 侧落盘并返回 URL：设备文件体系与 Pisuan Workdir 是两个信任域，widget/预览/权限链都要重造；且未来其他 MCP 图片工具仍无通道。
 - 持久化为独立 artifact 表 + 新 API：与既有沙盒文件 + 预览通道重复，无当前 consumer。
 
 ## 后果

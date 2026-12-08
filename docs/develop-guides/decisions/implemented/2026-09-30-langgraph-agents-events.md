@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/agents/services/openai_events.py
+Owner：backend/pisuan/modules/agents/services/openai_events.py
 
 ## 问题
 
@@ -12,7 +12,7 @@ Owner：backend/yuxi/modules/agents/services/openai_events.py
 
 ### 实现方案
 
-Runtime 保留 LangGraph v3 ProtocolEvent，checkpoint 通过执行结果返回。agents service 的唯一适配入口将原生内容转换为 OpenAI Agents API 事件，Redis 保存逐条公开事件，public_v1 只负责 SSE 和 cursor。生命周期通知读取已提交的 PostgreSQL 事实。标准事件遵循官方结构，业务扩展使用 `yuxi` 与 `yuxi.*`。
+Runtime 保留 LangGraph v3 ProtocolEvent，checkpoint 通过执行结果返回。agents service 的唯一适配入口将原生内容转换为 OpenAI Agents API 事件，Redis 保存逐条公开事件，public_v1 只负责 SSE 和 cursor。生命周期通知读取已提交的 PostgreSQL 事实。标准事件遵循官方结构，业务扩展使用 `pisuan` 与 `pisuan.*`。
 
 子任务通过持久 Input、Receipt 和 FIFO 调度创建自己的 Thread、Turn、Run。自身 Turn 拥有结果、等待点和恢复，runtime 使用自身 Thread，父子共享 Project Workdir。父取消按委派关系递归取消相应子 Turn；父完成或失败不取消子任务。Thread 授权与本轮委派分开：独立用户 follow-up 不继承旧创建者，仍使用已授权的子 Thread 和 Project。委派事务固化子 Thread 的实际模型和审批默认值，各 Input 冻结本次配置。
 
@@ -35,7 +35,7 @@ Message 保存可公开 item 的稳定身份及索引，实时和历史复用公
 | 公开实时与历史 item 一致且无审计泄漏 | 刷新丢工具、done 重复、内部 prompt 外泄 | messages / public serializer | HTTP、数据库、浏览器 DOM | 过期 cursor、迟到 delta、跨用户/APP | Passed |
 | 输入接收批次与取消目标在事务内固定 | 重试重新入队、并发串 Turn | inputs / turns | 真实 HTTP / PostgreSQL integration | 并发 steer、waiting/cancelling、幂等重试 | Passed |
 | 两种取消关闭路径保留已展示正文 | yield 关闭漏存正文 | execution / public_items | adapter unit、PostgreSQL integration、公开事件 E2E | 恢复旧 except 实际失败；无持久取消、错误 Owner、过期 lease 不写快照 | Passed |
-| 前端与 CLI 消费同一协议并独立恢复子任务 | 父终态关闭子流、旧协议残留 | frontend / yuxi-cli | lint、unit、build、浏览器与 CLI tests | 刷新工具、子审批、Redis 过期 | Passed |
+| 前端与 CLI 消费同一协议并独立恢复子任务 | 父终态关闭子流、旧协议残留 | frontend / pisuan-cli | lint、unit、build、浏览器与 CLI tests | 刷新工具、子审批、Redis 过期 | Passed |
 
 普通消息目标与模式回传的公开契约由[Thread 优先输入队列决策](2026-10-01-thread-priority-input-queue.md)接续。
 
@@ -45,13 +45,13 @@ Message 保存可公开 item 的稳定身份及索引，实时和历史复用公
 
 ### 实际证据
 
-验证拓扑为独立 Compose 项目 `yuxi-events`，API / worker / PostgreSQL / Redis / MinIO / sandbox 使用专用环境。最终 Schema 在全新数据库 `yuxi_events_final` 初始化，既有环境未修改。实际执行通过本地私密配置包装器 `tmp/events/compose` 与 `tmp/events/test`；这些文件、凭据、运行数据与构建产物不进入版本库。
+验证拓扑为独立 Compose 项目 `pisuan-events`，API / worker / PostgreSQL / Redis / MinIO / sandbox 使用专用环境。最终 Schema 在全新数据库 `pisuan_events_final` 初始化，既有环境未修改。实际执行通过本地私密配置包装器 `tmp/events/compose` 与 `tmp/events/test`；这些文件、凭据、运行数据与构建产物不进入版本库。
 
 - `tmp/events/compose exec -T -u 0 api uv run --group test pytest test/unit -m 'not slow' -q`：2408 passed，55 skipped。
 - `tmp/events/test test/integration/services/test_agent_input_schema.py test/integration/services/test_agent_input_concurrency.py test/integration/services/test_delegated_turn_cancellation.py -q`：18 passed。包含同键并发取消、有效取消快照及错误 Owner / 过期 lease / 新 item / 工具写入拒绝、跨 Turn 精确级联。
 - `tmp/events/test test/integration/api/test_public_agent_auth.py test/integration/api/test_turn_result_causality.py test/integration/api/test_subagent_state_recovery.py test/integration/api/test_chat_router.py -q`：29 passed。普通用户通过真实 worker 生成并回读公开工具参数与结果，审计仍为 403；跨用户 / APP / 结果归属覆盖真实 HTTP 与 PostgreSQL。
 - `tmp/events/compose exec -T frontend pnpm run test:unit`：381 passed；随后工具中断组件相关测试 16 passed。`pnpm run lint:check` 与 `pnpm run build` 通过；build 保留现有大 bundle 提示。
-- 在 `packages/yuxi-cli` 执行 `.venv/bin/python -m pytest tests -q`：115 passed，包含活动多块 resync、保留的迟到增量和 done 完整替换。
+- 在 `packages/pisuan-cli` 执行 `.venv/bin/python -m pytest tests -q`：115 passed，包含活动多块 resync、保留的迟到增量和 done 完整替换。
 - 工程契约、64 项脚本单测、文档相对链接及 VitePress build 已通过，最终决策状态检查与构建通过。
 - 真实浏览器验证聊天 / 刷新、父先结束后的子问答与工具审批恢复、断线与过期 Redis 重同步。最终补验附件回执 / 刷新均仅一张卡片、取消工具刷新显示“已中断”且无 spinner，页面脚本错误为空；截图保存在本地 `tmp/events/browser-*.png`。
 

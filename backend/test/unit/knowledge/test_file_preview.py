@@ -5,9 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from test.unit.support.knowledge import make_knowledge_file_record
-from yuxi.infrastructure.minio import ObjectSizeLimitError
-from yuxi.modules.knowledge import preview
-from yuxi.shared.files import MAX_FILE_PREVIEW_BYTES
+from pisuan.infrastructure.minio import ObjectSizeLimitError
+from pisuan.modules.knowledge import preview
+from pisuan.shared.files import MAX_FILE_PREVIEW_BYTES
 
 
 class FakeMinioClient:

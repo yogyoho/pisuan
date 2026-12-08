@@ -8,12 +8,12 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from test.support.sqlite import create_utc_sqlite_engine
-from yuxi.infrastructure.postgres.base import Base
-from yuxi.modules.agents.models.messages import Message
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.repositories.messages import MessageRepository
-from yuxi.modules.identity.models import User
-from yuxi.shared.datetime import utc_now
+from pisuan.infrastructure.postgres.base import Base
+from pisuan.modules.agents.models.messages import Message
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.repositories.messages import MessageRepository
+from pisuan.modules.identity.models import User
+from pisuan.shared.datetime import utc_now
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.unit]
 

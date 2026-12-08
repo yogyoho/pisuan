@@ -1,6 +1,6 @@
 import pytest
 
-from yuxi.modules.identity.services.usernames import validate_username
+from pisuan.modules.identity.services.usernames import validate_username
 
 
 @pytest.mark.parametrize("name", ["bob", "张三", "a_1", "Zed99"])

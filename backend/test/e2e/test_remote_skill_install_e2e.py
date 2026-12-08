@@ -9,9 +9,9 @@ import httpx
 import pytest
 
 from test.support.postgres import postgres_dsn
-from yuxi.modules.agents.runtime.sandbox.container import SandboxRunnerClient
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.workspace.paths import user_workspace_dir, workspace_uid_dirname
+from pisuan.modules.agents.runtime.sandbox.container import SandboxRunnerClient
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.workspace.paths import user_workspace_dir, workspace_uid_dirname
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.e2e, pytest.mark.slow, pytest.mark.self_managed_resources]
 
@@ -87,7 +87,7 @@ async def test_remote_skill_install_without_chat_run(e2e_client: httpx.AsyncClie
         assert list((user_workspace_dir(uid) / ".remote-skills").iterdir()) == []
         containers = SandboxRunnerClient().list()
         assert not any(
-            item.get("labels", {}).get("yuxi.purpose") == "skill-fetch" and item["labels"].get("yuxi.uid") == workspace_uid_dirname(uid)
+            item.get("labels", {}).get("pisuan.purpose") == "skill-fetch" and item["labels"].get("pisuan.uid") == workspace_uid_dirname(uid)
             for item in containers
         )
     finally:

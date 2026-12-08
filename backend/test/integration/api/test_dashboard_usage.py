@@ -8,16 +8,16 @@ from fastapi import FastAPI
 from sqlalchemy import update
 
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.api.routers.dashboard import dashboard
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.agents.models.messages import Message
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.models.turns import AgentTurn
-from yuxi.modules.identity.models import Department, User
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.system.repositories import dashboard as dashboard_repository
-from yuxi.modules.workspace.models import Project
+from pisuan.api.routers.dashboard import dashboard
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.agents.models.messages import Message
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.models.turns import AgentTurn
+from pisuan.modules.identity.models import Department, User
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.system.repositories import dashboard as dashboard_repository
+from pisuan.modules.workspace.models import Project
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

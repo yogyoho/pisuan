@@ -3,11 +3,11 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from yuxi.modules.extensions.mcp.service import MCPServerNotFoundError
-from yuxi.modules.identity.models import User
+from pisuan.modules.extensions.mcp.service import MCPServerNotFoundError
+from pisuan.modules.identity.models import User
 
-from yuxi.api.routers.extensions.mcp import mcp
-from yuxi.api.dependencies.auth import get_superadmin_user, get_db, get_required_user
+from pisuan.api.routers.extensions.mcp import mcp
+from pisuan.api.dependencies.auth import get_superadmin_user, get_db, get_required_user
 
 
 def _build_app(*, allow_admin: bool = True) -> FastAPI:
@@ -62,7 +62,7 @@ def test_update_mcp_server_status(monkeypatch):
         captured["updated_by"] = updated_by
         return enabled, DummyServer(enabled)
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.set_server_enabled", fake_set_server_enabled)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.set_server_enabled", fake_set_server_enabled)
 
     client = TestClient(_build_app())
     resp = client.put("/api/system/mcp-servers/demo-mcp/status", json={"enabled": False})
@@ -78,7 +78,7 @@ def test_update_mcp_server_status_not_found(monkeypatch):
     async def fake_set_server_enabled(db, name, enabled, updated_by=None):
         raise MCPServerNotFoundError(f"Server '{name}' does not exist")
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.set_server_enabled", fake_set_server_enabled)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.set_server_enabled", fake_set_server_enabled)
 
     client = TestClient(_build_app())
     resp = client.put("/api/system/mcp-servers/missing/status", json={"enabled": True})
@@ -89,7 +89,7 @@ def test_update_mcp_server_status_rejects_legacy_stdio(monkeypatch):
     async def fake_set_server_enabled(db, name, enabled, updated_by=None):
         raise ValueError("历史 stdio MCP 已被禁用")
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.set_server_enabled", fake_set_server_enabled)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.set_server_enabled", fake_set_server_enabled)
 
     client = TestClient(_build_app())
     resp = client.put("/api/system/mcp-servers/legacy-stdio/status", json={"enabled": True})
@@ -129,18 +129,18 @@ def test_get_mcp_servers_normal_user_is_stripped(monkeypatch):
         assert not direct_only
         return [DummyServer(), DummyServer("knowledge")]
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.get_all_mcp_servers", fake_get_all_mcp_servers)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.get_all_mcp_servers", fake_get_all_mcp_servers)
 
     async def fake_states(db, servers, user_id):
         return {server.slug: "not_required" for server in servers}
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.personal_connection_states", fake_states)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.personal_connection_states", fake_states)
 
     async def fake_available(db, slugs, *, user_id):
         """目录只投影执行层解析的可用性。"""
         return {"test-mcp": object()}
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.available_mcp_servers", fake_available)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.available_mcp_servers", fake_available)
 
     # 1. 管理员请求，应该返回全部字段
     client_admin = TestClient(_build_app(allow_admin=True))
@@ -223,7 +223,7 @@ def test_update_builtin_mcp_server_rejects_connection_changes(monkeypatch):
     async def fake_update_mcp_server(db, slug, **kwargs):
         raise PermissionError("系统内置连接器的连接配置由代码管理，无法通过接口修改")
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.update_mcp_server", fake_update_mcp_server)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.update_mcp_server", fake_update_mcp_server)
 
     client = TestClient(_build_app())
     resp = client.put(
@@ -241,7 +241,7 @@ def test_update_mcp_server_not_found(monkeypatch):
     async def fake_update_mcp_server(db, slug, **kwargs):
         raise MCPServerNotFoundError(f"Server '{slug}' does not exist")
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.mcp.update_mcp_server", fake_update_mcp_server)
+    monkeypatch.setattr("pisuan.api.routers.extensions.mcp.update_mcp_server", fake_update_mcp_server)
 
     client = TestClient(_build_app())
     resp = client.put(

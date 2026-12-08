@@ -7,16 +7,16 @@ import os
 from pathlib import Path
 
 import pytest
-from yuxi.modules.extensions.tools import catalog as tool_service
-from yuxi.modules.extensions.skills import edit as edit_service
-from yuxi.modules.extensions.skills import content as content_service
-from yuxi.modules.extensions.skills import projection as projection_service
-from yuxi.modules.extensions.skills import shared as skill_service
-from yuxi.modules.extensions.skills import access as skill_access
-from yuxi.modules.extensions.skills.models import Skill
-from yuxi.modules.identity.models import User
-from yuxi.modules.workspace.paths import user_workspace_dir
-from yuxi.modules.workspace.runtime_files import RuntimeFiles
+from pisuan.modules.extensions.tools import catalog as tool_service
+from pisuan.modules.extensions.skills import edit as edit_service
+from pisuan.modules.extensions.skills import content as content_service
+from pisuan.modules.extensions.skills import projection as projection_service
+from pisuan.modules.extensions.skills import shared as skill_service
+from pisuan.modules.extensions.skills import access as skill_access
+from pisuan.modules.extensions.skills.models import Skill
+from pisuan.modules.identity.models import User
+from pisuan.modules.workspace.paths import user_workspace_dir
+from pisuan.modules.workspace.runtime_files import RuntimeFiles
 
 
 class _Session:
@@ -97,8 +97,8 @@ def _user(uid: str) -> User:
 def test_shared_projection_ignores_personal_override_and_rejects_links(tmp_path, monkeypatch):
     """共享 runtime 路径读取用户投影，同名个人 Skill 和来源变更均不替代它。"""
     skill_dir, _item, _old = _setup_shared_skill(tmp_path, monkeypatch)
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path / "users"))
-    monkeypatch.setenv("YUXI_SKILL_PROJECTION_DIR", str(tmp_path / "projections"))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path / "users"))
+    monkeypatch.setenv("PISUAN_SKILL_PROJECTION_DIR", str(tmp_path / "projections"))
     personal_dir = user_workspace_dir("owner") / "agents/skills/demo"
     personal_dir.mkdir(parents=True)
     (skill_dir / "notes.txt").write_text("shared", encoding="utf-8")
@@ -356,7 +356,7 @@ async def test_export_closes_source_directory_when_tempfile_creation_fails(tmp_p
 @pytest.mark.asyncio
 async def test_complete_edit_cannot_exceed_package_budget(tmp_path, monkeypatch):
     """在线编辑的最终完整包同样受条目与字节限制。"""
-    from yuxi.modules.extensions.skills.content import commit_skill_content
+    from pisuan.modules.extensions.skills.content import commit_skill_content
 
     skill_dir, item, old = _setup_shared_skill(tmp_path, monkeypatch)
     for changes in (

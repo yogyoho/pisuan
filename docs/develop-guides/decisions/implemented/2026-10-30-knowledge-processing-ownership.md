@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/knowledge/repositories/files.py
+Owner：backend/pisuan/modules/knowledge/repositories/files.py
 
 ## 问题
 
@@ -14,7 +14,7 @@ Owner：backend/yuxi/modules/knowledge/repositories/files.py
 
 文件 repository 在领取执行权的事务内合并处理参数，持有作业租约的处理沿 Job→File 锁序验证未过期执行权。文件仍拥有状态、代次与可见产物；作业租约决定当前执行方能否发布。解析与索引共用这一边界，过期执行方不能切换 active_generation。
 
-上传 service 在现有对象桶维护固定七天、仅匹配 `yuxi-knowledge-staging=true` 标签的 MinIO 原生过期规则，保留其他生命周期规则；正式原件不携带暂存标签。上传 service 拥有暂存对象的有界生命周期，导入仍以持久回执实现重放；文件清理包含旧版生成的 Office 预览 PDF。当前的原件读取见[浏览器 Office 预览](./2026-11-25-browser-office-preview.md)。分块仓储的失败样本使用现有当前代次可见性条件。
+上传 service 在现有对象桶维护固定七天、仅匹配 `pisuan-knowledge-staging=true` 标签的 MinIO 原生过期规则，保留其他生命周期规则；正式原件不携带暂存标签。上传 service 拥有暂存对象的有界生命周期，导入仍以持久回执实现重放；文件清理包含旧版生成的 Office 预览 PDF。当前的原件读取见[浏览器 Office 预览](./2026-11-25-browser-office-preview.md)。分块仓储的失败样本使用现有当前代次可见性条件。
 
 导入新作业只保存有序文件身份和实际执行选项，处理器继续读取历史 pending payload。删除无 shipping consumer 的旧仓储及提交入口，不增加新的调度、锁或配置系统。
 

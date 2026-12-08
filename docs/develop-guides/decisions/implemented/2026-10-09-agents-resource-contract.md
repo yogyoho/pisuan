@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/api/routers/public_v1/agents/schemas.py
+Owner：backend/pisuan/api/routers/public_v1/agents/schemas.py
 
 ## 问题
 
@@ -12,11 +12,11 @@ Owner：backend/yuxi/api/routers/public_v1/agents/schemas.py
 
 ## 决策
 
-创建、详情、列表元素、POST 更新、已读、归档及 Session 相关资源读取使用同一 Session 模型；持久内容通过 Items 分页；搜索将该资源放在命中的 session 字段，匹配片段独立返回。Session 核心表达身份、Agent、工作状态和时间；Yuxi 展示、队列、等待点与归档标记显式列入扩展。创建回执放在 yuxi.receipt，事件提交返回相同回执模型。
+创建、详情、列表元素、POST 更新、已读、归档及 Session 相关资源读取使用同一 Session 模型；持久内容通过 Items 分页；搜索将该资源放在命中的 session 字段，匹配片段独立返回。Session 核心表达身份、Agent、工作状态和时间；Pisuan 展示、队列、等待点与归档标记显式列入扩展。创建回执放在 pisuan.receipt，事件提交返回相同回执模型。
 
-Session 的工作状态直接表达最近 Turn 的状态；是否可以继续接收输入由等待点与队列门禁决定。该状态投影由[事实归一决定](2026-10-09-agents-owner-simplification.md)拥有，取代本记录的失败转 idle 决定。取消清理中的 Turn 核心状态保持 in_progress，Yuxi cancelling 表达清理进度。HTTP Turn 与 SSE turn 使用同一核心投影，结果归属、输出、等待点、Run 和 Yuxi 用量位于扩展。首次执行时间从该 Turn 的 Run 持久事实读取，恢复不重置起点。
+Session 的工作状态直接表达最近 Turn 的状态；是否可以继续接收输入由等待点与队列门禁决定。该状态投影由[事实归一决定](2026-10-09-agents-owner-simplification.md)拥有，取代本记录的失败转 idle 决定。取消清理中的 Turn 核心状态保持 in_progress，Pisuan cancelling 表达清理进度。HTTP Turn 与 SSE turn 使用同一核心投影，结果归属、输出、等待点、Run 和 Pisuan 用量位于扩展。首次执行时间从该 Turn 的 Run 持久事实读取，恢复不重置起点。
 
-模型覆盖在创建/更新使用 agent.model，在消息事件使用 yuxi.model。内部执行直接读取完整配置快照的 model；唯一配置来源由[事实归一决定](2026-10-09-agents-owner-simplification.md)拥有。更新未提供模型时保持原值，显式 null 被拒绝。
+模型覆盖在创建/更新使用 agent.model，在消息事件使用 pisuan.model。内部执行直接读取完整配置快照的 model；唯一配置来源由[事实归一决定](2026-10-09-agents-owner-simplification.md)拥有。更新未提供模型时保持原值，显式 null 被拒绝。
 
 ### 实现方案
 
@@ -24,11 +24,11 @@ Public schema 与 routers 拥有 HTTP 契约和字段装配；agents services/re
 
 Session repository 按授权用户、APP、创建时间与 ID 做有界 cursor 查询；service 批量读取当前工作、队列数量和活动事实，列表不逐项加载完整历史。活动时间包含每次持久 Receipt，因此聚合 steer 也推进活动；展示更新不推进活动。is_pinned 是有当前 Web 消费者的筛选，Web 独立分页取齐置顶资源并合并展示，普通列表 cursor 不受置顶、归档或创建影响。
 
-Web、CLI 与 Demo 的 API 层返回公开资源，调用方直接读取 core 和 yuxi，持久内容通过 Items 分页。产品私有“历史目录候选”继续使用自身目录 DTO。HTTP/E2E 和客户端 fixture 按新 wire 编写，保留业务断言，不通过逆向包装旧对象维持解析。
+Web、CLI 与 Demo 的 API 层返回公开资源，调用方直接读取 core 和 pisuan，持久内容通过 Items 分页。产品私有“历史目录候选”继续使用自身目录 DTO。HTTP/E2E 和客户端 fixture 按新 wire 编写，保留业务断言，不通过逆向包装旧对象维持解析。
 
 ## 替代方案
 
-- 在 API 边界把 yuxi 解包回旧 Thread：减少局部字段改动，但保留两套公开结构、状态别名和长期维护负担。
+- 在 API 边界把 pisuan 解包回旧 Thread：减少局部字段改动，但保留两套公开结构、状态别名和长期维护负担。
 - 列表继续 offset 且总是附加所有置顶：请求数量少，但分页计数和资源数量具有额外规则。采用稳定 cursor 和明确的置顶筛选。
 - 失败转 idle 可表达会话仍可接收输入，但会隐藏最近工作的结果；[事实归一决定](2026-10-09-agents-owner-simplification.md)选择直接投影最近 Turn，输入门禁独立判断。
 

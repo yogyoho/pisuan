@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[3] / "yuxi"
+PACKAGE_ROOT = Path(__file__).resolve().parents[3] / "pisuan"
 
 
 @pytest.mark.parametrize(
@@ -15,13 +15,13 @@ PACKAGE_ROOT = Path(__file__).resolve().parents[3] / "yuxi"
     [
         (
             "shared/files.py",
-            ("yuxi.infrastructure", "yuxi.modules", "yuxi.storage", "fastapi", "starlette", "subprocess", "tempfile"),
+            ("pisuan.infrastructure", "pisuan.modules", "pisuan.storage", "fastapi", "starlette", "subprocess", "tempfile"),
         ),
         (
             "infrastructure/file_preview.py",
             (
-                "yuxi.modules",
-                "yuxi.storage",
+                "pisuan.modules",
+                "pisuan.storage",
                 "fastapi",
                 "starlette",
                 "subprocess",

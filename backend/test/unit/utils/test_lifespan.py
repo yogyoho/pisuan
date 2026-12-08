@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
-import yuxi.api.lifespan as lifespan_module
-import yuxi.bootstrap.api as api_bootstrap
+import pisuan.api.lifespan as lifespan_module
+import pisuan.bootstrap.api as api_bootstrap
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.unit]
 
@@ -14,7 +14,7 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.unit]
 @pytest.fixture(autouse=True)
 def shared_instance(monkeypatch):
     """默认启用知识库时，API 测试也提供显式共享身份。"""
-    monkeypatch.setenv("YUXI_INSTANCE_ID", "api-startup-test")
+    monkeypatch.setenv("PISUAN_INSTANCE_ID", "api-startup-test")
 
 
 async def test_optional_startup_component_failure_is_structured_without_raw_message() -> None:
@@ -38,7 +38,7 @@ async def test_optional_startup_component_failure_is_structured_without_raw_mess
 async def test_invalid_security_secrets_fail_before_database_startup(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", "false")
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "false")
     monkeypatch.delenv("API_KEY_DERIVATION_SECRET", raising=False)
 
     def forbidden_initialize() -> None:
@@ -135,7 +135,7 @@ async def test_disabled_knowledge_does_not_initialize_existing_backends(monkeypa
     """关闭部署跳过已有知识库连接，但仍完成其余必需组件装配。"""
     from types import SimpleNamespace
 
-    from yuxi.modules.system.services import options
+    from pisuan.modules.system.services import options
 
     initialized = []
 
@@ -153,7 +153,7 @@ async def test_disabled_knowledge_does_not_initialize_existing_backends(monkeypa
         """提供预热 Redis 的最小协议。"""
         return SimpleNamespace(ping=done)
 
-    monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", "false")
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "false")
     monkeypatch.setattr(api_bootstrap, "_initialize_startup_component", initialize)
     monkeypatch.setattr(api_bootstrap.pg_manager, "initialize", lambda: None)
     monkeypatch.setattr(api_bootstrap, "require_current_schema", done)
@@ -172,11 +172,11 @@ async def test_disabled_knowledge_does_not_initialize_existing_backends(monkeypa
 @pytest.mark.parametrize("process", ["api", "worker"])
 async def test_invalid_workspace_quota_blocks_startup(monkeypatch, limit, process):
     """领取输入前拒绝非法配额，API 不进入接流量状态。"""
-    import yuxi.bootstrap.worker as worker_bootstrap
+    import pisuan.bootstrap.worker as worker_bootstrap
 
-    monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", "false")
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "false")
     monkeypatch.setenv("OIDC_ENABLED", "false")
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_ENABLED", "false")
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_ENABLED", "false")
     monkeypatch.setenv("API_KEY_DERIVATION_SECRET", "fixture-api-key-secret-at-least-thirty-two-characters")
     monkeypatch.setenv("JWT_SECRET_KEY", "fixture-jwt-secret-at-least-thirty-two-characters")
     monkeypatch.setenv("WORKSPACE_QUOTA_BYTES", limit)
@@ -200,15 +200,15 @@ async def test_invalid_workspace_quota_blocks_startup(monkeypatch, limit, proces
 @pytest.mark.parametrize("process", ["api", "worker"])
 async def test_invalid_oidc_provider_blocks_startup_before_database(monkeypatch, process):
     """已启用的提供端缺少强客户端凭证时，API 与 worker 都不能接流量。"""
-    import yuxi.bootstrap.worker as worker_bootstrap
+    import pisuan.bootstrap.worker as worker_bootstrap
 
-    monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", "false")
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "false")
     monkeypatch.setenv("OIDC_ENABLED", "false")
     monkeypatch.setenv("API_KEY_DERIVATION_SECRET", "fixture-api-key-secret-at-least-thirty-two-characters")
     monkeypatch.setenv("JWT_SECRET_KEY", "fixture-jwt-secret-at-least-thirty-two-characters")
-    monkeypatch.setenv("YUXI_PUBLIC_URL", "https://yuxi.example")
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_ENABLED", "true")
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_CLIENT_SECRET", "short")
+    monkeypatch.setenv("PISUAN_PUBLIC_URL", "https://pisuan.example")
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_ENABLED", "true")
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_CLIENT_SECRET", "short")
 
     def forbidden_initialize():
         """未通过身份信任配置校验前，不得取得数据库资源。"""

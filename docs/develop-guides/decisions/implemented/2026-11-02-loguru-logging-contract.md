@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/infrastructure/observability/logging.py
+Owner：backend/pisuan/infrastructure/observability/logging.py
 
 ## 问题
 
@@ -14,7 +14,7 @@ Owner：backend/yuxi/infrastructure/observability/logging.py
 
 ### 实现方案
 
-`backend/yuxi` 中导入 `yuxi.infrastructure.observability.logging.logger` 或 `loguru.logger` 的模块统一遵守 loguru 格式化规则。新增静态 unit guard，解析源码 AST 并拒绝 loguru 调用中的 `%s`/`%d`/`%i`/`%f`/`%r` 占位符和 `exc_info` 关键字；guard 同时提供负向样例，证明旧写法会被发现，标准 logging 不会被误报。
+`backend/pisuan` 中导入 `pisuan.infrastructure.observability.logging.logger` 或 `loguru.logger` 的模块统一遵守 loguru 格式化规则。新增静态 unit guard，解析源码 AST 并拒绝 loguru 调用中的 `%s`/`%d`/`%i`/`%f`/`%r` 占位符和 `exc_info` 关键字；guard 同时提供负向样例，证明旧写法会被发现，标准 logging 不会被误报。
 
 ## 替代方案
 
@@ -29,7 +29,7 @@ Owner：backend/yuxi/infrastructure/observability/logging.py
 ## 验证
 
 - `cd backend && uv run --python 3.12 --group test pytest test/unit/server/test_loguru_logging_contract.py --noconftest -q`：5 passed。
-- `cd backend && uv run ruff check yuxi test/unit/server/test_loguru_logging_contract.py`：通过。
-- `cd backend && uv run ruff format yuxi test/unit/server/test_loguru_logging_contract.py --check`：通过。
-- `cd backend && uv run ruff check --select I yuxi test/unit/server/test_loguru_logging_contract.py`：通过。
+- `cd backend && uv run ruff check pisuan test/unit/server/test_loguru_logging_contract.py`：通过。
+- `cd backend && uv run ruff format pisuan test/unit/server/test_loguru_logging_contract.py --check`：通过。
+- `cd backend && uv run ruff check --select I pisuan test/unit/server/test_loguru_logging_contract.py`：通过。
 - 未运行完整 unit/integration/E2E：当前 Windows 环境缺少 `os.O_DIRECTORY`，且未启动 Docker Compose；由 CI 的 Linux unit 套件与仓库集成环境补充。

@@ -11,13 +11,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
-from yuxi.api.dependencies.knowledge import require_knowledge_base_manage, require_knowledge_base_read
-from yuxi.api.routers.knowledge import evaluation as router
-from yuxi.modules.background_jobs import repository as job_repository
-from yuxi.modules.background_jobs.models import BackgroundJobRecord
-from yuxi.modules.background_jobs.repository import BackgroundJobRepository
-from yuxi.modules.knowledge.evaluation import evaluator, service
-from yuxi.modules.knowledge.models import (
+from pisuan.api.dependencies.knowledge import require_knowledge_base_manage, require_knowledge_base_read
+from pisuan.api.routers.knowledge import evaluation as router
+from pisuan.modules.background_jobs import repository as job_repository
+from pisuan.modules.background_jobs.models import BackgroundJobRecord
+from pisuan.modules.background_jobs.repository import BackgroundJobRepository
+from pisuan.modules.knowledge.evaluation import evaluator, service
+from pisuan.modules.knowledge.models import (
     EvaluationDataset,
     EvaluationDatasetItem,
     EvaluationRun,
@@ -26,8 +26,8 @@ from yuxi.modules.knowledge.models import (
     KnowledgeChunk,
     KnowledgeFile,
 )
-from yuxi.modules.knowledge.repositories import bases, evaluation, files
-from yuxi.workers import background_jobs
+from pisuan.modules.knowledge.repositories import bases, evaluation, files
+from pisuan.workers import background_jobs
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

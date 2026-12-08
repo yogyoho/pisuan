@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/bootstrap/options.py
+Owner：backend/pisuan/bootstrap/options.py
 
 ## 问题
 

@@ -29,7 +29,7 @@
               :aria-busy="projectsRefreshing || projectsLoading"
               @click="$emit('retry-projects')"
             >
-              <RefreshCw :size="14" :class="{ 'yuxi-rotate': projectsRefreshing || projectsLoading }" aria-hidden="true" />
+              <RefreshCw :size="14" :class="{ 'pisuan-rotate': projectsRefreshing || projectsLoading }" aria-hidden="true" />
             </button>
           </div>
           <CollapseTransition>
@@ -190,7 +190,7 @@
               :aria-busy="chatsRefreshing || chatsLoading"
               @click="$emit('retry-chats')"
             >
-              <RefreshCw :size="14" :class="{ 'yuxi-rotate': chatsRefreshing || chatsLoading }" aria-hidden="true" />
+              <RefreshCw :size="14" :class="{ 'pisuan-rotate': chatsRefreshing || chatsLoading }" aria-hidden="true" />
             </button>
           </div>
           <CollapseTransition>

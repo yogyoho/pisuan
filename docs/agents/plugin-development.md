@@ -1,12 +1,12 @@
 # 开发插件
 
-插件把一项功能的说明、专属工具和调用逻辑放在一起，随 Yuxi 部署发布。每个插件类继承 `YuxiPlugin`，智能体选择它后，平台为普通业务对象创建独立的 `PluginMiddleware` 适配器。本文以“统计文本长度”为例，完成编写、注册和启用。
+插件把一项功能的说明、专属工具和调用逻辑放在一起，随 Pisuan 部署发布。每个插件类继承 `PisuanPlugin`，智能体选择它后，平台为普通业务对象创建独立的 `PluginMiddleware` 适配器。本文以“统计文本长度”为例，完成编写、注册和启用。
 
 开发前需要了解 Python 和 LangChain 工具。插件属于经过审阅的服务端代码；调用数据库或外部服务的工具仍需在执行处检查用户权限。
 
 ## 1. 创建插件目录
 
-在 `backend/yuxi/modules/extensions/plugins/` 下为代码插件创建一个直接子目录。
+在 `backend/pisuan/modules/extensions/plugins/` 下为代码插件创建一个直接子目录。
 
 ```text
 text_metrics/
@@ -42,7 +42,7 @@ description: 统计用户提供文本的字符数。
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import tool
 
-from yuxi.modules.extensions.plugins.base import YuxiPlugin
+from pisuan.modules.extensions.plugins.base import PisuanPlugin
 
 
 @tool
@@ -51,7 +51,7 @@ def count_text_characters(text: str) -> int:
     return len(text)
 
 
-class TextMetricsPlugin(YuxiPlugin):
+class TextMetricsPlugin(PisuanPlugin):
     """提供文本统计说明、工具与回答要求。"""
 
     plugin_id = "text-metrics"
@@ -78,10 +78,10 @@ class TextMetricsPlugin(YuxiPlugin):
 
 ## 3. 显式注册
 
-编辑 `backend/yuxi/modules/extensions/plugins/registry.py`，导入类并加入 `REGISTERED_PLUGINS`：
+编辑 `backend/pisuan/modules/extensions/plugins/registry.py`，导入类并加入 `REGISTERED_PLUGINS`：
 
 ```python
-from yuxi.modules.extensions.plugins.text_metrics.plugin import TextMetricsPlugin
+from pisuan.modules.extensions.plugins.text_metrics.plugin import TextMetricsPlugin
 
 REGISTERED_PLUGINS = (KnowledgePlugin, AbridgePlugin, TextMetricsPlugin)
 ```
@@ -123,7 +123,7 @@ REGISTERED_PLUGINS = (KnowledgePlugin, AbridgePlugin, TextMetricsPlugin)
 例如，业务插件可以在自己的 `plugin.py` 中声明一个无需凭据的只读连接：
 
 ```python
-from yuxi.modules.extensions.mcp.config import BuiltinMCP
+from pisuan.modules.extensions.mcp.config import BuiltinMCP
 
 # 放入插件类的 mcps 属性
 mcps = (BuiltinMCP(slug="reports", manifest={"type": "http", "url": "https://reports.example/mcp"}),)
@@ -133,7 +133,7 @@ mcps = (BuiltinMCP(slug="reports", manifest={"type": "http", "url": "https://rep
 
 ## 中间件与接口边界
 
-`PluginLoaderMiddleware` 是平台公共加载器，负责目录、`load_plugin` 和激活记录；注册的每个 `YuxiPlugin` 业务对象由独立的 `PluginMiddleware` 加入中间件链。
+`PluginLoaderMiddleware` 是平台公共加载器，负责目录、`load_plugin` 和激活记录；注册的每个 `PisuanPlugin` 业务对象由独立的 `PluginMiddleware` 加入中间件链。
 
 插件通过 `on_model_call`、`on_tool_call` 包装请求。插件对象不继承 LangChain `AgentMiddleware`。平台适配器只调用这两个钩子，独立判定激活；业务对象的框架同名方法、状态声明均不进入图。图结构与 checkpoint schema 由平台维护。
 

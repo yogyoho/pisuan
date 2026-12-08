@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/infrastructure/document_parsing/parser.py
+Owner：backend/pisuan/infrastructure/document_parsing/parser.py
 
 ## 问题
 

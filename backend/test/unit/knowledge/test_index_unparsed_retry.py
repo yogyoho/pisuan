@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from test.unit.support.knowledge import FakeKnowledgeBase, make_knowledge_file_record
-from yuxi.modules.knowledge.read_models import KnowledgeBaseConfig
-from yuxi.modules.knowledge.runtime import knowledge_base
-from yuxi.modules.knowledge.services import document_actions, documents, statistics
+from pisuan.modules.knowledge.read_models import KnowledgeBaseConfig
+from pisuan.modules.knowledge.runtime import knowledge_base
+from pisuan.modules.knowledge.services import document_actions, documents, statistics
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.unit]
 
@@ -155,7 +155,7 @@ class _ClaimRepository:
         if not matched:
             return None
         if kb_additional_params is not None:
-            from yuxi.modules.knowledge.utils.kb_utils import resolve_processing_params
+            from pisuan.modules.knowledge.utils.kb_utils import resolve_processing_params
 
             record.processing_params = resolve_processing_params(kb_additional_params, record.processing_params, processing_params)
         for key, value in data.items():
@@ -171,14 +171,14 @@ def _parse_executor(monkeypatch, record):
     async def parse_to_hosted_markdown(**_kwargs):
         return "正文"
 
-    monkeypatch.setattr("yuxi.modules.knowledge.repositories.projections.knowledge_projection_lock", projection_lock)
-    monkeypatch.setattr("yuxi.modules.knowledge.repositories.files.KnowledgeFileRepository", lambda: _ClaimRepository(record))
+    monkeypatch.setattr("pisuan.modules.knowledge.repositories.projections.knowledge_projection_lock", projection_lock)
+    monkeypatch.setattr("pisuan.modules.knowledge.repositories.files.KnowledgeFileRepository", lambda: _ClaimRepository(record))
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.base.get_minio_client",
+        "pisuan.modules.knowledge.base.get_minio_client",
         lambda: SimpleNamespace(KB_BUCKETS={"images": "images"}),
     )
-    monkeypatch.setattr("yuxi.modules.documents.service.parse_to_hosted_markdown", parse_to_hosted_markdown)
-    executor = FakeKnowledgeBase("/tmp/yuxi-recovery-parse")
+    monkeypatch.setattr("pisuan.modules.documents.service.parse_to_hosted_markdown", parse_to_hosted_markdown)
+    executor = FakeKnowledgeBase("/tmp/pisuan-recovery-parse")
 
     async def save_markdown(kb_id, file_id, attempt_id, content):
         assert content == "正文"

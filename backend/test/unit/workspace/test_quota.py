@@ -11,14 +11,14 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from yuxi.modules.workspace.paths import ensure_user_workspace, measure_allocated_bytes, user_workspace_dir
-from yuxi.modules.workspace.services import quota
-from yuxi.shared.errors import StateConflictError
+from pisuan.modules.workspace.paths import ensure_user_workspace, measure_allocated_bytes, user_workspace_dir
+from pisuan.modules.workspace.services import quota
+from pisuan.shared.errors import StateConflictError
 
 
 async def test_allocated_bytes_ignores_external_target_and_counts_linked_inode_once(tmp_path, monkeypatch):
     """稀疏文件按分配块计，两个硬链接共享一个 inode，软链接保持在树内。"""
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     uid = "quota:fixture"
     assert await measure_allocated_bytes(uid) == 0
     ensure_user_workspace(uid)
@@ -40,7 +40,7 @@ async def test_allocated_bytes_ignores_external_target_and_counts_linked_inode_o
 
 async def test_cancelled_workspace_measurement_reaps_its_process(tmp_path, monkeypatch):
     """停机取消时终止并回收正运行的计量进程。"""
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     ensure_user_workspace("cancellable")
     spawn = asyncio.create_subprocess_exec
     started = asyncio.Future()
@@ -97,10 +97,10 @@ async def test_last_success_controls_quota_even_if_next_scan_failed(monkeypatch)
 
 def test_workspace_marker_coalesces_writes_and_preserves_changes_during_scan(tmp_path, monkeypatch):
     """扫描领取后发生的编辑独立排队，确认旧观测不能清除新变更。"""
-    from yuxi.modules.workspace.filesystem import Workspace
-    from yuxi.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
+    from pisuan.modules.workspace.filesystem import Workspace
+    from pisuan.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     uid = "quota:fixture"
     ensure_user_workspace(uid)
     workspace = Workspace(uid)
@@ -126,9 +126,9 @@ def test_workspace_marker_coalesces_writes_and_preserves_changes_during_scan(tmp
 
 def test_workspace_marker_during_mutation_remains_after_scan(tmp_path, monkeypatch):
     """写入跨越扫描时点时，扫描可以刷新快照，但该次扫描无法确认。"""
-    from yuxi.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes, workspace_mutation
+    from pisuan.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes, workspace_mutation
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     with workspace_mutation("uid"):
         (during,) = pending_workspace_changes()
         assert during.uid == "uid" and during.generation is None
@@ -141,10 +141,10 @@ def test_workspace_marker_during_mutation_remains_after_scan(tmp_path, monkeypat
 
 async def test_full_volume_still_allows_delete_and_marks_after_reclaim(tmp_path, monkeypatch):
     """即使默认上下文缺失，首次登记写满时也能删除并重新排队。"""
-    from yuxi.modules.workspace import usage_changes
-    from yuxi.modules.workspace.services.files import delete_workspace_path
+    from pisuan.modules.workspace import usage_changes
+    from pisuan.modules.workspace.services.files import delete_workspace_path
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     uid = "full"
     ensure_user_workspace(uid)
     root = user_workspace_dir(uid)
@@ -173,14 +173,14 @@ async def test_full_volume_still_allows_delete_and_marks_after_reclaim(tmp_path,
 
 async def test_scan_lock_is_released_when_worker_process_is_killed(tmp_path, monkeypatch):
     """共享标记目录禁止并行巡检，持锁进程退出后下一轮可接管。"""
-    from yuxi.modules.workspace.usage_changes import workspace_usage_scan_lock
+    from pisuan.modules.workspace.usage_changes import workspace_usage_scan_lock
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     ensure_user_workspace("scan-owner")
     child = await asyncio.create_subprocess_exec(
         sys.executable,
         "-c",
-        "from yuxi.modules.workspace.usage_changes import workspace_usage_scan_lock\n"
+        "from pisuan.modules.workspace.usage_changes import workspace_usage_scan_lock\n"
         "import sys\n"
         "with workspace_usage_scan_lock() as acquired:\n"
         "    print(acquired, flush=True)\n"
@@ -202,9 +202,9 @@ async def test_scan_lock_is_released_when_worker_process_is_killed(tmp_path, mon
 
 def test_bad_marker_does_not_delay_other_workspaces(tmp_path, monkeypatch):
     """坏标记继续待测，正常 UID 仍可计量和确认。"""
-    from yuxi.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
+    from pisuan.modules.workspace.usage_changes import acknowledge_workspace_change, pending_workspace_changes
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     ensure_user_workspace("broken")
     markers = tmp_path / ".workspace-usage"
     broken = next(markers.glob("*.pending"))
@@ -219,9 +219,9 @@ def test_bad_marker_does_not_delay_other_workspaces(tmp_path, monkeypatch):
 
 def test_runner_umask_still_publishes_a_shared_readable_lock(tmp_path, monkeypatch):
     """runner 先建的锁在生产 umask 下也能被 worker 读取，后续沿用同一 inode。"""
-    from yuxi.modules.workspace.usage_changes import workspace_mutation
+    from pisuan.modules.workspace.usage_changes import workspace_mutation
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     previous_umask = os.umask(0o077)
     try:
         with workspace_mutation("runner-first"):
@@ -242,9 +242,9 @@ async def test_usage_scan_handles_commit_and_confirmation_failures(tmp_path, mon
 
     from sqlalchemy.exc import SQLAlchemyError
 
-    from yuxi.modules.workspace.usage_changes import pending_workspace_changes
+    from pisuan.modules.workspace.usage_changes import pending_workspace_changes
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     for uid in ("absent", "failed", "successful"):
         ensure_user_workspace(uid)
     if confirmation_fails:

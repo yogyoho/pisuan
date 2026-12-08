@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/services/attachments.py
+Owner：backend/pisuan/modules/agents/services/attachments.py
 
 ## 问题
 
@@ -43,9 +43,9 @@ Session 默认配置、Input 接收快照和 Run 执行快照分别表达不同�
 当前直接证据：真实 PG 附件、FIFO 与 Schema 升级 **22 passed**；真实 HTTP 文件、Session 及 Items **10 passed**；真实 worker 配置、附件和协作 **9 passed**。重新读取 Input/Receipt/附件行、Turn/result Run、公开 Items、Workdir 与 MinIO 字节及来源，验证就绪和结果归属。v5→v6 重复执行保留既有 Input，数据库拒绝无路径的 ready 行；文件绑定、准备失败、提交后崩溃、删除提交失败和未就绪消费均有负向案例。
 
 ```bash
-docker exec yuxi-owner-api uv run --no-sync --group test pytest test/integration/services/test_input_attachments.py test/integration/services/test_thread_priority_inputs.py test/integration/services/test_agent_input_schema.py::test_attachment_schema_upgrade_is_idempotent_and_preserves_inputs -q
-docker exec yuxi-owner-api uv run --no-sync --group test pytest test/integration/api/test_public_agent_files.py test/integration/api/test_public_session_resources.py test/integration/api/test_public_session_items.py -q
-docker exec yuxi-owner-api uv run --no-sync --group test pytest test/e2e/test_session_config_e2e.py test/e2e/test_draft_attachments_e2e.py test/e2e/test_session_cooperation_e2e.py -q
+docker exec pisuan-owner-api uv run --no-sync --group test pytest test/integration/services/test_input_attachments.py test/integration/services/test_thread_priority_inputs.py test/integration/services/test_agent_input_schema.py::test_attachment_schema_upgrade_is_idempotent_and_preserves_inputs -q
+docker exec pisuan-owner-api uv run --no-sync --group test pytest test/integration/api/test_public_agent_files.py test/integration/api/test_public_session_resources.py test/integration/api/test_public_session_items.py -q
+docker exec pisuan-owner-api uv run --no-sync --group test pytest test/e2e/test_session_config_e2e.py test/e2e/test_draft_attachments_e2e.py test/e2e/test_session_cooperation_e2e.py -q
 ```
 
 提交前补齐原有 consumer：真实 PostgreSQL 协作专项 **55 passed**，HTTP 上传边界 **4 passed**，完整解析目录附件 E2E **1 passed**。完整生命周期集合覆盖 **16 个场景**：初次执行首项因临时模型重放服务未就绪而超时，其余 **15 passed**；服务就绪后重跑三个初始输入场景，**3 passed**。附件行、原件及解析资源、删除结果和 Input/Run 配置冻结均直接回读，断言不再消费 manifest 或同层配置副本。

@@ -214,7 +214,7 @@ const messageGroupRows = computed(() =>
     const displayItems = getDisplayItems(group)
     const { run } = group
     const turn = isCooperationWaitRun(run)
-      ? state.value?.settledCooperationTurns.get(run.turn_id) ?? state.value?.detail?.yuxi.current_turn
+      ? state.value?.settledCooperationTurns.get(run.turn_id) ?? state.value?.detail?.pisuan.current_turn
       : null
     return {
       key:

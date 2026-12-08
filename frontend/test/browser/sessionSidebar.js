@@ -9,10 +9,10 @@ async page => {
   const project = { id: 'sidebar-project', name: '知识探索与长期研究项目', status: 'active', selection_status: 'selectable' }
   const sessions = Array.from({ length: 32 }, (_, index) => ({
     id: `sidebar-session-${index}`, object: 'agent.session', agent: { id: agent.agent_id, model: 'test:chat' }, metadata: {}, status: 'completed', created_at: 1792700000 - index, last_active_at: 1792700000 - index,
-    yuxi: { title: index === 0 ? '调研浏览器智能体强化学习与长名称展示' : `研究对话 ${index + 1}`, project_id: index < 3 || index >= 26 ? project.id : null, is_pinned: false, unread: false, context: {}, config: {}, current_turn: null }
+    pisuan: { title: index === 0 ? '调研浏览器智能体强化学习与长名称展示' : `研究对话 ${index + 1}`, project_id: index < 3 || index >= 26 ? project.id : null, is_pinned: false, unread: false, context: {}, config: {}, current_turn: null }
   }))
   const archived = { ...sessions[0], id: 'sidebar-archived', status: 'archived',
-    yuxi: { ...sessions[0].yuxi, title: '已归档的深链接会话', archived: true } }
+    pisuan: { ...sessions[0].pisuan, title: '已归档的深链接会话', archived: true } }
   let userId = 1
   let unavailableStatus = null
   let cachedUnavailableStatus = null
@@ -34,7 +34,7 @@ async page => {
     if (path === '/api/projects') json = [project]
     if (path === '/api/v1/agents/sessions') {
       sessionReads++
-      json = { data: url.includes('is_pinned=true') ? [] : sessions.filter(session => !session.yuxi.archived), has_more: false }
+      json = { data: url.includes('is_pinned=true') ? [] : sessions.filter(session => !session.pisuan.archived), has_more: false }
     }
     const match = path.match(/^\/api\/v1\/agents\/sessions\/([^/]+)(?:\/(.*))?$/)
     if (match && match[1] === 'unavailable-thread' && unavailableStatus) return route.fulfill({ status: unavailableStatus, json: { detail: '恢复测试' } })
@@ -45,8 +45,8 @@ async page => {
       if (resource === '' || resource === 'viewed') json = session
       if (resource === 'items') json = {
         data: [{ id: `message-${session.id}`, object: 'agent.session.item', type: 'message', role: 'user', status: 'completed', turn_id: `turn-${session.id}`,
-          content: [{ type: 'input_text', text: `历史消息 ${session.id}` }], yuxi: { message_id: `message-${session.id}`, run_id: `run-${session.id}`, created_at: '2026-10-23T00:00:00Z' } }],
-        has_more: false, last_id: `message-${session.id}`, yuxi: { runs: [] }
+          content: [{ type: 'input_text', text: `历史消息 ${session.id}` }], pisuan: { message_id: `message-${session.id}`, run_id: `run-${session.id}`, created_at: '2026-10-23T00:00:00Z' } }],
+        has_more: false, last_id: `message-${session.id}`, pisuan: { runs: [] }
       }
       if (resource === 'state') json = { agent_state: {}, interrupt: null }
       if (resource === 'queue') json = { inputs: [], status: 'completed', queue_paused: false }
@@ -93,7 +93,7 @@ async page => {
   const main = page.locator('#app-router-view')
   await panel.getByText(project.name, { exact: true }).waitFor()
   await panel.locator('.project-toggle').click()
-  await panel.getByText(sessions[0].yuxi.title, { exact: true }).waitFor()
+  await panel.getByText(sessions[0].pisuan.title, { exact: true }).waitFor()
   await checkMaskSurface()
   await page.evaluate(() => { window.__sidebarOriginal = document.querySelector('.sidebar-sessions') })
   const brandStyle = await page.locator('.sidebar-brand .brand-name').evaluate(el => {
@@ -233,7 +233,7 @@ async page => {
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   check(await panel.isVisible(), 'Escape 应先关闭弹窗并保留所属列表')
   await page.getByRole('button', { name: '展开侧边栏', exact: true }).click()
-  await panel.getByText(sessions[0].yuxi.title, { exact: true }).waitFor()
+  await panel.getByText(sessions[0].pisuan.title, { exact: true }).waitFor()
   check(await panel.locator('.project-toggle').getAttribute('aria-expanded') === 'true', '展开导航后必须保留项目展开状态')
   check(await page.evaluate(() => window.__sidebarOriginal === document.querySelector('.sidebar-sessions')), '普通导航列表应持续挂载，面板共享其展开状态')
   await page.getByRole('button', { name: '折叠侧边栏', exact: true }).click()
@@ -253,7 +253,7 @@ async page => {
       check(await panel.locator('.session-list').evaluate(el => el.scrollHeight > el.clientHeight), '长列表应支持独立滚动')
       await panel.click({ position: { x: 2, y: 24 } })
       if (width === 1440 || (width === 768 && theme === 'dark')) {
-        const path = `/tmp/yuxi-session-sidebar-floating-${theme}-${width}.png`
+        const path = `/tmp/pisuan-session-sidebar-floating-${theme}-${width}.png`
         await page.screenshot({ path })
         screenshots.push(path)
       }
@@ -264,7 +264,7 @@ async page => {
       check(Math.abs((await workspace.boundingBox()).x - 302) < 2, '不同宽度的固定布局错误')
       await checkMaskSurface()
       if (width === 1440 && theme === 'light') {
-        const path = '/tmp/yuxi-session-sidebar-pinned.png'
+        const path = '/tmp/pisuan-session-sidebar-pinned.png'
         await page.screenshot({ path })
         screenshots.push(path)
       }
@@ -279,7 +279,7 @@ async page => {
   await showPanel()
   const currentProjectItem = panel.locator('[aria-current="page"]')
   await currentProjectItem.waitFor()
-  check((await currentProjectItem.innerText()).includes(sessions[28].yuxi.title), '项目第六条必须自动展开并选中')
+  check((await currentProjectItem.innerText()).includes(sessions[28].pisuan.title), '项目第六条必须自动展开并选中')
   await page.evaluate(target => {
     const router = document.querySelector('#app').__vue_app__.config.globalProperties.$router
     window.__sidebarNavigationCancelled = new Promise(resolve => {
@@ -292,14 +292,14 @@ async page => {
       })
     })
   }, `/agent/${sessions[3].id}`)
-  await panel.getByText(sessions[3].yuxi.title, { exact: true }).click()
+  await panel.getByText(sessions[3].pisuan.title, { exact: true }).click()
   check(await page.evaluate(() => window.__sidebarNavigationCancelled), '需要实际取消侧栏发起的导航')
   check(page.url() === `${origin}/agent/${sessions[28].id}`, '导航取消后应留在原会话')
-  check((await currentProjectItem.innerText()).includes(sessions[28].yuxi.title), '导航取消后应继续高亮原会话')
+  check((await currentProjectItem.innerText()).includes(sessions[28].pisuan.title), '导航取消后应继续高亮原会话')
   const conversationEntry = page.locator('.nav').getByRole('link', { name: '对话', exact: true })
   check(await conversationEntry.getAttribute('href') === `/agent/${sessions[28].id}`, '导航取消后全局对话入口仍应指向原会话')
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('chat-ui-store')).navigationByUser[1].lastThreadId) === sessions[28].id, '导航取消后持久返回目标仍应是原会话')
-  const cancelledNavigationImage = '/tmp/yuxi-sidebar-aborted-navigation.png'
+  const cancelledNavigationImage = '/tmp/pisuan-sidebar-aborted-navigation.png'
   await page.screenshot({ path: cancelledNavigationImage })
   screenshots.push(cancelledNavigationImage)
   check(await page.locator('#sidebar-session-panel').count() === 1, '切换线程只能保留一个独立面板实例')
@@ -336,7 +336,7 @@ async page => {
   })
   check(fixedDashboardFrames.length > 5, '必须逐帧读取真实Dashboard页面')
   check(fixedDashboardFrames.every(frame => frame.x === 52 && frame.mainX === 52 && frame.panelCount === 0), 'Dashboard首帧起必须无对话面板且横坐标稳定，不得继承对话占位动画')
-  await page.screenshot({ path: '/tmp/yuxi-sidebar-dashboard-transition-fixed.png' })
+  await page.screenshot({ path: '/tmp/pisuan-sidebar-dashboard-transition-fixed.png' })
   await navigate('/agent')
   await panel.waitFor()
   check(await page.getByRole('button', { name: '收起对话侧栏', exact: true }).isVisible(), '返回对话应恢复常驻展开')
@@ -354,7 +354,7 @@ async page => {
     await page.waitForTimeout(250)
     check(await panel.isHidden(), '非对话页移过原触发区不能重新打开面板')
     if (path === '/system-manage') {
-      const imagePath = '/tmp/yuxi-session-sidebar-system-manage-collapsed.png'
+      const imagePath = '/tmp/pisuan-session-sidebar-system-manage-collapsed.png'
       await page.screenshot({ path: imagePath })
       screenshots.push(imagePath)
     }
@@ -366,7 +366,7 @@ async page => {
     check(await page.locator('.sidebar-brand').getByRole('button', { name: '搜索', exact: true }).count() === 1, '展开原导航仍应保留搜索')
     check(Math.abs((await page.locator('.foo').boundingBox()).y + (await page.locator('.foo').boundingBox()).height - 1000) < 2, '非对话页用户菜单应保持在底部')
     if (path === '/system-manage') {
-      const imagePath = '/tmp/yuxi-session-sidebar-system-manage-expanded.png'
+      const imagePath = '/tmp/pisuan-session-sidebar-system-manage-expanded.png'
       await page.screenshot({ path: imagePath })
       screenshots.push(imagePath)
     }
@@ -411,7 +411,7 @@ async page => {
   check(await page.getByRole('button', { name: '收起对话侧栏', exact: true }).isVisible(), '刷新其他页再返回对话仍须常驻展开')
   await page.mouse.move(1200, 400)
   await page.waitForTimeout(250)
-  await page.screenshot({ path: '/tmp/yuxi-sidebar-refresh-restored.png' })
+  await page.screenshot({ path: '/tmp/pisuan-sidebar-refresh-restored.png' })
   await hidePanel()
   await page.reload()
   await historyMessage.waitFor()
@@ -431,7 +431,7 @@ async page => {
   check(await rememberedEntry.getAttribute('href') === `/agent/${returnSession.id}`, '返回原账号仍保留其目标')
   await rememberedEntry.click()
   await historyMessage.waitFor()
-  const returnImage = '/tmp/yuxi-session-return-thread.png'
+  const returnImage = '/tmp/pisuan-session-return-thread.png'
   await page.screenshot({ path: returnImage })
   screenshots.push(returnImage)
   await page.locator('.nav').getByRole('link', { name: '对话', exact: true }).click()
@@ -440,9 +440,9 @@ async page => {
   await page.getByRole('button', { name: '展开侧边栏', exact: true }).click()
   await page.waitForFunction(() => Math.abs(document.querySelector('.header').getBoundingClientRect().width - 230) < 1)
   await page.mouse.move(1200, 400)
-  await page.screenshot({ path: '/tmp/yuxi-sidebar-new-chat-icon-hidden.png' })
+  await page.screenshot({ path: '/tmp/pisuan-sidebar-new-chat-icon-hidden.png' })
   await page.locator('.primary-nav-row > .nav-item').hover()
-  await page.screenshot({ path: '/tmp/yuxi-sidebar-new-chat-icon.png' })
+  await page.screenshot({ path: '/tmp/pisuan-sidebar-new-chat-icon.png' })
   await newChatIcon.focus()
   await page.keyboard.press('Enter')
   await page.waitForURL(origin + '/agent')
@@ -492,7 +492,7 @@ async page => {
   }
   cachedUnavailableStatus = null
   await navigate(`/agent/${archived.id}`)
-  await workspace.getByText(archived.yuxi.title, { exact: true }).waitFor()
+  await workspace.getByText(archived.pisuan.title, { exact: true }).waitFor()
   await workspace.getByText(`历史消息 ${archived.id}`, { exact: true }).waitFor()
   await workspace.getByText('该对话已归档，只能查看历史记录，不能继续发送消息。', { exact: true }).waitFor()
   check(await workspace.getByRole('button', { name: '添加内容', exact: true }).isDisabled(), '归档会话必须是只读')
@@ -528,7 +528,7 @@ async page => {
   await workspace.getByText(`历史消息 ${unopenedSession.id}`, { exact: true }).waitFor()
   check(!await historyMessage.isVisible(), '创建完成后应读取新路由的历史，不再显示原会话历史')
   const archivedSession = sessions[5]
-  archivedSession.yuxi.archived = true
+  archivedSession.pisuan.archived = true
   await page.goto(`${origin}/agent/${archivedSession.id}`)
   await workspace.getByText(`历史消息 ${archivedSession.id}`, { exact: true }).waitFor()
   await workspace.getByText('该对话已归档，只能查看历史记录，不能继续发送消息。', { exact: true }).waitFor()

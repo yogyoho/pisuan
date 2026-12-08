@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/services/run_lifecycle.py
+Owner：backend/pisuan/modules/agents/services/run_lifecycle.py
 
 ## 问题
 
@@ -39,7 +39,7 @@ yielded 在清理失败时保持新 Run pending，恢复延迟受已有周期补
 - 迟到请求四项真实 Docker 负控在修复前均失败；把 runner 校验临时移至创建锁外时，`test_run_owner_is_read_after_acquiring_creation_lock` 因旧快照仍被接受而失败，恢复锁内查询后通过。
 - 负向测试在原实现执行：`test_thread_priority_inputs.py -k 'safe_handoff or successor_waits'` 两项分别因 yielded 缺少清理责任、提前领取成功而失败；修复后通过。
 - 隔离 container Compose API 中执行 `uv run --no-sync --group test pytest test/integration/services/test_thread_priority_inputs.py test/integration/services/test_agent_run_lease.py test/integration/services/test_agent_stop_recovery.py -q --tb=short`：49 passed。真实 PostgreSQL 回读清理失败保留责任、接续 pending、重复清理及恢复后领取。
-- 宿主执行 `SANDBOX_CONTAINER_TEST=1 SANDBOX_CONTAINER_IMAGE=yuxi-sandbox:container-e2e backend/.venv/bin/python -m pytest backend/test/integration/sandbox/test_container_sandbox.py -q --tb=short`：20 passed，包含认证 HTTP 懒创建、旧显式创建路径返回 404、跨部署与 attempt 隔离、超时及取消，以及创建前排队的旧请求在 yielded、pending、取消中和新 owner 下均无法复活容器。Docker 专项替代 PostgreSQL 查询结果；真实数据库接线由完整 E2E 验证。
+- 宿主执行 `SANDBOX_CONTAINER_TEST=1 SANDBOX_CONTAINER_IMAGE=pisuan-sandbox:container-e2e backend/.venv/bin/python -m pytest backend/test/integration/sandbox/test_container_sandbox.py -q --tb=short`：20 passed，包含认证 HTTP 懒创建、旧显式创建路径返回 404、跨部署与 attempt 隔离、超时及取消，以及创建前排队的旧请求在 yielded、pending、取消中和新 owner 下均无法复活容器。Docker 专项替代 PostgreSQL 查询结果；真实数据库接线由完整 E2E 验证。
 - 对隔离栈提供临时测试账号、API 地址和 PostgreSQL URL，执行 `backend/.venv/bin/python -m pytest backend/test/e2e/test_container_agent_execution_e2e.py -q --tb=short`：2 passed。普通完成与 steer 接续均通过真实 API/worker/runner；Viewer 文件中的容器 hostname 证明接续更换环境且 Workdir 保留，数据库回读 yielded/completed、接续因果、结果 Run 和清理标记，状态接口回读 Docker 无活动容器。
 - 隔离 Compose API 中执行 `uv run --no-sync --group test pytest test/unit -m 'not slow' -q --tb=short`：3033 passed、101 skipped；配置测试需仓库根文件，宿主补跑 `backend/.venv/bin/python -m pytest backend/test/unit/config -q --tb=short`：166 passed。
 - 工程契约检查及其 66 项 unittest、后端 Ruff lint/format/import 检查、变更 Markdown 相对链接检查、docs build 和 `git diff --check` 均通过。

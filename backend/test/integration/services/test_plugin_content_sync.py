@@ -9,13 +9,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from test.integration.support.module_audit import isolated_audit_store
 from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.extensions.plugins import registry
-from yuxi.modules.extensions.skills import projection
-from yuxi.modules.extensions.skills.builtin import sync
-from yuxi.modules.extensions.skills.models import Skill
-from yuxi.modules.extensions.skills.package import compute_skill_directory_hash
-from yuxi.modules.identity.models import User
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.extensions.plugins import registry
+from pisuan.modules.extensions.skills import projection
+from pisuan.modules.extensions.skills.builtin import sync
+from pisuan.modules.extensions.skills.models import Skill
+from pisuan.modules.extensions.skills.package import compute_skill_directory_hash
+from pisuan.modules.identity.models import User
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/bootstrap/api.py
+Owner：backend/pisuan/bootstrap/api.py
 
 ## 问题
 
@@ -36,14 +36,14 @@ Bootstrap、Infrastructure 和 Workers 中的主生命周期、资源管理与�
 
 ## 验证
 
-- `python3 -m compileall -q backend/yuxi/bootstrap backend/yuxi/infrastructure/redis backend/yuxi/shared`：Passed。
-- `docker compose exec -T api uv run ruff check yuxi/bootstrap/api.py yuxi/bootstrap/worker.py yuxi/bootstrap/task_handlers.py yuxi/infrastructure/observability/logging.py yuxi/infrastructure/postgres/manager.py yuxi/infrastructure/redis/manager.py yuxi/shared/hashing.py yuxi/shared/singleton.py yuxi/workers/settings.py`：Passed。
-- `docker compose exec -T api uv run ruff format --check yuxi/bootstrap/api.py yuxi/bootstrap/worker.py yuxi/bootstrap/task_handlers.py yuxi/infrastructure/observability/logging.py yuxi/infrastructure/postgres/manager.py yuxi/infrastructure/redis/manager.py yuxi/shared/hashing.py yuxi/shared/singleton.py yuxi/workers/settings.py`：Passed。
+- `python3 -m compileall -q backend/pisuan/bootstrap backend/pisuan/infrastructure/redis backend/pisuan/shared`：Passed。
+- `docker compose exec -T api uv run ruff check pisuan/bootstrap/api.py pisuan/bootstrap/worker.py pisuan/bootstrap/task_handlers.py pisuan/infrastructure/observability/logging.py pisuan/infrastructure/postgres/manager.py pisuan/infrastructure/redis/manager.py pisuan/shared/hashing.py pisuan/shared/singleton.py pisuan/workers/settings.py`：Passed。
+- `docker compose exec -T api uv run ruff format --check pisuan/bootstrap/api.py pisuan/bootstrap/worker.py pisuan/bootstrap/task_handlers.py pisuan/infrastructure/observability/logging.py pisuan/infrastructure/postgres/manager.py pisuan/infrastructure/redis/manager.py pisuan/shared/hashing.py pisuan/shared/singleton.py pisuan/workers/settings.py`：Passed。
 - `docker compose exec -T api uv run --group test pytest test/unit/utils/test_lifespan.py test/unit/services/test_run_worker.py test/unit/storage/test_redis_manager.py -q`：75 passed。
 - 生命周期和公共接口符号顺序脚本：Passed；确认 Bootstrap 生命周期先于内部 helper，Redis 公共接口先于私有 helper。
 - `git diff --check`：Passed。
 - 旧能力不存在：Passed；未新增第二套启动入口、Redis client manager 或 shared 公共契约，原有入口继续是唯一调用表面。
 - 重新引入条件：若真实消费者需要独立模块职责、现有文件承担多个外部适配主题，或运行时证据证明当前布局阻碍修复，则另行提出拆分决策。
 - `docker compose exec -T api uv run --group test pytest test/unit -m "not slow"`：2427 passed, 55 skipped；本次变更未改运行语义，真实 Compose worker 关闭/重启链路仍需 integration/E2E 门禁确认。
-- `docker compose exec -T api uv run ruff check yuxi` 与 `docker compose exec -T api uv run ruff format yuxi --check`：Not passed；仓库中未由本次整理修改的 `yuxi/api/routers/agents/management.py` 存在既有 E501/format 问题，受影响文件的 ruff 检查已单独通过。
+- `docker compose exec -T api uv run ruff check pisuan` 与 `docker compose exec -T api uv run ruff format pisuan --check`：Not passed；仓库中未由本次整理修改的 `pisuan/api/routers/agents/management.py` 存在既有 E501/format 问题，受影响文件的 ruff 检查已单独通过。
 - 未执行 integration、E2E；真实 Compose worker 关闭/重启链路仍未验证。

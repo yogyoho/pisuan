@@ -246,7 +246,7 @@ test('FIFO 领取只用真实 item 替换对应乐观输入，并通知持久运
     role: 'user',
     status: 'completed',
     content: [],
-    yuxi: { input_id: 'input' }
+    pisuan: { input_id: 'input' }
   }
   t.mock.method(agentApi, 'getThreadQueue', async () => ({
     inputs: [{ input_id: 'input', status: 'pending' }]
@@ -314,10 +314,10 @@ for (const failed of [false, true]) {
       run_id: 'new-run',
       items: [{
         id: 'new-item', type: 'message', role: 'user', status: 'completed', content: [],
-        yuxi: { input_id: 'new-input' }
+        pisuan: { input_id: 'new-input' }
       }]
     })
     await newRecovered
-    assert.equal(getThreadState('thread').itemState.items['new-item'].yuxi.input_id, 'new-input')
+    assert.equal(getThreadState('thread').itemState.items['new-item'].pisuan.input_id, 'new-input')
   })
 }

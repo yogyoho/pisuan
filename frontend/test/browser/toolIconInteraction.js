@@ -94,9 +94,9 @@ async originalPage => {
       }
       await page.evaluate(() => document.activeElement?.blur())
       await page.locator('h2').hover()
-      await page.screenshot({ path: `/tmp/yuxi-tool-icons-${dark ? 'dark' : 'light'}.png` })
+      await page.screenshot({ path: `/tmp/pisuan-tool-icons-${dark ? 'dark' : 'light'}.png` })
       await page.locator('#timeline-image .tool-header').hover()
-      await page.screenshot({ path: `/tmp/yuxi-tool-icons-${dark ? 'dark' : 'light'}-hover.png` })
+      await page.screenshot({ path: `/tmp/pisuan-tool-icons-${dark ? 'dark' : 'light'}-hover.png` })
     }
     return evidence
   } finally { await context.close() }

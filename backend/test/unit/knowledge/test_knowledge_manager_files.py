@@ -2,11 +2,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.identity.permissions import ResourcePermission
-from yuxi.modules.knowledge.manager import KnowledgeBaseManager
-from yuxi.modules.knowledge.services import access as knowledge_access
-from yuxi.modules.knowledge.services import bases as knowledge_bases
-from yuxi.modules.knowledge.services import documents as knowledge_documents
+from pisuan.modules.identity.permissions import ResourcePermission
+from pisuan.modules.knowledge.manager import KnowledgeBaseManager
+from pisuan.modules.knowledge.services import access as knowledge_access
+from pisuan.modules.knowledge.services import bases as knowledge_bases
+from pisuan.modules.knowledge.services import documents as knowledge_documents
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.unit]
 
@@ -142,23 +142,23 @@ def patch_repositories(monkeypatch):
     FakeKnowledgeFileRepository.exists_calls = []
     FakeKnowledgeFileRepository.action_id_calls = []
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
         FakeKnowledgeBaseRepository,
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.files.KnowledgeFileRepository",
+        "pisuan.modules.knowledge.repositories.files.KnowledgeFileRepository",
         FakeKnowledgeFileRepository,
     )
     monkeypatch.setattr(
-        "yuxi.modules.identity.repositories.users.UserRepository",
+        "pisuan.modules.identity.repositories.users.UserRepository",
         FakeUserRepository,
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.factory.KnowledgeBaseFactory.is_type_supported",
+        "pisuan.modules.knowledge.factory.KnowledgeBaseFactory.is_type_supported",
         staticmethod(lambda _kb_type: True),
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.factory.KnowledgeBaseFactory.get_kb_class",
+        "pisuan.modules.knowledge.factory.KnowledgeBaseFactory.get_kb_class",
         staticmethod(lambda _kb_type: FakeKnowledgeBaseClass),
     )
 
@@ -230,11 +230,11 @@ async def test_get_knowledge_bases_skips_rows_with_invalid_metadata(monkeypatch)
             ]
 
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.factory.KnowledgeBaseFactory.get_kb_class",
+        "pisuan.modules.knowledge.factory.KnowledgeBaseFactory.get_kb_class",
         staticmethod(lambda kb_type: BrokenKnowledgeBaseClass if kb_type == "notion" else FakeKnowledgeBaseClass),
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
         MultiKnowledgeBaseRepository,
     )
 
@@ -253,7 +253,7 @@ async def test_get_knowledge_bases_by_user_sets_permission_and_redacts_readonly_
             return [record]
 
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
         SecretKnowledgeBaseRepository,
     )
 

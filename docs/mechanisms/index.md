@@ -10,8 +10,8 @@
 | --- | --- |
 | Thread / Session | 同一长期会话；`Session` 映射 `sessions` 表，`id` 是内部行主键，`thread_id` 是业务身份。接收与会话用例在 Agent services，见[输入队列](./agent-request-queue.md) |
 | `agent_id` / Agent slug | 会话与现有协议中的 `agent_id` 保存 `Agent.slug`；按所属契约使用原字段，不把它当作 Agent 数字主键，见[Public API](../advanced/agents-public-api.md) |
-| `modules/models` / 各域 `models.py` | 前者拥有 chat/embed/rerank 调用和 providers 配置，不是 ORM 汇总；后者拥有对应业务域的持久映射，见[模型域入口](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/models/__init__.py) |
-| Skill 管理 / 运行 | 共享、个人、安装草稿、Agent 绑定分别从 shared、personal、install_draft、bound 进入；授权、内容提交、投影和运行快照是共同边界，见[Skill 代码入口](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/__init__.py) |
+| `modules/models` / 各域 `models.py` | 前者拥有 chat/embed/rerank 调用和 providers 配置，不是 ORM 汇总；后者拥有对应业务域的持久映射，见[模型域入口](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/models/__init__.py) |
+| Skill 管理 / 运行 | 共享、个人、安装草稿、Agent 绑定分别从 shared、personal、install_draft、bound 进入；授权、内容提交、投影和运行快照是共同边界，见[Skill 代码入口](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/__init__.py) |
 | Input / Receipt | 一次提交的原始输入，以及幂等接收事实；由输入接收事务保存，见[输入队列](./agent-request-queue.md) |
 | Turn / Run | 一轮工作与其中的一段执行；运行租约属于 Run，Turn 从指定结果 Run 取最终输出，见[运行上下文](./agent-runtime.md) |
 | Workdir | Project 绑定的工作目录，由 workspace 边界校验归属和访问，见[沙盒与文件系统](./sandbox.md) |

@@ -2,8 +2,8 @@
 
 import json
 
-from yuxi.infrastructure.postgres.base import NormalizedJSON, normalize_json_nul
-from yuxi.modules.agents.models.messages import Message
+from pisuan.infrastructure.postgres.base import NormalizedJSON, normalize_json_nul
+from pisuan.modules.agents.models.messages import Message
 
 
 def test_normalize_json_nul_replaces_nul_in_nested_strings_and_keys():

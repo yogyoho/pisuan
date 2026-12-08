@@ -8,15 +8,15 @@ import pytest
 from sqlalchemy import select
 
 from test.integration.api.helpers import create_default_agent_thread, delete_created_threads, get_thread_workdir_path
-from yuxi.modules.agents.models.messages import Message
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.models.turns import AgentTurn
-from yuxi.modules.extensions.tools.builtin.present_artifacts import present_artifacts
-from yuxi.modules.workspace.filesystem import Workspace
-from yuxi.modules.workspace.models import Project
-from yuxi.modules.workspace.runtime_paths import runtime_workdir_path, workspace_scope_from_runtime_path
-from yuxi.shared.datetime import format_utc_datetime, utc_now
+from pisuan.modules.agents.models.messages import Message
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.models.turns import AgentTurn
+from pisuan.modules.extensions.tools.builtin.present_artifacts import present_artifacts
+from pisuan.modules.workspace.filesystem import Workspace
+from pisuan.modules.workspace.models import Project
+from pisuan.modules.workspace.runtime_paths import runtime_workdir_path, workspace_scope_from_runtime_path
+from pisuan.shared.datetime import format_utc_datetime, utc_now
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

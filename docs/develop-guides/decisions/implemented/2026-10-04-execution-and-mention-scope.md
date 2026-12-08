@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/models/inputs.py
+Owner：backend/pisuan/modules/agents/models/inputs.py
 
 ## 问题
 

@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.knowledge.repositories.files import first_matching_fingerprint
-from yuxi.modules.knowledge.utils.kb_utils import content_parser_id
+from pisuan.modules.knowledge.repositories.files import first_matching_fingerprint
+from pisuan.modules.knowledge.utils.kb_utils import content_parser_id
 
 pytestmark = pytest.mark.unit
 

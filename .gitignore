@@ -1,4 +1,4 @@
-.yuxi/
+.pisuan/
 
 *.egg-info
 
@@ -50,7 +50,7 @@ cache
 .claude
 .cursor
 .codex
-.yuxi-identity/
+.pisuan-identity/
 .pytest_cache
 .zcode
 /.zcodeignore

@@ -64,7 +64,7 @@ async (page) => {
             const { nextTick } = await import(module.match(/from "([^"]*\/vue\.js[^"]*)"/)[1])
             await nextTick()
           }, key)
-          await page.waitForFunction(() => document.querySelector('#widget-composition-probe .yuxi-widget .widget-node'))
+          await page.waitForFunction(() => document.querySelector('#widget-composition-probe .pisuan-widget .widget-node'))
           const result = await page.evaluate(key => {
             const root = document.querySelector('#widget-composition-probe main')
             const check = (valid, message) => { if (!valid) errors.push(message) }
@@ -120,7 +120,7 @@ async (page) => {
           measurements.push({ theme, viewport, ...result })
           failures.push(...result.errors.map(error => `${theme}/${viewport}/${key}: ${error}`))
           if (viewport === 1024 && ['nested', 'columns', 'fixed', 'form', 'density'].includes(key)) {
-            await page.locator('#widget-composition-probe main').screenshot({ path: `/tmp/yuxi-widget-composition-${key}-${theme}.png` })
+            await page.locator('#widget-composition-probe main').screenshot({ path: `/tmp/pisuan-widget-composition-${key}-${theme}.png` })
           }
         }
       }
@@ -136,7 +136,7 @@ async (page) => {
     if (await legend.getAttribute('aria-pressed') !== 'true') throw new Error('图例无法恢复系列')
     await chart.locator('summary').click()
     await chart.getByRole('cell', { name: '20', exact: true }).waitFor()
-    await chart.screenshot({ path: '/tmp/yuxi-chat-entry-chart.png' })
+    await chart.screenshot({ path: '/tmp/pisuan-chat-entry-chart.png' })
     return { passed: measurements.length, measurements, chart: true }
   } finally {
     await page.evaluate(theme => {

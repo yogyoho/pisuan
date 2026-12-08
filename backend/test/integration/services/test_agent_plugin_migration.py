@@ -12,9 +12,9 @@ import pytest
 from sqlalchemy import text
 
 from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
-from yuxi.infrastructure.postgres.schema import get_schema_versions, require_current_schema
-from yuxi.migrations.agent_plugins import apply_plugin_migration, export_plugin_migration
-from yuxi.migrations.schema import create_business_tables, create_knowledge_tables, create_schema_version_table, record_schema_version
+from pisuan.infrastructure.postgres.schema import get_schema_versions, require_current_schema
+from pisuan.migrations.agent_plugins import apply_plugin_migration, export_plugin_migration
+from pisuan.migrations.schema import create_business_tables, create_knowledge_tables, create_schema_version_table, record_schema_version
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -37,7 +37,7 @@ async def create_legacy_schema(manager):
 
 async def assert_legacy_schema(conn):
     """拒绝迁移后回读源版本及旧连接表结构。"""
-    assert dict((await conn.execute(text("SELECT domain,version FROM yuxi_schema_migrations"))).all()) == {"business": 2, "knowledge": 2}
+    assert dict((await conn.execute(text("SELECT domain,version FROM pisuan_schema_migrations"))).all()) == {"business": 2, "knowledge": 2}
     assert not await conn.scalar(
         text("""SELECT EXISTS (SELECT 1 FROM information_schema.columns
                 WHERE table_schema=current_schema() AND table_name='mcp_servers' AND column_name='code_owned')""")
@@ -72,10 +72,10 @@ async def test_plugin_migration_rejects_unsupported_schema_versions(tmp_path, ve
                 text("""INSERT INTO agents(slug,backend_id,name,pics,config_json,share_config,visibility,is_builtin,is_default)
                 VALUES ('demo','chatbot','Demo','[]','{"context":{"mcps":["knowledge"]}}','{}','shared',false,false)""")
             )
-            await conn.execute(text("DELETE FROM yuxi_schema_migrations"))
+            await conn.execute(text("DELETE FROM pisuan_schema_migrations"))
             for domain, version in versions.items():
                 await conn.execute(
-                    text("INSERT INTO yuxi_schema_migrations(domain,version) VALUES (:domain,:version)"),
+                    text("INSERT INTO pisuan_schema_migrations(domain,version) VALUES (:domain,:version)"),
                     {"domain": domain, "version": version},
                 )
         review = tmp_path / "review"
@@ -86,7 +86,7 @@ async def test_plugin_migration_rejects_unsupported_schema_versions(tmp_path, ve
         with pytest.raises(ValueError, match=error):
             await apply_plugin_migration(manager, review)
         async with engine.connect() as conn:
-            assert dict((await conn.execute(text("SELECT domain,version FROM yuxi_schema_migrations"))).all()) == versions
+            assert dict((await conn.execute(text("SELECT domain,version FROM pisuan_schema_migrations"))).all()) == versions
             assert await conn.scalar(text("SELECT config_json FROM agents")) == {"context": {"mcps": ["knowledge"]}}
             rows = await conn.execute(
                 text(
@@ -115,7 +115,7 @@ async def test_plugin_migration_rejects_unsupported_schema_versions(tmp_path, ve
 )
 async def test_plugin_migration_converts_confirmed_old_mcp_selections(tmp_path, monkeypatch, legacy_servers, mcps, expected):
     """v2 只转换旧库已有的能力，非标准设备连接须从旧清单确认。"""
-    from yuxi.migrations import agent_plugins
+    from pisuan.migrations import agent_plugins
 
     schema, admin, engine, manager = await create_isolated_manager("pytest_plugin_first_upgrade")
     monkeypatch.setattr(agent_plugins, "user_workspace_dir", lambda uid: tmp_path / uid)
@@ -158,7 +158,7 @@ async def test_plugin_migration_converts_confirmed_old_mcp_selections(tmp_path, 
                 "system_prompt": "kept",
                 "context": expected,
             }
-            assert dict((await conn.execute(text("SELECT domain,version FROM yuxi_schema_migrations"))).all()) == {
+            assert dict((await conn.execute(text("SELECT domain,version FROM pisuan_schema_migrations"))).all()) == {
                 "business": 5,
                 "knowledge": 2,
             }
@@ -262,7 +262,7 @@ async def test_plugin_migration_converts_session_knowledge_without_claiming_othe
 
 async def test_new_builtin_cannot_take_over_existing_uploaded_skill(tmp_path, monkeypatch):
     """即使配置未引用同名上传包，导出和已审阅的应用也须在旧库上拒绝。"""
-    from yuxi.migrations import agent_plugins
+    from pisuan.migrations import agent_plugins
 
     monkeypatch.setattr(agent_plugins, "get_skill_data_dir", lambda: tmp_path)
     schema, admin, engine, manager = await create_isolated_manager("pytest_builtin_collision")
@@ -298,12 +298,12 @@ async def test_new_builtin_cannot_take_over_existing_uploaded_skill(tmp_path, mo
 
 async def test_plugin_migration_rejects_direct_selection_of_new_plugin_entry(tmp_path, monkeypatch):
     """新插件采用既有 Skill 标识时，Agent 与已冻结会话都须先清理普通入口选择。"""
-    from yuxi.migrations import agent_plugins
-    from yuxi.modules.agents.runtime.context import BaseContext
-    from yuxi.modules.extensions.plugins import registry
-    from yuxi.modules.extensions.plugins.base import YuxiPlugin
+    from pisuan.migrations import agent_plugins
+    from pisuan.modules.agents.runtime.context import BaseContext
+    from pisuan.modules.extensions.plugins import registry
+    from pisuan.modules.extensions.plugins.base import PisuanPlugin
 
-    class ReportPlugin(YuxiPlugin):
+    class ReportPlugin(PisuanPlugin):
         """把旧普通报表说明作为新插件入口。"""
 
         plugin_id = "report-plugin"
@@ -364,12 +364,12 @@ async def test_plugin_migration_rejects_direct_selection_of_new_plugin_entry(tmp
 @pytest.fixture
 def report_plugins(monkeypatch):
     """安装接管旧连接的报表插件和仅发布新连接的插件。"""
-    from yuxi.modules.extensions.mcp import builtin
-    from yuxi.modules.extensions.mcp.config import BuiltinMCP
-    from yuxi.modules.extensions.plugins import registry
-    from yuxi.modules.extensions.plugins.base import YuxiPlugin
+    from pisuan.modules.extensions.mcp import builtin
+    from pisuan.modules.extensions.mcp.config import BuiltinMCP
+    from pisuan.modules.extensions.plugins import registry
+    from pisuan.modules.extensions.plugins.base import PisuanPlugin
 
-    class Reports(YuxiPlugin):
+    class Reports(PisuanPlugin):
         """发布既有报表连接的业务插件。"""
 
         plugin_id = entry_skill = "report-plugin"
@@ -377,7 +377,7 @@ def report_plugins(monkeypatch):
         skills = ("report-plugin",)
         mcps = (BuiltinMCP(slug="reports", manifest={"type": "http", "url": "https://reports.example/mcp"}),)
 
-    class NewPlugin(YuxiPlugin):
+    class NewPlugin(PisuanPlugin):
         """接管已被旧管理员删除的连接标识。"""
 
         plugin_id = entry_skill = "new-report"
@@ -398,7 +398,7 @@ def report_plugins(monkeypatch):
 
 async def test_upgrade_claims_reviewed_custom_builtin_rows_and_rejects_collisions(tmp_path, report_plugins):
     """回读旧清单认领的行，覆盖保留、撤下、同名普通连接与审阅后行被替换。"""
-    from yuxi.modules.agents.runtime.context import BaseContext
+    from pisuan.modules.agents.runtime.context import BaseContext
 
     schema, admin, engine, manager = await create_isolated_manager("pytest_legacy_mcp_owners")
     try:
@@ -482,7 +482,7 @@ async def test_upgrade_claims_reviewed_custom_builtin_rows_and_rejects_collision
 async def test_direct_selection_does_not_authorize_a_larger_plugin(tmp_path, report_plugins, table, extra, malformed_field):
     """导出和应用都拒绝从单项直接选择扩大权限，已明确启用的插件可保留。"""
     from langchain_core.tools import tool
-    from yuxi.modules.extensions.mcp.config import BuiltinMCP
+    from pisuan.modules.extensions.mcp.config import BuiltinMCP
 
     @tool
     def publish_report() -> str:
@@ -565,8 +565,8 @@ async def test_plugin_migration_cli_registers_models_in_a_cold_process(tmp_path)
         import runpy
         import sys
         from sqlalchemy.ext.asyncio import create_async_engine
-        from yuxi.infrastructure.postgres.manager import PostgresManager
-        from yuxi.infrastructure.postgres import models
+        from pisuan.infrastructure.postgres.manager import PostgresManager
+        from pisuan.infrastructure.postgres import models
 
         def initialize_isolated(self):
             """仅替换连接边界，将正式 CLI 的全部查询限制在测试 Schema。"""
@@ -585,7 +585,7 @@ async def test_plugin_migration_cli_registers_models_in_a_cold_process(tmp_path)
     isolated_env = {
         **os.environ,
         "PLUGIN_CLI_TEST_SCHEMA": schema,
-        "YUXI_SKILL_DATA_DIR": str(tmp_path / "skills"),
+        "PISUAN_SKILL_DATA_DIR": str(tmp_path / "skills"),
     }
     try:
         await create_legacy_schema(manager)
@@ -593,7 +593,7 @@ async def test_plugin_migration_cli_registers_models_in_a_cold_process(tmp_path)
         for action, omit_models in (("export", "1"), ("export", "0"), ("apply", "0")):
             result = await asyncio.to_thread(
                 subprocess.run,
-                [sys.executable, "-c", script, "yuxi.migrations.agent_plugins", action, str(review)],
+                [sys.executable, "-c", script, "pisuan.migrations.agent_plugins", action, str(review)],
                 env={**isolated_env, "PLUGIN_CLI_OMIT_MODELS": omit_models},
                 capture_output=True,
                 text=True,
@@ -613,7 +613,7 @@ async def test_plugin_migration_cli_registers_models_in_a_cold_process(tmp_path)
                     "configs": [],
                 }
             async with engine.connect() as conn:
-                assert dict((await conn.execute(text("SELECT domain,version FROM yuxi_schema_migrations"))).all()) == {
+                assert dict((await conn.execute(text("SELECT domain,version FROM pisuan_schema_migrations"))).all()) == {
                     "business": 5 if action == "apply" else 2,
                     "knowledge": 2,
                 }
@@ -645,7 +645,7 @@ async def test_plugin_migration_cli_registers_models_in_a_cold_process(tmp_path)
         for module, version in (("agent_state_view", 6), ("workspace_recent_files", 7), ("workspace_usage", 8)):
             result = await asyncio.to_thread(
                 subprocess.run,
-                [sys.executable, "-c", script, f"yuxi.migrations.{module}"],
+                [sys.executable, "-c", script, f"pisuan.migrations.{module}"],
                 env=isolated_env,
                 capture_output=True,
                 text=True,
@@ -663,8 +663,8 @@ async def test_plugin_migration_cli_registers_models_in_a_cold_process(tmp_path)
 @pytest.mark.parametrize("template_config", [{}, {"system_prompt": "preserved"}])
 async def test_plugin_upgrade_requires_reviewed_deployment_and_preserves_content(tmp_path, monkeypatch, template_config):
     """缺少部署声明拒绝；部署后转换内容与选择，重复升级不改变事实。"""
-    from yuxi.migrations import agent_plugins
-    from yuxi.modules.extensions.plugins import registry
+    from pisuan.migrations import agent_plugins
+    from pisuan.modules.extensions.plugins import registry
 
     schema, admin, engine, manager = await create_isolated_manager("pytest_plugin_upgrade")
     root = tmp_path / "skills"
@@ -754,7 +754,7 @@ async def test_plugin_upgrade_requires_reviewed_deployment_and_preserves_content
         await apply_plugin_migration(manager, review)
         await apply_plugin_migration(manager, review)
         async with engine.connect() as conn:
-            assert await conn.scalar(text("SELECT version FROM yuxi_schema_migrations WHERE domain='business'")) == 5
+            assert await conn.scalar(text("SELECT version FROM pisuan_schema_migrations WHERE domain='business'")) == 5
             config = await conn.scalar(text("SELECT config_json FROM agents WHERE slug='demo'"))
             assert await conn.scalar(text("SELECT config_json FROM agents WHERE slug='shared-template'")) == {
                 **template_config,
@@ -765,7 +765,7 @@ async def test_plugin_upgrade_requires_reviewed_deployment_and_preserves_content
             current = await conn.scalar(text("SELECT dir_path FROM skills WHERE slug='custom-research'"))
             assert "tool_dependencies" not in (root / current / "SKILL.md").read_text()
             assert (root / current / "SKILL.md").read_bytes().endswith(b"Research body\r\n")
-            from yuxi.modules.extensions.skills.package import parse_skill_markdown
+            from pisuan.modules.extensions.skills.package import parse_skill_markdown
 
             assert parse_skill_markdown((root / current / "SKILL.md").read_text())[2] == 'Research. CREATE (from scratch): "report".'
             assert (
@@ -833,7 +833,7 @@ async def test_plugin_upgrade_rejects_resumable_work_before_any_mutation(tmp_pat
 @pytest.mark.parametrize("enabled", [False, True])
 async def test_migration_removes_disabled_or_revoked_entries_from_session(tmp_path, monkeypatch, enabled):
     """旧入口必须退出普通选择；被停用或撤权时不转换为插件授权。"""
-    from yuxi.migrations import agent_plugins
+    from pisuan.migrations import agent_plugins
 
     schema, admin, engine, manager = await create_isolated_manager("pytest_plugin_revoked")
     root = tmp_path / "skills"
@@ -883,7 +883,7 @@ async def test_migration_removes_disabled_or_revoked_entries_from_session(tmp_pa
 @pytest.mark.parametrize("slug", ["deep-research", "image-gen"])
 async def test_content_builtin_preserves_skill_and_tool_selection(tmp_path, monkeypatch, tools, failure, slug):
     """数据库迁移清除旧依赖，保留图像和研究 Skill 和工具选择。"""
-    from yuxi.migrations import agent_plugins
+    from pisuan.migrations import agent_plugins
 
     schema, admin, engine, manager = await create_isolated_manager("pytest_plugin_plain_skill")
     root = tmp_path / "skills"
@@ -954,7 +954,7 @@ async def test_content_builtin_preserves_skill_and_tool_selection(tmp_path, monk
                 with pytest.raises(OSError, match="injected"):
                     await apply_plugin_migration(manager, review)
             async with engine.connect() as conn:
-                version = await conn.scalar(text("SELECT version FROM yuxi_schema_migrations WHERE domain='business'"))
+                version = await conn.scalar(text("SELECT version FROM pisuan_schema_migrations WHERE domain='business'"))
                 referenced = await conn.scalar(text("SELECT dir_path FROM skills WHERE slug=:slug"), {"slug": slug})
             if failure == "copy":
                 assert version == 2

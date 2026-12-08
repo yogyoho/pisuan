@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/runtime/context.py
+Owner：backend/pisuan/modules/agents/runtime/context.py
 
 ## 问题
 
@@ -25,7 +25,7 @@ Owner：backend/yuxi/modules/agents/runtime/context.py
 | 默认图执行配置的上限是 2000 | Context 或图入口仍使用 300 | context.py / base.py | BaseAgent 配置 unit | 保持旧常量时断言实际 300 与预期 2000 不符 | Passed |
 | 显式配置继续覆盖默认值 | 图入口硬编码默认值 | base.py | 显式 42 与 2000 的参数化 unit | 硬编码 2000 时显式 42 案例失败 | Passed |
 
-`docker compose exec -T api uv run --no-sync --group test pytest test/unit/services/test_base_agent_langfuse_config.py test/unit/agents/test_context_auth.py -q`：29 passed。默认值断言在旧实现上得到 300 并失败。标准 `uv run --group test` 命令因容器中 `yuxi.egg-info` 权限错误无法构建 editable 包，替代命令使用已安装依赖。完整模型任务未验证；本次只改变现有配置默认值，不改变 Run 状态或派发链路。
+`docker compose exec -T api uv run --no-sync --group test pytest test/unit/services/test_base_agent_langfuse_config.py test/unit/agents/test_context_auth.py -q`：29 passed。默认值断言在旧实现上得到 300 并失败。标准 `uv run --group test` 命令因容器中 `pisuan.egg-info` 权限错误无法构建 editable 包，替代命令使用已安装依赖。完整模型任务未验证；本次只改变现有配置默认值，不改变 Run 状态或派发链路。
 
 在 API 容器使用已安装的真实 LangGraph 构造 400 步后结束的图：`recursion_limit=300` 触发 `GraphRecursionError`，读取 `BaseContext` 默认 2000 后执行得到最终 `steps=400`。Worker 容器的新 Python 进程回读默认值为 2000。这些探针验证框架配置与运行环境，不替代完整模型任务的 E2E。
 

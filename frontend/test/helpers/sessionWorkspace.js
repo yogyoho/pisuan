@@ -63,7 +63,7 @@ export async function mountSessionWorkspace(t, readHistory = async () => {}, opt
   useUserStore().token = 'test-token'
   const { mcpApi } = await server.ssrLoadModule('/src/apis/mcp_api.js')
   t.mock.method(mcpApi, 'getMcpServers', async () => ({ success: true, data: [] }))
-  t.mock.method(agentApi, 'getPublicThread', async (id) => ({ id, agent: { id: 'agent' }, yuxi: {} }))
+  t.mock.method(agentApi, 'getPublicThread', async (id) => ({ id, agent: { id: 'agent' }, pisuan: {} }))
   t.mock.method(agentApi, 'checkThreadWorkdir', async () => {})
   t.mock.method(threadApi, 'getThreads', async () => ({ data: [], has_more: false }))
   const { useAgentStore } = await server.ssrLoadModule('/src/modules/agents/model/agent.js')
@@ -90,7 +90,7 @@ export async function mountSessionWorkspace(t, readHistory = async () => {}, opt
     if (options.root) state.mainThread.value = { threadId: options.threadId }
     else state.currentChatId.value = options.threadId
     runtime.getThreadState(options.threadId).detail = {
-      id: options.threadId, agent: { id: 'agent' }, yuxi: {}
+      id: options.threadId, agent: { id: 'agent' }, pisuan: {}
     }
   }
   if (options.send) t.mock.method(state.sessionInput, 'send', options.send)

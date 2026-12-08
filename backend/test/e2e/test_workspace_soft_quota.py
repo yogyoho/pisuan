@@ -16,11 +16,11 @@ from test.e2e.e2e_helpers import (
     wait_for_terminal_turn,
 )
 from test.support.permission_convergence import SHARED, create_agent
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.infrastructure.postgres.models import load_models
-from yuxi.modules.workspace.paths import user_workspace_dir
-from yuxi.modules.workspace.runtime_paths import WORKSPACE_PATH
-from yuxi.modules.workspace.services.quota import scan_workspace_usage
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.infrastructure.postgres.models import load_models
+from pisuan.modules.workspace.paths import user_workspace_dir
+from pisuan.modules.workspace.runtime_paths import WORKSPACE_PATH
+from pisuan.modules.workspace.services.quota import scan_workspace_usage
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.e2e, pytest.mark.slow, pytest.mark.self_managed_resources, pytest.mark.timeout(180)]
 
@@ -64,7 +64,7 @@ async def test_over_quota_allows_active_turn_and_defers_new_turns_in_order(actor
     async def submit(thread_id, key):
         """提交可辨识的 FIFO 输入，保留原始回执。"""
         response = await post_event(
-            thread_id, key, {"type": "agent.session.input.message", "input": [public_message(key)], "yuxi": {"mode": "follow_up"}}
+            thread_id, key, {"type": "agent.session.input.message", "input": [public_message(key)], "pisuan": {"mode": "follow_up"}}
         )
         assert response.status_code == 202, response.text
         return response.json()
@@ -85,7 +85,7 @@ async def test_over_quota_allows_active_turn_and_defers_new_turns_in_order(actor
         )
         assert initial.status_code == 201, initial.text
         thread_id = initial.json()["id"]
-        first = await wait_for_consumed_input(client, headers, initial.json()["yuxi"]["receipt"])
+        first = await wait_for_consumed_input(client, headers, initial.json()["pisuan"]["receipt"])
         first_turn_id = first["turn_id"]
         session = f"/api/v1/agents/sessions/{thread_id}"
         assert await asyncio.to_thread(replay["entered"].wait, 25)
@@ -147,14 +147,14 @@ async def test_over_quota_allows_active_turn_and_defers_new_turns_in_order(actor
                     break
                 assert pending["status"] not in {"failed", "cancelled", "completed"}, pending
                 await asyncio.sleep(0.2)
-        waitpoint = pending["yuxi"]["waitpoint"]
+        waitpoint = pending["pisuan"]["waitpoint"]
         assert waitpoint["run_id"] == first["run_id"] and not (root / proof).exists()
         replay["action"]["plain"] = True
         resumed = await post_event(
             thread_id,
             "resume",
             {
-                "type": "yuxi.session.input.resume",
+                "type": "pisuan.session.input.resume",
                 "turn_id": first_turn_id,
                 "waitpoint_id": waitpoint["id"],
                 "response": {"type": "approval", "decisions": [{"call_id": waitpoint["calls"][0]["call_id"], "decision": "approve"}]},
@@ -175,7 +175,7 @@ async def test_over_quota_allows_active_turn_and_defers_new_turns_in_order(actor
             else:
                 pytest.fail("审批恢复的 Turn 未发布终态事件")
         finished = await wait_for_terminal_turn(client, headers, thread_id, first_turn_id)
-        assert finished["status"] == "completed" and finished["yuxi"]["result_run_id"] == resumed_run, finished
+        assert finished["status"] == "completed" and finished["pisuan"]["result_run_id"] == resumed_run, finished
         assert (root / proof).read_text() == content
 
         idle = await client.post(
@@ -219,7 +219,7 @@ async def test_over_quota_allows_active_turn_and_defers_new_turns_in_order(actor
                 input_id = receipt["input_id"]
                 if await db.fetchval("SELECT status FROM agent_inputs WHERE id=$1", input_id) == "pending":
                     await post_event(
-                        queued_thread, f"cleanup-{input_id}", {"type": "yuxi.session.input.cancel_input", "input_id": input_id}
+                        queued_thread, f"cleanup-{input_id}", {"type": "pisuan.session.input.cancel_input", "input_id": input_id}
                     )
         if thread_id:
             await client.delete("/api/viewer/filesystem/file", headers=headers, params={"thread_id": thread_id, "path": f"/{folder}"})

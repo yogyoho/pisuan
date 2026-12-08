@@ -54,12 +54,12 @@ export const useChatThreadsStore = defineStore('chatThreads', () => {
   const updateThreadSummary = (threadId, summary) => {
     const index = threads.value.findIndex((item) => item.id === threadId)
     if (index === -1 || !summary) return
-    if (summary.yuxi?.archived) {
+    if (summary.pisuan?.archived) {
       threads.value.splice(index, 1)
       return
     }
     const previous = threads.value[index]
-    threads.value[index] = { ...previous, ...summary, yuxi: { ...previous.yuxi, ...summary.yuxi } }
+    threads.value[index] = { ...previous, ...summary, pisuan: { ...previous.pisuan, ...summary.pisuan } }
   }
 
   const markThreadViewed = async (threadId) => {
@@ -67,7 +67,7 @@ export const useChatThreadsStore = defineStore('chatThreads', () => {
     const currentGeneration = threadListGeneration
     try {
       const updatedThread = await threadApi.markThreadViewed(threadId)
-      if (currentGeneration !== threadListGeneration || !updatedThread?.yuxi) return null
+      if (currentGeneration !== threadListGeneration || !updatedThread?.pisuan) return null
       return updatedThread
     } catch (error) {
       if (currentGeneration !== threadListGeneration) return null
@@ -92,7 +92,7 @@ export const useChatThreadsStore = defineStore('chatThreads', () => {
           return {
             ...thread,
             status: latestStatus.status,
-            yuxi: { ...thread.yuxi, ...latestStatus.yuxi }
+            pisuan: { ...thread.pisuan, ...latestStatus.pisuan }
           }
         })
       } catch (error) {
@@ -241,7 +241,7 @@ export const useChatThreadsStore = defineStore('chatThreads', () => {
     const removedIds = []
     const remainingThreads = []
     for (const thread of threads.value) {
-      if (thread.yuxi.project_id !== projectId) {
+      if (thread.pisuan.project_id !== projectId) {
         remainingThreads.push(thread)
         continue
       }
@@ -280,7 +280,7 @@ export const useChatThreadsStore = defineStore('chatThreads', () => {
         )
         if (currentGeneration !== threadListGeneration) return
         updateThreadSummary(threadId, {
-          yuxi: { title: updatedThread.yuxi.title, is_pinned: updatedThread.yuxi.is_pinned }
+          pisuan: { title: updatedThread.pisuan.title, is_pinned: updatedThread.pisuan.is_pinned }
         })
         return updatedThread
       } catch (error) {

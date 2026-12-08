@@ -1,6 +1,6 @@
 # 知识库 MCP 接入
 
-外部项目和 OpenCode 通过 Yuxi API 内置的 Streamable HTTP MCP 访问只读知识库工具。MCP 与 API 使用同一进程、域名和端口，入口是 `/api/mcp`。接入需要该实例签发的 `knowledge` API Key，创建方法见 [API Key 接入](./api-key-integration.md)。每个客户端传入自己的 Key，可见知识库由 Key 所属用户的资源权限决定。 外部客户端可直接连接此端点，无需启用 Agent 插件。
+外部项目和 OpenCode 通过 Pisuan API 内置的 Streamable HTTP MCP 访问只读知识库工具。MCP 与 API 使用同一进程、域名和端口，入口是 `/api/mcp`。接入需要该实例签发的 `knowledge` API Key，创建方法见 [API Key 接入](./api-key-integration.md)。每个客户端传入自己的 Key，可见知识库由 Key 所属用户的资源权限决定。 外部客户端可直接连接此端点，无需启用 Agent 插件。
 
 ## 服务地址
 
@@ -12,24 +12,24 @@ docker compose up -d api
 
 默认本机地址为 `http://127.0.0.1:5050/api/mcp`。通过[可选关闭知识库](./deployment.md#可选关闭知识库)停用后，MCP 路由不注册，返回 HTTP 404；重新开启后恢复同一入口。MCP 会话管理器随 API lifespan 启动和关闭，启动失败会阻止 API 接流量。`/api/system/health` 只证明 API 进程存活，`/api/system/ready` 检查系统就绪。真实检索仍需调用工具并核对片段与来源。
 
-API 启动时读取 `YUXI_MCP_ALLOWED_HOSTS`，默认 `localhost:*,127.0.0.1:*,api:*`。该值是逗号分隔的 HTTP Host 白名单，支持 `:*` 端口匹配。修改环境文件后重新创建 API 容器，并保留部署原有的 Compose 覆盖。通过既有 HTTPS 代理对外提供 MCP 时，保留 `Authorization` 请求头与 `/api/mcp` 路径，并将代理传递的 Host 加入白名单。服务拒绝带浏览器 Origin 的请求，适用客户端是 OpenCode 等服务端 MCP 客户端。
+API 启动时读取 `PISUAN_MCP_ALLOWED_HOSTS`，默认 `localhost:*,127.0.0.1:*,api:*`。该值是逗号分隔的 HTTP Host 白名单，支持 `:*` 端口匹配。修改环境文件后重新创建 API 容器，并保留部署原有的 Compose 覆盖。通过既有 HTTPS 代理对外提供 MCP 时，保留 `Authorization` 请求头与 `/api/mcp` 路径，并将代理传递的 Host 加入白名单。服务拒绝带浏览器 Origin 的请求，适用客户端是 OpenCode 等服务端 MCP 客户端。
 
 ## 配置 OpenCode
 
-以下配置适用于 OpenCode 2.x。将完整 Key 保存到本机 `~/.config/yuxi/knowledge-mcp.key`，文件权限设为 `600`。合并以下配置到 `~/.config/opencode/opencode.json`：
+以下配置适用于 OpenCode 2.x。将完整 Key 保存到本机 `~/.config/pisuan/knowledge-mcp.key`，文件权限设为 `600`。合并以下配置到 `~/.config/opencode/opencode.json`：
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "yuxi-knowledge": {
+      "pisuan-knowledge": {
         "type": "remote",
         "url": "http://127.0.0.1:5050/api/mcp",
         "oauth": false,
         "codemode": false,
         "headers": {
-          "Authorization": "Bearer {file:~/.config/yuxi/knowledge-mcp.key}"
+          "Authorization": "Bearer {file:~/.config/pisuan/knowledge-mcp.key}"
         },
         "timeout": { "catalog": 30000, "execution": 120000 }
       }
@@ -41,15 +41,15 @@ API 启动时读取 `YUXI_MCP_ALLOWED_HOSTS`，默认 `localhost:*,127.0.0.1:*,a
 已有 OpenCode 后台进程时，可通过 CLI 添加或更新连接：
 
 ```bash
-opencode mcp add yuxi-knowledge --global \
+opencode mcp add pisuan-knowledge --global \
   --url http://127.0.0.1:5050/api/mcp \
-  --header 'Authorization=Bearer {file:~/.config/yuxi/knowledge-mcp.key}'
+  --header 'Authorization=Bearer {file:~/.config/pisuan/knowledge-mcp.key}'
 opencode mcp list
 ```
 
-`connected` 表示 MCP 握手和能力发现完成。选择已配置模型后，让 OpenCode “使用 yuxi-knowledge 的 list_kbs 选择知识库，再 query_kb 检索指定主题，并给出来源 file_id”。检查实际工具返回的 `results` 与 `content`，随后用 `open_kb_document` 读取来源原文。五个工具与 [Knowledge Public API](./knowledge-base-api.md#外部查询接口) 调用相同的知识库服务。MCP 的 `query_kb` 额外接受多个知识库 ID。
+`connected` 表示 MCP 握手和能力发现完成。选择已配置模型后，让 OpenCode “使用 pisuan-knowledge 的 list_kbs 选择知识库，再 query_kb 检索指定主题，并给出来源 file_id”。检查实际工具返回的 `results` 与 `content`，随后用 `open_kb_document` 读取来源原文。五个工具与 [Knowledge Public API](./knowledge-base-api.md#外部查询接口) 调用相同的知识库服务。MCP 的 `query_kb` 额外接受多个知识库 ID。
 
-OpenCode 1.x 将服务直接放在 `mcp.yuxi-knowledge` 下，省略 `codemode`，并使用数字 `timeout`。配置格式以对应版本的 [OpenCode MCP 文档](https://dev.opencode.ai/v2/docs/mcp-servers/)为准。不要输出展开后的客户端配置，其中可能包含完整凭据。
+OpenCode 1.x 将服务直接放在 `mcp.pisuan-knowledge` 下，省略 `codemode`，并使用数字 `timeout`。配置格式以对应版本的 [OpenCode MCP 文档](https://dev.opencode.ai/v2/docs/mcp-servers/)为准。不要输出展开后的客户端配置，其中可能包含完整凭据。
 
 ## 调用结果
 

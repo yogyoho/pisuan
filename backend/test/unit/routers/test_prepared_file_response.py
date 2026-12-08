@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from yuxi.api.responses.files import render_file_result
-from yuxi.shared.files import PreparedFile
+from pisuan.api.responses.files import render_file_result
+from pisuan.shared.files import PreparedFile
 
 
 @pytest.mark.parametrize("failure", [OSError, asyncio.CancelledError])

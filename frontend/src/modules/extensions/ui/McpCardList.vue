@@ -4,7 +4,7 @@
       <template #actions>
         <a-tooltip title="刷新连接器" placement="bottom">
           <a-button
-            class="yuxi-refresh-button lucide-icon-btn"
+            class="pisuan-refresh-button lucide-icon-btn"
             aria-label="刷新连接器"
             :disabled="loading"
             @click="fetchServers"

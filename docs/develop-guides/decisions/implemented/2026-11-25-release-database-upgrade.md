@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/migrations/agent_plugins.py
+Owner：backend/pisuan/migrations/agent_plugins.py
 
 ## 问题
 
@@ -20,7 +20,7 @@ Owner：backend/yuxi/migrations/agent_plugins.py
 
 ## 后果
 
-0.8.0 正式库已具备个人 MCP 凭证列与真实知识库目录。对应早期部署的补列、目录审计和转换保存在 [0.8.0 标签](https://github.com/xerrors/Yuxi/tree/v0.8.0/backend/yuxi/migrations)。旧部署可按匹配标签的规程处理。本决定更新[目录实体化](./2026-08-24-knowledge-folder-materialization.md)、[个人凭证](./2026-11-06-mcp-personal-credentials.md)、[插件运行能力](./2026-11-17-agent-plugins.md)及[专属 MCP](./2026-11-24-plugin-bundles.md)的升级范围。
+0.8.0 正式库已具备个人 MCP 凭证列与真实知识库目录。对应早期部署的补列、目录审计和转换保存在 [0.8.0 标签](https://github.com/xerrors/Yuxi/tree/v0.8.0/backend/pisuan/migrations)。旧部署可按匹配标签的规程处理。本决定更新[目录实体化](./2026-08-24-knowledge-folder-materialization.md)、[个人凭证](./2026-11-06-mcp-personal-credentials.md)、[插件运行能力](./2026-11-17-agent-plugins.md)及[专属 MCP](./2026-11-24-plugin-bundles.md)的升级范围。
 
 版本表记录结构契约。运行过未发布源码的站点需自行核对来源与备份。跨版本回退须恢复相配套的数据库及文件；新 worker 的 checkpoint 留存与旧消息 JSON NUL 修复各自有独立的触发条件。见[候选更新说明](../../releases/0.8.1.md)。
 

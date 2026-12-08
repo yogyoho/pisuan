@@ -5,14 +5,14 @@ import pytest
 from sqlalchemy import select
 
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.api.dependencies.auth import get_db, get_required_user
-from yuxi.api.routers.agents.management import agent_router
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.agents.runtime.context import normalize_agent_context_config
-from yuxi.modules.extensions.plugins import registry
-from yuxi.modules.extensions.plugins.base import YuxiPlugin
-from yuxi.modules.extensions.skills.models import Skill
-from yuxi.modules.identity.models import User
+from pisuan.api.dependencies.auth import get_db, get_required_user
+from pisuan.api.routers.agents.management import agent_router
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.agents.runtime.context import normalize_agent_context_config
+from pisuan.modules.extensions.plugins import registry
+from pisuan.modules.extensions.plugins.base import PisuanPlugin
+from pisuan.modules.extensions.skills.models import Skill
+from pisuan.modules.identity.models import User
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_managed_resources]
 
@@ -20,7 +20,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_man
 async def test_plugin_directory_and_write_follow_entry_visibility_and_target_agent(monkeypatch):
     """隐藏名称不泄露，显式越权新增被拒绝，绑定入口只出现在目标智能体。"""
 
-    class PrivatePlugin(YuxiPlugin):
+    class PrivatePlugin(PisuanPlugin):
         """来自私有 Skill 的部署声明。"""
 
         plugin_id = "private-plugin"
@@ -100,7 +100,7 @@ async def test_plugin_directory_and_write_follow_entry_visibility_and_target_age
         app.dependency_overrides[get_db] = database
         app.dependency_overrides[get_required_user] = lambda: reader
         # 此测试不使用知识资源，独立验证插件目录。
-        monkeypatch.setattr("yuxi.modules.knowledge.mcp.client.knowledge_resource_options", lambda uid: _empty())
+        monkeypatch.setattr("pisuan.modules.knowledge.mcp.client.knowledge_resource_options", lambda uid: _empty())
         async with serve_http(app) as client:
             target = await client.get("/api/agent/target")
             assert target.status_code == 200, target.text

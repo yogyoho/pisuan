@@ -32,7 +32,7 @@ class ContainerPermissionTests(unittest.TestCase):
         source = (ROOT / "docker/api.Dockerfile").read_text()
         recipe = source[source.index("# 复制项目配置文件") : source.index("RUN uv sync")]
         entrypoint = next(line for line in source.splitlines() if line.startswith("COPY ") and "docker/api-entrypoint.sh" in line)
-        with tempfile.TemporaryDirectory(prefix="yuxi-image-permissions-") as directory:
+        with tempfile.TemporaryDirectory(prefix="pisuan-image-permissions-") as directory:
             context = Path(directory)
             for name in (
                 "pyproject.toml",
@@ -40,7 +40,7 @@ class ContainerPermissionTests(unittest.TestCase):
                 "uv.lock",
                 "README.md",
                 "MANIFEST.in",
-                "yuxi/sub/module.py",
+                "pisuan/sub/module.py",
             ):
                 path = context / "backend" / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -55,7 +55,7 @@ class ContainerPermissionTests(unittest.TestCase):
             script.chmod(0o600)
             for broken in (False, True):
                 with self.subTest(broken=broken):
-                    image = "yuxi-permissions-test:" + uuid.uuid4().hex
+                    image = "pisuan-permissions-test:" + uuid.uuid4().hex
                     fragment = re.sub(r"--chmod=0?644", "--chmod=0600", recipe) if broken else recipe
                     dockerfile = f"FROM alpine:3.20\nWORKDIR /app\n{fragment}\n{entrypoint}\nUSER 1000:1000\n"
                     try:
@@ -72,9 +72,9 @@ class ContainerPermissionTests(unittest.TestCase):
                         self.assertEqual(result.returncode, 0, result.stderr)
                         result = container_shell(
                             image,
-                            "cat /app/pyproject.toml /app/yuxi/sub/module.py; test ! -w /app/pyproject.toml; "
-                            "test -x /usr/local/bin/yuxi-entrypoint; "
-                            'stat -c "%u:%g %a" /app/pyproject.toml /app/yuxi/sub /app/yuxi/sub/module.py',
+                            "cat /app/pyproject.toml /app/pisuan/sub/module.py; test ! -w /app/pyproject.toml; "
+                            "test -x /usr/local/bin/pisuan-entrypoint; "
+                            'stat -c "%u:%g %a" /app/pyproject.toml /app/pisuan/sub /app/pisuan/sub/module.py',
                             user="1000:1000",
                         )
                         if broken:
@@ -102,18 +102,18 @@ class ContainerPermissionTests(unittest.TestCase):
         self,
     ):
         """真实 Compose 准备根目录，保留历史文件，写入受阻时失败。"""
-        with tempfile.TemporaryDirectory(prefix="yuxi-storage-permissions-") as directory:
+        with tempfile.TemporaryDirectory(prefix="pisuan-storage-permissions-") as directory:
             state = Path(directory) / "state"
             state.mkdir()
-            project = "yuxi-permissions-" + uuid.uuid4().hex[:10]
+            project = "pisuan-permissions-" + uuid.uuid4().hex[:10]
             env = Path(directory) / "fixture.env"
             values = {
                 "COMPOSE_PROJECT_NAME": project,
-                "YUXI_STATE_DIR": str(state),
-                "YUXI_ENV_FILE": str(env),
+                "PISUAN_STATE_DIR": str(state),
+                "PISUAN_ENV_FILE": str(env),
                 "JWT_SECRET_KEY": "j" * 64,
                 "API_KEY_DERIVATION_SECRET": "a" * 64,
-                "YUXI_INSTANCE_ID": project,
+                "PISUAN_INSTANCE_ID": project,
                 "POSTGRES_PASSWORD": "test-postgres",
                 "NEO4J_PASSWORD": "test-neo4j",
                 "MINIO_ACCESS_KEY": "test-access",
@@ -136,8 +136,8 @@ class ContainerPermissionTests(unittest.TestCase):
                 os.environ,
                 {
                     "COMPOSE_PROJECT_NAME": project + "-wrong",
-                    "YUXI_STATE_DIR": str(Path(directory) / "unrelated-state"),
-                    "YUXI_ENV_FILE": str(env),
+                    "PISUAN_STATE_DIR": str(Path(directory) / "unrelated-state"),
+                    "PISUAN_ENV_FILE": str(env),
                 },
             )
             conflict.start()
@@ -156,9 +156,9 @@ class ContainerPermissionTests(unittest.TestCase):
                 self.assertEqual(built.returncode, 0, built.stderr)
                 seed = container_shell(
                     image,
-                    "mkdir -p /state/yuxi/threads/legacy; printf sentinel > /state/yuxi/threads/legacy/file; "
-                    "chown 1234:1235 /state/yuxi/threads/legacy /state/yuxi/threads/legacy/file; "
-                    "chmod 0711 /state/yuxi/threads/legacy; chmod 0600 /state/yuxi/threads/legacy/file",
+                    "mkdir -p /state/pisuan/threads/legacy; printf sentinel > /state/pisuan/threads/legacy/file; "
+                    "chown 1234:1235 /state/pisuan/threads/legacy /state/pisuan/threads/legacy/file; "
+                    "chmod 0711 /state/pisuan/threads/legacy; chmod 0600 /state/pisuan/threads/legacy/file",
                     state=state,
                 )
                 self.assertEqual(seed.returncode, 0, seed.stderr)
@@ -167,9 +167,9 @@ class ContainerPermissionTests(unittest.TestCase):
                     self.assertEqual(prepared.returncode, 0, prepared.stderr)
                 inspected = container_shell(
                     image,
-                    'stat -c "%u:%g %a" /state/yuxi/threads /state/yuxi/skill-sources /state/yuxi/skill-projections '
-                    "/state/milvus/milvus /state/milvus/logs /state/yuxi/threads/legacy /state/yuxi/threads/legacy/file; "
-                    "cat /state/yuxi/threads/legacy/file",
+                    'stat -c "%u:%g %a" /state/pisuan/threads /state/pisuan/skill-sources /state/pisuan/skill-projections '
+                    "/state/milvus/milvus /state/milvus/logs /state/pisuan/threads/legacy /state/pisuan/threads/legacy/file; "
+                    "cat /state/pisuan/threads/legacy/file",
                     state=state,
                 )
                 self.assertEqual(inspected.returncode, 0, inspected.stderr)
@@ -186,7 +186,7 @@ class ContainerPermissionTests(unittest.TestCase):
                                     "volumes": [
                                         {
                                             "type": "bind",
-                                            "source": str(state / "yuxi/threads"),
+                                            "source": str(state / "pisuan/threads"),
                                             "target": "/app/user-data",
                                             "read_only": True,
                                         }

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/services/run_lifecycle.py
+Owner：backend/pisuan/modules/agents/services/run_lifecycle.py
 
 ## 问题
 
@@ -72,7 +72,7 @@ docker compose exec -T -e E2E_USERNAME api uv run --no-sync --no-dev pytest \
 
 负控通过仅在测试子进程内恢复缺陷验证：将 Run 锁提前到 Input 前，锁序测试因 Run NOWAIT 的 PostgreSQL 55P03 失败；分别移除错误 Thread/Turn 检查，对应案例因未拒绝错误归属失败。磁盘源码和运行服务保持原实现。
 
-容器标准 `uv run --group test pytest test/unit -m "not slow"` 在依赖同步阶段因镜像内 yuxi.egg-info 不可写失败；复用已安装依赖的 `--no-sync --group test` 运行结果为 2940 passed、99 skipped。99 项因容器缺少仓库根部署文件跳过，由 host 完整 3039 项 unit 覆盖；标准同步命令不计通过。PG 的 fixture rewrite warning 与 E2E 的 pytest cache 权限 warning 不影响断言。真实 provider 探针未执行，deterministic replay 证明当前装配路径，未验证外部模型服务漂移。
+容器标准 `uv run --group test pytest test/unit -m "not slow"` 在依赖同步阶段因镜像内 pisuan.egg-info 不可写失败；复用已安装依赖的 `--no-sync --group test` 运行结果为 2940 passed、99 skipped。99 项因容器缺少仓库根部署文件跳过，由 host 完整 3039 项 unit 覆盖；标准同步命令不计通过。PG 的 fixture rewrite warning 与 E2E 的 pytest cache 权限 warning 不影响断言。真实 provider 探针未执行，deterministic replay 证明当前装配路径，未验证外部模型服务漂移。
 
 旧能力不存在：生产与测试中已删除 settle_locked_run、各调用方重复终态锁准备和 turns↔leases 惰性导入环；负向符号搜索和完整 diff Review 均核对。独立 Reviewer 核对源码、测试、锁顺序、提交点和实际结果。
 

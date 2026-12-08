@@ -11,7 +11,7 @@ async (page) => {
   let phase = 'old', failNextTurn = false, releaseFailure, onRequestHeld
   const turn = () => ({
     id: 'approval-turn', status: phase === 'running' ? 'in_progress' : 'requires_action',
-    yuxi: {
+    pisuan: {
       current_run_id: phase === 'old' ? 'run-A' : 'run-B', output: [], runs: [],
       waitpoint: phase === 'running' ? null : {
         id: phase === 'old' ? 'wait-A' : 'wait-B',
@@ -22,11 +22,11 @@ async (page) => {
     }
   })
   const session = () => ({ id: 'approval-thread', agent: { id: agent.agent_id }, status: turn().status,
-    yuxi: { title: '审批失败竞态验证', current_turn: turn() } })
+    pisuan: { title: '审批失败竞态验证', current_turn: turn() } })
   const input = {
     id: 'approval-input', type: 'message', role: 'user', status: 'completed', turn_id: 'approval-turn',
     content: [{ type: 'input_text', text: '准备报告，执行前请确认。' }],
-    yuxi: { message_id: 'approval-input', run_id: 'run-A', created_at: '2026-11-25T10:00:00Z' }
+    pisuan: { message_id: 'approval-input', run_id: 'run-A', created_at: '2026-11-25T10:00:00Z' }
   }
   await page.route('**/api/**', async route => {
     const request = route.request(), path = request.url().split('?')[0].replace(/^https?:\/\/[^/]+/, '')
@@ -43,7 +43,7 @@ async (page) => {
     if (path.includes('/sessions/approval-thread')) {
       if (path.endsWith('/items')) return reply({
         data: [input], has_more: false, last_id: input.id,
-        yuxi: { runs: [{ id: 'run-A', turn_id: input.turn_id, status: 'interrupted', artifacts: [] }] }
+        pisuan: { runs: [{ id: 'run-A', turn_id: input.turn_id, status: 'interrupted', artifacts: [] }] }
       })
       if (path.includes('/turns/')) {
         if (failNextTurn) {
@@ -65,7 +65,7 @@ async (page) => {
     if (path === '/api/agent/default-chatbot') return reply(agent)
     if (path === '/api/mention/resources') return reply({})
     if (path === '/api/system/info') return reply({
-      success: true, data: { branding: { name: 'Yuxi', logo: '/favicon.svg', title: '语析' } }
+      success: true, data: { branding: { name: 'Pisuan', logo: '/favicon.svg', title: '语析' } }
     })
     if (path === '/api/auth/me') return reply({ id: 1, uid: 'approval-test', username: '测试用户', role: 'user' })
     if (path === '/api/projects') return reply([])

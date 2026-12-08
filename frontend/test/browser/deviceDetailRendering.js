@@ -77,7 +77,7 @@ async originalPage => {
         const name = host.locator('[data-case="5"] .device-name')
         if (!await name.evaluate(node => node.scrollWidth > node.clientWidth && getComputedStyle(node).textOverflow === 'ellipsis'))
           throw new Error('长设备名未省略')
-        const path = `/tmp/yuxi-device-detail-${theme}-${width}.png`
+        const path = `/tmp/pisuan-device-detail-${theme}-${width}.png`
         await host.locator(':scope > div').screenshot({ path })
         screenshots.push(path)
       }

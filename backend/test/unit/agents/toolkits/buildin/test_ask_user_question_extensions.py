@@ -15,7 +15,7 @@ import importlib
 import pytest
 from pydantic import ValidationError
 
-tools = importlib.import_module("yuxi.modules.extensions.tools.builtin.ask_user_question")
+tools = importlib.import_module("pisuan.modules.extensions.tools.builtin.ask_user_question")
 
 
 def _capture(monkeypatch, answer=None):

@@ -17,15 +17,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from test.integration.support.module_audit import serve_http
 from test.integration.support.postgres_schema import create_isolated_manager as _create_isolated_manager
 from test.integration.support.postgres_schema import drop_isolated_schema as _drop_isolated_schema
-from yuxi.api.routers.knowledge import management as knowledge_router
-from yuxi.infrastructure.filesystem import await_io
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.infrastructure.redis import close_async_redis_client
-from yuxi.migrations.schema import create_knowledge_tables
-from yuxi.modules.background_jobs.models import BackgroundJobRecord
-from yuxi.modules.knowledge.graphs.service import KnowledgeGraphService
-from yuxi.modules.knowledge.implementations.milvus import MilvusKB
-from yuxi.modules.knowledge.models import (
+from pisuan.api.routers.knowledge import management as knowledge_router
+from pisuan.infrastructure.filesystem import await_io
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.infrastructure.redis import close_async_redis_client
+from pisuan.migrations.schema import create_knowledge_tables
+from pisuan.modules.background_jobs.models import BackgroundJobRecord
+from pisuan.modules.knowledge.graphs.service import KnowledgeGraphService
+from pisuan.modules.knowledge.implementations.milvus import MilvusKB
+from pisuan.modules.knowledge.models import (
     KnowledgeBase,
     KnowledgeChunk,
     KnowledgeFile,
@@ -33,13 +33,13 @@ from yuxi.modules.knowledge.models import (
     KnowledgeGraphEntityMention,
     KnowledgeProjectionOutbox,
 )
-from yuxi.modules.knowledge.repositories import files
-from yuxi.modules.knowledge.repositories.bases import KnowledgeBaseRepository
-from yuxi.modules.knowledge.repositories.chunks import KnowledgeChunkRepository
-from yuxi.modules.knowledge.repositories.files import KnowledgeFileRepository
-from yuxi.modules.knowledge.repositories.graphs import KnowledgeGraphRepository
-from yuxi.modules.knowledge.services import projection_cleanup
-from yuxi.shared.datetime import utc_now
+from pisuan.modules.knowledge.repositories import files
+from pisuan.modules.knowledge.repositories.bases import KnowledgeBaseRepository
+from pisuan.modules.knowledge.repositories.chunks import KnowledgeChunkRepository
+from pisuan.modules.knowledge.repositories.files import KnowledgeFileRepository
+from pisuan.modules.knowledge.repositories.graphs import KnowledgeGraphRepository
+from pisuan.modules.knowledge.services import projection_cleanup
+from pisuan.shared.datetime import utc_now
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -93,8 +93,8 @@ async def _running_job(database, job_id, owner):
 
 async def test_competing_parse_cannot_overwrite_winner_parameters(database, monkeypatch, tmp_path):
     """真实 worker 用例竞争文件，落败请求不能改变胜出产物的参数事实。"""
-    from yuxi.modules.knowledge.runtime import knowledge_base
-    from yuxi.modules.knowledge.services import background_jobs as jobs
+    from pisuan.modules.knowledge.runtime import knowledge_base
+    from pisuan.modules.knowledge.services import background_jobs as jobs
 
     repo = KnowledgeFileRepository()
     await repo.upsert("file-test", {"kb_id": "kb-test", "filename": "scan.pdf", "path": "minio://fixture/scan.pdf", "status": "uploaded"})
@@ -119,8 +119,8 @@ async def test_competing_parse_cannot_overwrite_winner_parameters(database, monk
         knowledge_base, "get_kb_config", AsyncMock(return_value=SimpleNamespace(kb_type="milvus", additional_params={}))
     )
     monkeypatch.setattr(knowledge_base, "get_executor_for_type", AsyncMock(return_value=executor))
-    monkeypatch.setattr("yuxi.modules.documents.service.parse_to_hosted_markdown", parse_source)
-    monkeypatch.setattr("yuxi.modules.knowledge.base.get_minio_client", lambda: SimpleNamespace(KB_BUCKETS={"images": "images"}))
+    monkeypatch.setattr("pisuan.modules.documents.service.parse_to_hosted_markdown", parse_source)
+    monkeypatch.setattr("pisuan.modules.knowledge.base.get_minio_client", lambda: SimpleNamespace(KB_BUCKETS={"images": "images"}))
     monkeypatch.setattr(executor, "save_markdown_artifact", save)
 
     async def process(job_id, worker_id, engine):
@@ -462,8 +462,8 @@ async def test_http_delete_does_not_remove_original_before_tombstone_commit(data
             KB_BUCKETS={"parsed": "parsed"},
         ),
     )
-    from yuxi.api.errors import domain_error_handler
-    from yuxi.shared.errors import DomainError
+    from pisuan.api.errors import domain_error_handler
+    from pisuan.shared.errors import DomainError
 
     monkeypatch.setattr(knowledge_router, "_ensure_knowledge_base_supports_documents", AsyncMock())
     app = FastAPI()
@@ -501,7 +501,7 @@ async def test_tombstones_are_absent_from_tree_names_hashes_and_counts(database)
     await repo.mark_deleted(kb_id="kb-test", file_id="child")
     assert await repo.list_documents(kb_id="kb-test", parent_id="folder") == ([], 0)
     assert await repo.count_children_by_parent_ids(kb_id="kb-test", parent_ids=["folder"]) == {}
-    from yuxi.modules.knowledge.repositories.directories import DirectoryRepository
+    from pisuan.modules.knowledge.repositories.directories import DirectoryRepository
 
     async with database() as observer:
         assert await DirectoryRepository().named(observer, "kb-test", "folder", "child.md") is None
@@ -555,7 +555,7 @@ async def test_graph_pending_candidates_and_counts_use_only_visible_active_gener
 
 async def test_graph_parallel_vector_cancel_drains_both_branches_before_cleanup(database, monkeypatch, tmp_path):
     """真实图谱并行循环取消后，PG 清理等待较慢写分支落地。"""
-    from yuxi.modules.knowledge.graphs import service as graph_module
+    from pisuan.modules.knowledge.graphs import service as graph_module
 
     await _file()
     started, release = threading.Event(), threading.Event()
@@ -857,9 +857,9 @@ async def test_chunk_extraction_details_return_recent_failure_samples(database):
 @pytest.fixture
 async def deletion_http(database, monkeypatch):
     """真实删除路由保留权限依赖，仅注入可信身份和隔离持久库。"""
-    from yuxi.api.dependencies.auth import get_admin_user
-    from yuxi.api.errors import domain_error_handler
-    from yuxi.shared.errors import DomainError
+    from pisuan.api.dependencies.auth import get_admin_user
+    from pisuan.api.errors import domain_error_handler
+    from pisuan.shared.errors import DomainError
 
     user = SimpleNamespace(uid="deletion-owner", role="admin")
     async with database.begin() as session:
@@ -938,7 +938,7 @@ async def test_http_document_deletion_rejects_without_tombstone_or_outbox(databa
 
 async def test_delete_service_rejects_read_only_source_without_http(database):
     """直接用例调用也受持久类型准入约束。"""
-    from yuxi.modules.knowledge.services.administration import delete_document
+    from pisuan.modules.knowledge.services.administration import delete_document
 
     await _file()
     async with database.begin() as session:
@@ -971,7 +971,7 @@ async def test_http_batch_delete_rejects_read_only_before_any_item(database, del
 @pytest.mark.parametrize("batch", [False, True])
 async def test_http_stats_failure_does_not_undo_committed_deletion(database, deletion_http, monkeypatch, batch):
     """删除已提交而统计失败时仍报告失败，持久清理意图保持待消费。"""
-    from yuxi.modules.knowledge.services import statistics
+    from pisuan.modules.knowledge.services import statistics
 
     client, _user = deletion_http
     await _file()

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.agents.services.scheduler as scheduler
+import pisuan.modules.agents.services.scheduler as scheduler
 
 
 @pytest.mark.asyncio
@@ -130,7 +130,7 @@ async def test_delivery_reports_queue_publication_failure_without_rejecting_comm
         """在实际发布边界注入队列不可达。"""
         raise cause
 
-    monkeypatch.setattr("yuxi.modules.agents.services.transport.enqueue_agent_run", enqueue)
+    monkeypatch.setattr("pisuan.modules.agents.services.transport.enqueue_agent_run", enqueue)
     assert await scheduler.deliver("pending-run") is False
 
 
@@ -143,6 +143,6 @@ async def test_delivery_reports_success_after_publication(monkeypatch):
         """记录实际发布目标。"""
         published.append(run_id)
 
-    monkeypatch.setattr("yuxi.modules.agents.services.transport.enqueue_agent_run", enqueue)
+    monkeypatch.setattr("pisuan.modules.agents.services.transport.enqueue_agent_run", enqueue)
     assert await scheduler.deliver("pending-run") is True
     assert published == ["pending-run"]

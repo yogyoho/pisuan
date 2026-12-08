@@ -28,7 +28,7 @@ async def test_session_items_pagination_uses_only_authorized_public_content(test
             payload = response.json()
             assert payload["object"] == "agent.session"
             assert isinstance(payload["created_at"], int)
-            assert payload["status"] == "idle" and payload["yuxi"]["receipt"]["input_id"] is None
+            assert payload["status"] == "idle" and payload["pisuan"]["receipt"]["input_id"] is None
             session_ids.append(payload["id"])
         record_id = await conn.fetchval("SELECT id FROM sessions WHERE thread_id=$1", session_ids[0])
         expected = []
@@ -64,7 +64,7 @@ async def test_session_items_pagination_uses_only_authorized_public_content(test
             "first_id": None,
             "last_id": None,
             "has_more": False,
-            "yuxi": {"runs": []},
+            "pisuan": {"runs": []},
         }
         invalid = await test_client.get(
             f"/api/v1/agents/sessions/{session_ids[1]}/items", headers=admin_headers, params={"after": expected[0]}
@@ -80,7 +80,7 @@ async def test_session_items_pagination_uses_only_authorized_public_content(test
             "status": "in_progress",
             "output": None,
             "error": None,
-            "yuxi": {"output_index": 0},
+            "pisuan": {"output_index": 0},
         }
         await conn.execute(
             "INSERT INTO messages "
@@ -101,8 +101,8 @@ async def test_items_page_survives_nul_in_model_output(test_client, admin_header
     """模型/工具 JSON 里的 NUL 在持久化前归一化，items 分页不被不可读转义拖垮。"""
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-    from yuxi.modules.agents.models.messages import Message
-    from yuxi.modules.agents.repositories.public_items import PublicItemRepository
+    from pisuan.modules.agents.models.messages import Message
+    from pisuan.modules.agents.repositories.public_items import PublicItemRepository
 
     created = await test_client.post(
         "/api/v1/agents/sessions",
@@ -125,7 +125,7 @@ async def test_items_page_survives_nul_in_model_output(test_client, admin_header
                     "phase": "commentary",
                     "status": "completed",
                     "content": [{"type": "output_text", "text": "binary\x00tail"}],
-                    "yuxi": {"output_index": 0},
+                    "pisuan": {"output_index": 0},
                 }
             }
         }
@@ -168,8 +168,8 @@ async def test_items_page_survives_nul_in_model_output(test_client, admin_header
 
 async def test_nul_repair_script_restores_poisoned_extra_metadata(test_client, admin_headers):
     """存量污染行经显式修复脚本归一化后，items 端点恢复可读。"""
-    from yuxi.infrastructure.postgres.manager import pg_manager
-    from yuxi.migrations.json_nul_repair import repair_messages_nul_escapes
+    from pisuan.infrastructure.postgres.manager import pg_manager
+    from pisuan.migrations.json_nul_repair import repair_messages_nul_escapes
 
     created = await test_client.post(
         "/api/v1/agents/sessions",
@@ -192,7 +192,7 @@ async def test_nul_repair_script_restores_poisoned_extra_metadata(test_client, a
                         "phase": "commentary",
                         "status": "completed",
                         "content": [{"type": "output_text", "text": "a\x00b"}],
-                        "yuxi": {"output_index": 0},
+                        "pisuan": {"output_index": 0},
                     }
                 }
             }
@@ -229,9 +229,9 @@ async def test_nul_repair_script_restores_poisoned_extra_metadata(test_client, a
 
 async def test_nul_repair_isolates_unfixable_row_and_keeps_others(test_client, admin_headers, monkeypatch):
     """存量修复逐行隔离：不可编码行只汇报 id，其余污染行照常修复，事务不整体回滚。"""
-    from yuxi.infrastructure.postgres.base import normalize_json_nul as real_normalize
-    from yuxi.infrastructure.postgres.manager import pg_manager
-    from yuxi.migrations import json_nul_repair
+    from pisuan.infrastructure.postgres.base import normalize_json_nul as real_normalize
+    from pisuan.infrastructure.postgres.manager import pg_manager
+    from pisuan.migrations import json_nul_repair
 
     created = await test_client.post(
         "/api/v1/agents/sessions",
@@ -256,7 +256,7 @@ async def test_nul_repair_isolates_unfixable_row_and_keeps_others(test_client, a
                             "phase": "commentary",
                             "status": "completed",
                             "content": [{"type": "output_text", "text": text}],
-                            "yuxi": {"output_index": 0},
+                            "pisuan": {"output_index": 0},
                         }
                     }
                 }
@@ -299,7 +299,7 @@ async def test_items_page_bounds_database_rows_and_splits_one_message(test_clien
     """隐藏审计不计入页，同一消息的公开调用按索引跨页且数据库只返回有限行。"""
     from sqlalchemy import event
     from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
-    from yuxi.modules.agents.repositories.public_items import PublicItemRepository
+    from pisuan.modules.agents.repositories.public_items import PublicItemRepository
 
     created = await test_client.post(
         "/api/v1/agents/sessions",
@@ -326,7 +326,7 @@ async def test_items_page_bounds_database_rows_and_splits_one_message(test_clien
                 "name": "search",
                 "arguments": {"q": str(index)},
                 "status": "completed",
-                "yuxi": {"output_index": index},
+                "pisuan": {"output_index": index},
             }
             for index in [2, 0, 1]
         }
@@ -410,7 +410,7 @@ async def test_receipt_recovery_is_scoped_and_preserves_queued_input(test_client
                 {
                     "type": "agent.session.input.message",
                     "input": [{"role": "user", "content": [{"type": "input_text", "text": "queued original"}]}],
-                    "yuxi": {"mode": "follow_up"},
+                    "pisuan": {"mode": "follow_up"},
                 }
             ]
         }
@@ -452,7 +452,7 @@ async def test_receipt_recovery_is_scoped_and_preserves_queued_input(test_client
             json.dumps({"system_prompt": "PRIVATE_INPUT_SYSTEM", "summary_prompt": "PRIVATE_INPUT_SUMMARY"}),
         )
         original = await conn.fetchrow("SELECT messages, received_seq, created_at FROM agent_inputs WHERE id=$1", input_id)
-        promote = {"events": [{"type": "yuxi.session.input.promote", "input_id": input_id}]}
+        promote = {"events": [{"type": "pisuan.session.input.promote", "input_id": input_id}]}
         promote_headers = {**headers[0], "Idempotency-Key": f"promote-{original_key}"}
         denied = await test_client.post(f"{url}/events", headers={**headers[1], "Idempotency-Key": str(uuid.uuid4())}, json=promote)
         assert denied.status_code == 404
@@ -475,7 +475,7 @@ async def test_receipt_recovery_is_scoped_and_preserves_queued_input(test_client
         cancelled = await test_client.post(
             f"{url}/events",
             headers={**headers[0], "Idempotency-Key": str(uuid.uuid4())},
-            json={"events": [{"type": "yuxi.session.input.cancel_input", "input_id": input_id}]},
+            json={"events": [{"type": "pisuan.session.input.cancel_input", "input_id": input_id}]},
         )
         assert cancelled.status_code == 202, cancelled.text
         conflict = await test_client.post(f"{url}/events", headers={**headers[0], "Idempotency-Key": str(uuid.uuid4())}, json=promote)

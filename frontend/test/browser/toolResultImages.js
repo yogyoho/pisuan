@@ -190,7 +190,7 @@ async function toolResultImages(page) {
     check(await skeleton.getAttribute('aria-label') === '图片加载中', '图片骨架缺少加载说明')
     const bounds = await skeleton.boundingBox()
     check(bounds.width > 0 && bounds.height > 0 && bounds.width <= 400, '骨架没有预留有界图片区域')
-    await skeleton.screenshot({ path: '/tmp/yuxi-tool-image-skeleton.png' })
+    await skeleton.screenshot({ path: '/tmp/pisuan-tool-image-skeleton.png' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     check(await skeleton.evaluate(node => getComputedStyle(node, '::after').animationName) === 'none', '减少动态效果时骨架仍播放动画')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -223,7 +223,7 @@ async function toolResultImages(page) {
           .evaluate((element) => element.scrollWidth <= element.clientWidth + 1)
         check(fits, `${dark ? '深色' : '浅色'} ${width}px 文本横向溢出`)
         await page.screenshot({
-          path: `/tmp/yuxi-tool-result-images-${dark ? 'dark' : 'light'}-${width}.png`
+          path: `/tmp/pisuan-tool-result-images-${dark ? 'dark' : 'light'}-${width}.png`
         })
       }
     }

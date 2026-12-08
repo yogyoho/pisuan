@@ -1,12 +1,12 @@
-# 配置：uv run --project backend python scripts/init_abridge.py --yuxi-url ... --abridge-origin ...
+# 配置：uv run --project backend python scripts/init_abridge.py --pisuan-url ... --abridge-origin ...
 # 启动时与 docker-compose.yml 或 docker-compose.prod.yml 一起使用。
 x-identity-env: &identity-env
-  YUXI_OIDC_PROVIDER_ENABLED: "true"
-  YUXI_OIDC_PROVIDER_ISSUER: ${YUXI_OIDC_PROVIDER_ISSUER:?Run scripts/init_abridge.py first}
-  YUXI_OIDC_PROVIDER_CLIENT_ID: ${YUXI_OIDC_PROVIDER_CLIENT_ID:-abridge}
-  YUXI_OIDC_PROVIDER_CLIENT_SECRET: ${YUXI_OIDC_PROVIDER_CLIENT_SECRET:?Run scripts/init_abridge.py first}
-  YUXI_OIDC_PROVIDER_REDIRECT_URI: ${YUXI_OIDC_PROVIDER_REDIRECT_URI:?Run scripts/init_abridge.py first}
-  YUXI_OIDC_PROVIDER_PRIVATE_KEY_FILE: /run/yuxi-identity/provider.pem
+  PISUAN_OIDC_PROVIDER_ENABLED: "true"
+  PISUAN_OIDC_PROVIDER_ISSUER: ${PISUAN_OIDC_PROVIDER_ISSUER:?Run scripts/init_abridge.py first}
+  PISUAN_OIDC_PROVIDER_CLIENT_ID: ${PISUAN_OIDC_PROVIDER_CLIENT_ID:-abridge}
+  PISUAN_OIDC_PROVIDER_CLIENT_SECRET: ${PISUAN_OIDC_PROVIDER_CLIENT_SECRET:?Run scripts/init_abridge.py first}
+  PISUAN_OIDC_PROVIDER_REDIRECT_URI: ${PISUAN_OIDC_PROVIDER_REDIRECT_URI:?Run scripts/init_abridge.py first}
+  PISUAN_OIDC_PROVIDER_PRIVATE_KEY_FILE: /run/pisuan-identity/provider.pem
   ABRIDGE_URL: ${ABRIDGE_URL:-http://abridge:8765}
   ABRIDGE_PUBLIC_ORIGIN: ${ABRIDGE_PUBLIC_ORIGIN:?Set browser-accessible aBridge origin}
   ABRIDGE_ALLOW_INSECURE_HTTP: ${ABRIDGE_ALLOW_INSECURE_HTTP:-false}
@@ -16,18 +16,18 @@ x-identity-env: &identity-env
 services:
   api:
     group_add:
-      - "${YUXI_OIDC_PROVIDER_KEY_GID:?Run scripts/init_abridge.py first}"
+      - "${PISUAN_OIDC_PROVIDER_KEY_GID:?Run scripts/init_abridge.py first}"
     environment:
       <<: *identity-env
     volumes:
-      - ${YUXI_OIDC_PROVIDER_PRIVATE_KEY_FILE:?Run scripts/init_abridge.py first}:/run/yuxi-identity/provider.pem:ro
+      - ${PISUAN_OIDC_PROVIDER_PRIVATE_KEY_FILE:?Run scripts/init_abridge.py first}:/run/pisuan-identity/provider.pem:ro
   worker:
     group_add:
-      - "${YUXI_OIDC_PROVIDER_KEY_GID:?Run scripts/init_abridge.py first}"
+      - "${PISUAN_OIDC_PROVIDER_KEY_GID:?Run scripts/init_abridge.py first}"
     environment:
       <<: *identity-env
     volumes:
-      - ${YUXI_OIDC_PROVIDER_PRIVATE_KEY_FILE:?Run scripts/init_abridge.py first}:/run/yuxi-identity/provider.pem:ro
+      - ${PISUAN_OIDC_PROVIDER_PRIVATE_KEY_FILE:?Run scripts/init_abridge.py first}:/run/pisuan-identity/provider.pem:ro
   abridge:
     image: ${ABRIDGE_IMAGE:-ghcr.io/xerrors/abridge:0.5.2@sha256:b242d65625922680e4b94284e67d1a192565aa4d38d54da10fe3f0a6f861a938}
     restart: unless-stopped
@@ -36,16 +36,16 @@ services:
       ABRIDGE_ADMIN_TOKEN: ${ABRIDGE_ADMIN_TOKEN:?Run scripts/init_abridge.py first}
       ABRIDGE_PUBLIC_ORIGIN: ${ABRIDGE_PUBLIC_ORIGIN:?Set browser-accessible aBridge origin}
       ABRIDGE_ALLOWED_HOSTS: abridge:8765
-      ABRIDGE_OIDC_ISSUER_URL: ${YUXI_OIDC_PROVIDER_ISSUER:?Run scripts/init_abridge.py first}
-      ABRIDGE_OIDC_CLIENT_ID: ${YUXI_OIDC_PROVIDER_CLIENT_ID:-abridge}
-      ABRIDGE_OIDC_CLIENT_SECRET: ${YUXI_OIDC_PROVIDER_CLIENT_SECRET:?Run scripts/init_abridge.py first}
+      ABRIDGE_OIDC_ISSUER_URL: ${PISUAN_OIDC_PROVIDER_ISSUER:?Run scripts/init_abridge.py first}
+      ABRIDGE_OIDC_CLIENT_ID: ${PISUAN_OIDC_PROVIDER_CLIENT_ID:-abridge}
+      ABRIDGE_OIDC_CLIENT_SECRET: ${PISUAN_OIDC_PROVIDER_CLIENT_SECRET:?Run scripts/init_abridge.py first}
       # 浏览器仍使用公开 issuer；容器内发现、兑换与 JWKS 请求走私有 API 网络。
       ABRIDGE_OIDC_BACKCHANNEL_ORIGIN: http://api:5050
       ABRIDGE_DELEGATION_ENABLED: "true"
       ABRIDGE_MANAGED_BROWSER_ENABLED: ${ABRIDGE_MANAGED_BROWSER_ENABLED:-false}
       ABRIDGE_ALLOW_INSECURE_HTTP: ${ABRIDGE_ALLOW_INSECURE_HTTP:-false}
     ports:
-      - "127.0.0.1:${YUXI_ABRIDGE_PORT:-18765}:8765"
+      - "127.0.0.1:${PISUAN_ABRIDGE_PORT:-18765}:8765"
     volumes:
       - abridge-data:/data
     networks:

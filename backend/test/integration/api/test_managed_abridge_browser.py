@@ -19,34 +19,34 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select, update
 
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.api.errors import domain_error_handler
-from yuxi.api.routers.public_v1.agents import public_agents_router
-from yuxi.api.routers.system import system
-from yuxi.infrastructure.postgres.connection import postgres_conninfo
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.models.sandbox import UserSandbox
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.models.turns import AgentTurn
-from yuxi.modules.agents.runtime.context import BaseContext
-from yuxi.modules.agents.scope import ActorScope
-from yuxi.modules.extensions.mcp.models import MCPServer
-from yuxi.modules.extensions.mcp.runtime import MCPUnavailableError
-from yuxi.modules.extensions.mcp.service import resolve_runtime_mcp_tools, runtime_mcp_failure
-from yuxi.modules.extensions.plugins.abridge import managed_browser
-from yuxi.modules.extensions.plugins.abridge.client import abridge_mcp_connection, issue_abridge_delegation
-from yuxi.modules.extensions.plugins.abridge.options import abridge_options
-from yuxi.modules.identity.models import APIKey, Department, User
-from yuxi.modules.identity.provider import ProviderError
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.system.models import ConfigOption
-from yuxi.modules.workspace.models import Project
-from yuxi.shared.datetime import utc_now
-from yuxi.shared.errors import DomainError, PermissionDeniedError, StateConflictError, UpstreamError
+from pisuan.api.errors import domain_error_handler
+from pisuan.api.routers.public_v1.agents import public_agents_router
+from pisuan.api.routers.system import system
+from pisuan.infrastructure.postgres.connection import postgres_conninfo
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.models.sandbox import UserSandbox
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.models.turns import AgentTurn
+from pisuan.modules.agents.runtime.context import BaseContext
+from pisuan.modules.agents.scope import ActorScope
+from pisuan.modules.extensions.mcp.models import MCPServer
+from pisuan.modules.extensions.mcp.runtime import MCPUnavailableError
+from pisuan.modules.extensions.mcp.service import resolve_runtime_mcp_tools, runtime_mcp_failure
+from pisuan.modules.extensions.plugins.abridge import managed_browser
+from pisuan.modules.extensions.plugins.abridge.client import abridge_mcp_connection, issue_abridge_delegation
+from pisuan.modules.extensions.plugins.abridge.options import abridge_options
+from pisuan.modules.identity.models import APIKey, Department, User
+from pisuan.modules.identity.provider import ProviderError
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.system.models import ConfigOption
+from pisuan.modules.workspace.models import Project
+from pisuan.shared.datetime import utc_now
+from pisuan.shared.errors import DomainError, PermissionDeniedError, StateConflictError, UpstreamError
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_managed_resources]
 
 PUBLIC_ORIGIN = "https://bridge.example"
-ISSUER = "https://yuxi.example/api/auth/provider"
+ISSUER = "https://pisuan.example/api/auth/provider"
 ENDPOINT = "/api/v1/agents/managed-browser"
 APP_HEADER = {"Authorization": "Bearer yxkey_app_one", "X-End-User-Id": "same-external-id"}
 
@@ -58,12 +58,12 @@ async def test_provision_and_delegate_current_app_browser(monkeypatch, tmp_path)
     pem = tmp_path / "issuer.pem"
     pem.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     for name, value in {
-        "YUXI_OIDC_PROVIDER_ENABLED": "true",
-        "YUXI_OIDC_PROVIDER_PRIVATE_KEY_FILE": str(pem),
-        "YUXI_OIDC_PROVIDER_ISSUER": ISSUER,
-        "YUXI_OIDC_PROVIDER_CLIENT_ID": "bridge-test",
-        "YUXI_OIDC_PROVIDER_CLIENT_SECRET": "fixture-client-secret" * 2,
-        "YUXI_OIDC_PROVIDER_REDIRECT_URI": PUBLIC_ORIGIN + "/callback",
+        "PISUAN_OIDC_PROVIDER_ENABLED": "true",
+        "PISUAN_OIDC_PROVIDER_PRIVATE_KEY_FILE": str(pem),
+        "PISUAN_OIDC_PROVIDER_ISSUER": ISSUER,
+        "PISUAN_OIDC_PROVIDER_CLIENT_ID": "bridge-test",
+        "PISUAN_OIDC_PROVIDER_CLIENT_SECRET": "fixture-client-secret" * 2,
+        "PISUAN_OIDC_PROVIDER_REDIRECT_URI": PUBLIC_ORIGIN + "/callback",
         "ABRIDGE_PUBLIC_ORIGIN": PUBLIC_ORIGIN,
     }.items():
         monkeypatch.setenv(name, value)
@@ -273,10 +273,10 @@ async def test_provision_and_delegate_current_app_browser(monkeypatch, tmp_path)
                 """单独记录本地进程存活和 aBridge 设备在线。"""
                 assert generation == 7
                 if command == "/usr/bin/test":
-                    assert user == "user" and arguments == ["-r", "/opt/yuxi-managed-browser/service-v2"] and not touch_idle
+                    assert user == "user" and arguments == ["-r", "/opt/pisuan-managed-browser/service-v2"] and not touch_idle
                     return (0 if template_installed else 1), b""
                 assert command == "/usr/local/bin/python3" and user == "managed-browser"
-                assert arguments[:2] == ["-I", "/opt/yuxi-managed-browser/abridge-client-browser"]
+                assert arguments[:2] == ["-I", "/opt/pisuan-managed-browser/abridge-client-browser"]
                 action, handoff = arguments[-1], stdin_data
                 assert touch_idle == (action == "start")
                 if action == "start":
@@ -312,7 +312,7 @@ async def test_provision_and_delegate_current_app_browser(monkeypatch, tmp_path)
                     }
                 ).encode()
 
-        monkeypatch.setattr("yuxi.modules.extensions.plugins.abridge.managed_browser.get_sandbox_provider", CubeFixture)
+        monkeypatch.setattr("pisuan.modules.extensions.plugins.abridge.managed_browser.get_sandbox_provider", CubeFixture)
         app = FastAPI()
         app.add_exception_handler(DomainError, domain_error_handler)
         app.include_router(public_agents_router, prefix="/api")

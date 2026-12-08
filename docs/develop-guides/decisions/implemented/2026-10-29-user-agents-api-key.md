@@ -2,11 +2,11 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/identity/services/public_auth.py
+Owner：backend/pisuan/modules/identity/services/public_auth.py
 
 ## 问题
 
-个人集成需要以已有 Yuxi 用户身份访问 Agent 会话与 Workspace，同时避免取得完整产品 API 访问面。仅提供无 APP 的 `full` Key 和绑定 APP 的 `agents` Key，不能同时满足本人资源身份与受限 API 面。
+个人集成需要以已有 Pisuan 用户身份访问 Agent 会话与 Workspace，同时避免取得完整产品 API 访问面。仅提供无 APP 的 `full` Key 和绑定 APP 的 `agents` Key，不能同时满足本人资源身份与受限 API 面。
 
 ## 决策
 

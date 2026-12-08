@@ -33,7 +33,7 @@ Owner：packages/agent-demo/src/useDemo.js
 
 ## 后果
 
-Demo Origin 需要由 Yuxi 的 CORS 配置允许。默认网页端口为 5180；服务端默认开发白名单只有 5173，启动说明明确增加 Demo 来源。手机访问需要使用局域网服务地址。浏览器配置含 Key，使用者可以在调试台显式查看；请求记录不保存 Authorization Header。放弃本地待重试请求不撤回服务端已经接收的输入。
+Demo Origin 需要由 Pisuan 的 CORS 配置允许。默认网页端口为 5180；服务端默认开发白名单只有 5173，启动说明明确增加 Demo 来源。手机访问需要使用局域网服务地址。浏览器配置含 Key，使用者可以在调试台显式查看；请求记录不保存 Authorization Header。放弃本地待重试请求不撤回服务端已经接收的输入。
 
 切换会话后，待上传文件可以在目标会话重新选择。已经收到的草稿由服务端保存及到期清理。
 
@@ -43,8 +43,8 @@ Demo Origin 需要由 Yuxi 的 CORS 配置允许。默认网页端口为 5180；
 - 使用仓库已有 Prettier 格式化包内 JS、Vue、CSS、HTML 和 JSON，并执行 `prettier --check`：Passed。
 - `cd packages/agent-demo && npm run lint && npm test && npm run build`：Passed；13 个协议 / API 单元测试通过，构建成功。
 - `cd packages/agent-demo && npm run test:browser`：Passed，15 个用例通过；浏览器使用独立 HTTP fixture 核对 DOM、布局比例、身份 Header、幂等重试、追加消息、取消、回答、审批、SSE 重连、过期 history、Markdown 中文下载路径、键盘焦点、失败原因、日志脱敏和下载文件字节；真实局域网 HTTP Origin 下不存在 `crypto.randomUUID` 时仍可启动、发送、取消和新增 APP；中文 ID 不保存或切换，中文名称配 ASCII ID 可以连接。fixture 不替代真实数据库或 worker 证据。
-- 真实浏览器连接默认 5173 服务地址：Passed，独立临时 APP / Key 的目录与会话可读、身份切换清空视图、跨 APP / 用户读取返回 404，重复创建只产生同一 Thread，中文文件通过真实授权下载接口返回与 Workspace fixture 一致的字节。执行命令为 `node /tmp/yuxi-agent-demo-boundary-run.mjs`；一次性准备器使用当前测试账号创建隔离资源，完成后撤销 Key、清理测试 Thread 和文件，停用测试终端身份。
-- `node /tmp/yuxi-agent-demo-live-run.mjs` 将 `test/live-smoke.mjs` 接入两个隔离 APP 的临时 Key：Passed。浏览器发送两条消息后回读真实 Public history 与 Turn，核对两轮 completed 的最终文本、`result_run_id` 与消息 Run 归属、浏览器最终正文、用户隔离和 APP 切换；结束后撤销 Key 并清理测试 Thread。真实链路依赖当前模型供应商可用性和余额，可复用命令与凭据环境见包内说明。
+- 真实浏览器连接默认 5173 服务地址：Passed，独立临时 APP / Key 的目录与会话可读、身份切换清空视图、跨 APP / 用户读取返回 404，重复创建只产生同一 Thread，中文文件通过真实授权下载接口返回与 Workspace fixture 一致的字节。执行命令为 `node /tmp/pisuan-agent-demo-boundary-run.mjs`；一次性准备器使用当前测试账号创建隔离资源，完成后撤销 Key、清理测试 Thread 和文件，停用测试终端身份。
+- `node /tmp/pisuan-agent-demo-live-run.mjs` 将 `test/live-smoke.mjs` 接入两个隔离 APP 的临时 Key：Passed。浏览器发送两条消息后回读真实 Public history 与 Turn，核对两轮 completed 的最终文本、`result_run_id` 与消息 Run 归属、浏览器最终正文、用户隔离和 APP 切换；结束后撤销 Key 并清理测试 Thread。真实链路依赖当前模型供应商可用性和余额，可复用命令与凭据环境见包内说明。
 - `python3 scripts/verify_engineering_contracts.py`、`python3 -m unittest scripts.test_verify_engineering_contracts`：Passed，64 个 gate 单元测试通过。
-- `docker compose exec -T api uv run --group test pytest test/unit -m "not slow"`：未执行到 pytest，现有容器构建 editable 包时不能更新 `yuxi.egg-info` 的时间戳。使用已安装解释器执行 `docker compose exec -T api python -m pytest test/unit -m "not slow"`：Passed，2515 passed、55 skipped、7 subtests passed；跳过项不计为通过。
+- `docker compose exec -T api uv run --group test pytest test/unit -m "not slow"`：未执行到 pytest，现有容器构建 editable 包时不能更新 `pisuan.egg-info` 的时间戳。使用已安装解释器执行 `docker compose exec -T api python -m pytest test/unit -m "not slow"`：Passed，2515 passed、55 skipped、7 subtests passed；跳过项不计为通过。
 - `cd docs && pnpm run build` 与 `git diff --check`：Passed。

@@ -6,16 +6,16 @@ import pytest
 from fastapi import FastAPI
 
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.api.routers.schedules import scheduled_agents
-from yuxi.modules.agents.input_messages import build_chat_input_message, serialize_input_message
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.repositories.input import AgentInputRepository
-from yuxi.modules.identity.models import Department, User
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.schedules.models import ScheduledAgentJob, ScheduledAgentRun
-from yuxi.modules.schedules.repository import ScheduledAgentRepository
-from yuxi.modules.workspace.models import Project
-from yuxi.shared.datetime import utc_now
+from pisuan.api.routers.schedules import scheduled_agents
+from pisuan.modules.agents.input_messages import build_chat_input_message, serialize_input_message
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.repositories.input import AgentInputRepository
+from pisuan.modules.identity.models import Department, User
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.schedules.models import ScheduledAgentJob, ScheduledAgentRun
+from pisuan.modules.schedules.repository import ScheduledAgentRepository
+from pisuan.modules.workspace.models import Project
+from pisuan.shared.datetime import utc_now
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

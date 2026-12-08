@@ -10,11 +10,11 @@ async page => {
   const agent = { agent_id: 'file-trees-agent', name: '智能助手', can_run: true, is_default: true, config_json: { context: {} }, configurable_items: {} }
   const project = { id: 'file-trees-project', name: '交付资料', status: 'active', directory_mode: 'linked', selection_status: 'selectable' }
   const thread = { id: threadId, object: 'agent.session', status: 'completed', agent: { id: agent.agent_id, model: 'fixture:chat' }, metadata: {}, created_at: 1795766400, last_active_at: 1795766400,
-    yuxi: { title: '核对交付资料', project_id: project.id, context: {}, config: {}, current_turn: null } }
+    pisuan: { title: '核对交付资料', project_id: project.id, context: {}, config: {}, current_turn: null } }
   const prompt = '请把项目交付材料和个人备忘分开整理。'
   const answer = '已将项目交付材料和验收记录放在项目文件夹。个人备忘和草稿仍放在个人空间。'
   const message = (role, type, text) => ({ id: `file-trees-${role}`, object: 'agent.session.item', type: 'message', role, status: 'completed', turn_id: 'file-trees-turn',
-    content: [{ type, text }], yuxi: { message_id: `file-trees-${role}`, run_id: 'file-trees-run', created_at: '2026-11-27T08:00:00Z' } })
+    content: [{ type, text }], pisuan: { message_id: `file-trees-${role}`, run_id: 'file-trees-run', created_at: '2026-11-27T08:00:00Z' } })
   const file = name => ({ name, path: `/${name}`, is_dir: false, size: 32, modified_at: '2026-11-27T08:00:00Z' })
   const projectEntry = file('交付与发布前的完整验收资料汇总和待核验证据清单.txt')
   const personalEntry = file('个人备忘.txt')
@@ -30,7 +30,7 @@ async page => {
     id: 'file-trees-artifact-call', object: 'agent.session.item', type: 'function_call',
     status: 'completed', turn_id: 'file-trees-turn', call_id: 'present-report',
     name: 'present_artifacts', arguments: JSON.stringify({ filepaths: [artifactSourcePath(entry)] }),
-    yuxi: { message_id: 'file-trees-assistant', run_id: 'file-trees-run' }
+    pisuan: { message_id: 'file-trees-assistant', run_id: 'file-trees-run' }
   })
   const projectFiles = [projectEntry, sharedEntry, ...Array.from({ length: 25 }, (_, i) => file(`项目草稿 ${i + 1}.txt`))]
   const personalFiles = [personalEntry, sharedEntry, ...Array.from({ length: 25 }, (_, i) => file(`个人记录 ${i + 1}.txt`))]
@@ -139,11 +139,11 @@ async page => {
     if (path === '/api/projects') json = [project]
     if (path === '/api/v1/agents/sessions') json = { data: [thread], has_more: false }
     if (path === sessionPath || path === `${sessionPath}/viewed`) json = isMember
-      ? { ...thread, id: memberId, yuxi: { ...thread.yuxi, title: '资料整理', parent_session_id: threadId } }
+      ? { ...thread, id: memberId, pisuan: { ...thread.pisuan, title: '资料整理', parent_session_id: threadId } }
       : thread
     if (path === `${sessionPath}/items`) json = {
       data: [message('user', 'input_text', prompt), presented(sourceArtifact), message('assistant', 'output_text', answer)],
-      last_id: 'file-trees-assistant', has_more: false, yuxi: { runs: [] }
+      last_id: 'file-trees-assistant', has_more: false, pisuan: { runs: [] }
     }
     if (path === `${sessionPath}/state`) json = { agent_state: {}, interrupt: null }
     if (path === `${sessionPath}/queue`) json = { inputs: [], queue_paused: false }
@@ -251,7 +251,7 @@ async page => {
 
   await page.evaluate(() => {
     localStorage.setItem('theme', 'light')
-    localStorage.removeItem('yuxi_debug_mode')
+    localStorage.removeItem('pisuan_debug_mode')
   })
   await page.setViewportSize({ width: 1440, height: 960 })
   await page.goto(`${origin}/agent/${threadId}`)
@@ -405,7 +405,7 @@ async page => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => {
     localStorage.setItem('theme', 'dark')
-    localStorage.setItem('yuxi_debug_mode', 'true')
+    localStorage.setItem('pisuan_debug_mode', 'true')
   })
   memberExists = true
   userRole = 'superadmin'
@@ -433,7 +433,7 @@ async page => {
   await action('关闭 调试').click()
   check(await tab('调试').count() === 0, '调试标签应可关闭')
 
-  await page.evaluate(() => localStorage.removeItem('yuxi_debug_mode'))
+  await page.evaluate(() => localStorage.removeItem('pisuan_debug_mode'))
   await page.reload()
   await openPanel()
   await action('协作详情').waitFor()

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.extensions.skills import remote as svc
+from pisuan.modules.extensions.skills import remote as svc
 
 
 @pytest.fixture(autouse=True)
@@ -213,7 +213,7 @@ async def test_remote_skill_rejects_failed_or_truncated_fetch(result):
 @pytest.mark.asyncio
 async def test_remote_skill_cancellation_waits_for_runner_cleanup(monkeypatch, tmp_path):
     """取消不能让调用方先删除仍由获取容器写入的临时目录。"""
-    from yuxi.modules.workspace.paths import user_workspace_dir
+    from pisuan.modules.workspace.paths import user_workspace_dir
 
     started, release, finished = threading.Event(), threading.Event(), threading.Event()
 
@@ -224,8 +224,8 @@ async def test_remote_skill_cancellation_waits_for_runner_cleanup(monkeypatch, t
         finished.set()
         return {"exit_code": 0, "output": "found", "truncated": False}
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
-    monkeypatch.setattr("yuxi.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("pisuan.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
     request = svc._RemoteSkillRequest.create("user-1")
     request.runner = SimpleNamespace(fetch_skills=fetch_skills)
     monkeypatch.setattr(svc._RemoteSkillRequest, "create", lambda uid: request)
@@ -274,8 +274,8 @@ async def test_remote_skill_sandbox_rejects_failed_command_without_echoing_outpu
 @pytest.mark.parametrize(("backend", "has_runner"), [(None, True), ("container", True), ("cube", False)])
 def test_remote_skill_request_follows_default_container_backend(monkeypatch, tmp_path, backend, has_runner):
     """省略后端时仍使用专用获取 runner，显式 Cube 保持原执行路径。"""
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
-    monkeypatch.setattr("yuxi.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("pisuan.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
     if backend is None:
         monkeypatch.delenv("SANDBOX_BACKEND", raising=False)
     else:
@@ -287,10 +287,10 @@ def test_remote_skill_request_follows_default_container_backend(monkeypatch, tmp
 
 def test_remote_skill_sandbox_uses_operator_workspace(monkeypatch, tmp_path):
     """请求有独立目录，运行身份固定为操作者。"""
-    from yuxi.modules.workspace.paths import user_workspace_dir
+    from pisuan.modules.workspace.paths import user_workspace_dir
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
-    monkeypatch.setattr("yuxi.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("pisuan.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
     first = svc._RemoteSkillRequest.create("user-1")
     second = svc._RemoteSkillRequest.create("user-1")
     assert first.backend.id == second.backend.id == "user-1"
@@ -420,10 +420,10 @@ async def test_download_remote_skills_creates_sandbox_before_temp_home(monkeypat
 @pytest.mark.asyncio
 async def test_remote_skill_cleanup_preserves_other_request_and_workspace(monkeypatch, tmp_path):
     """回读真实文件证明清理不会删除用户环境或其他请求目录。"""
-    from yuxi.modules.workspace.paths import user_workspace_dir
+    from pisuan.modules.workspace.paths import user_workspace_dir
 
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
-    monkeypatch.setattr("yuxi.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr("pisuan.modules.agents.runtime.sandbox.backend.get_sandbox_provider", lambda: SimpleNamespace())
     first = svc._RemoteSkillRequest.create("user-1")
     second = svc._RemoteSkillRequest.create("user-1")
     root = user_workspace_dir("user-1")

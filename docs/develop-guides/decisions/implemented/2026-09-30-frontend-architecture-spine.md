@@ -27,7 +27,7 @@ Owner：frontend/src/app/main.js
 
 领域模块的 ui 保存界面，model 保存状态、composable 与领域转换。目录归属覆盖 session、agents、projects、workspace、knowledge、extensions、identity、settings、tasks、dashboard。跨领域的现有真实 consumer 保留直接引用；统一 public entry、共享 Thread Session、纯消息投影、ThreadSession 与 SessionComposer 的新契约由[完整重构提案](../proposed/2026-09-30-agent-view-frontend-refactor.md)继续收敛。
 
-会话模块直接消费当前 Public Thread API：History 返回 thread/runs/items，SSE data 是公开事件，公开 item reducer 按 event_id 去重并保护已结束内容块，显示平滑只改变 displayText。SSE 恢复等待快照处理结束再消费后续事件，游标保存后端原值。输入和取消遵循 agent.session.input.*，业务选项位于 yuxi；消息通过 mode 指定执行方式，steer 的目标 Turn 由后端确定并沿用执行配置，客户端不提交消息 turn_id。协议与 Schema 的唯一约束由[公开事件决策](./2026-09-30-langgraph-agents-events.md)及后端 Owner 拥有。
+会话模块直接消费当前 Public Thread API：History 返回 thread/runs/items，SSE data 是公开事件，公开 item reducer 按 event_id 去重并保护已结束内容块，显示平滑只改变 displayText。SSE 恢复等待快照处理结束再消费后续事件，游标保存后端原值。输入和取消遵循 agent.session.input.*，业务选项位于 pisuan；消息通过 mode 指定执行方式，steer 的目标 Turn 由后端确定并沿用执行配置，客户端不提交消息 turn_id。协议与 Schema 的唯一约束由[公开事件决策](./2026-09-30-langgraph-agents-events.md)及后端 Owner 拥有。
 
 子任务拥有独立 Thread/Turn/Run。子详情先从指定 Run 定位自己的 Turn，再读取等待点与恢复结果；父会话提供的状态读取和审批入口与子详情一起装配。父完成不停止子任务观察，审批绑定可见子 Thread 的真实 waitpoint。子订阅在断流或 resync 回读到 waiting 时也恢复问答或审批，不能要求重开面板才显示。共享 Thread Session 和自洽阅读组件属于完整提案的后续阶段，当前父子状态提供仍由 SessionWorkspace 拥有。
 
@@ -68,4 +68,4 @@ Schema 12 的 lifecycle、extended、subagent boundaries、key scope 和公开�
 
 子任务恢复测试使用真实审批状态与事件消费者。新增 EOF、resync 负向案例在修复前为 7 passed、2 failed，失败原因是持久等待点未恢复到可回答状态；修复后生命周期测试 9 passed。独立 Reviewer 另验证隐藏面板后的迟到快照不会恢复审批。
 
-主工作区默认环境的要求命令 docker compose exec api uv run --group test pytest test/unit -m "not slow" 在依赖同步阶段失败，原因是现有 yuxi.egg-info 目录不可更新，未进入测试。原运行环境数据库仍为 Schema 11，与主工作区 Schema 12 不匹配；通过的后端和浏览器检查使用隔离环境，不把默认运行环境计为通过。主工作区并行的后端修改继续保留，验证只证明被冻结的后端快照。
+主工作区默认环境的要求命令 docker compose exec api uv run --group test pytest test/unit -m "not slow" 在依赖同步阶段失败，原因是现有 pisuan.egg-info 目录不可更新，未进入测试。原运行环境数据库仍为 Schema 11，与主工作区 Schema 12 不匹配；通过的后端和浏览器检查使用隔离环境，不把默认运行环境计为通过。主工作区并行的后端修改继续保留，验证只证明被冻结的后端快照。

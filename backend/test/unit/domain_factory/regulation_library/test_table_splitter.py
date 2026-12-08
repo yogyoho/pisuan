@@ -11,10 +11,10 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.domain_factory.regulation_library.enrichment_service as enrich_mod
-import yuxi.modules.domain_factory.regulation_library.table_splitter as splitter_mod
-from yuxi.modules.domain_factory.regulation_library.enrichment_service import enrich_regulation_file
-from yuxi.modules.domain_factory.regulation_library.table_splitter import split_table_units
+import pisuan.modules.domain_factory.regulation_library.enrichment_service as enrich_mod
+import pisuan.modules.domain_factory.regulation_library.table_splitter as splitter_mod
+from pisuan.modules.domain_factory.regulation_library.enrichment_service import enrich_regulation_file
+from pisuan.modules.domain_factory.regulation_library.table_splitter import split_table_units
 
 
 def _tbl(body="a"):

@@ -105,7 +105,7 @@ async page => {
   await control({ id: 'scroll-live', event: { type: 'agent.session.turn.item.added', item: {
     id: 'live-next', object: 'agent.session.item', type: 'message', role: 'assistant', status: 'in_progress',
     turn_id: 'turn-scroll-live', content: [{ type: 'output_text', text: '新增消息尾部' }],
-    yuxi: { message_id: 'live-next', run_id: 'run-scroll-live', created_at: '2026-11-17T02:00:00Z' }
+    pisuan: { message_id: 'live-next', run_id: 'run-scroll-live', created_at: '2026-11-17T02:00:00Z' }
   } } })
   await right.getByText('新增消息尾部', { exact: true }).waitFor()
   check(Math.abs(await right.evaluate(el => el.scrollTop) - 700) < 2, `新消息抢走手动阅读位置：${await right.evaluate(el => el.scrollTop)}`)
@@ -128,7 +128,7 @@ async page => {
   check(await left.getByText('新身份的持久历史', { exact: true }).count() === 1, '旧身份回包覆盖新身份历史')
   counts = await control({})
   check(counts.requests.every(path => path.startsWith('/api/v1/agents/sessions/') || path.startsWith('/api/agent/threads/')), '独立读取依赖了 Agent/目录初始化')
-  await page.screenshot({ path: '/tmp/yuxi-independent-thread-session.png' })
+  await page.screenshot({ path: '/tmp/pisuan-independent-thread-session.png' })
   await page.evaluate(() => window.readingFixture.app.unmount())
   await waitForCount('active', 'identity', 0)
   await page.unrouteAll({ behavior: 'wait' })

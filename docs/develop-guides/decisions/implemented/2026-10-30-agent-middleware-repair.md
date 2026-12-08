@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/runtime/middlewares/summary.py
+Owner：backend/pisuan/modules/agents/runtime/middlewares/summary.py
 
 ## 问题
 
@@ -34,7 +34,7 @@ Owner：backend/yuxi/modules/agents/runtime/middlewares/summary.py
 - 临时 PostgreSQL、Redis、MinIO 下运行 `test_runtime_authorization_boundaries.py`、`test_mcp_delegation_lifecycle.py` 和 `test_summary_overflow_retry.py`：38 passed。覆盖真实权限撤销、个人来源替换、私有行写锁不阻塞、等待锁期间撤权、临时 MCP 发现恢复、完整多页原文恢复、64 KiB wire 上限和同一凭据撤权后拒绝。
 - 摘要阈值集成测试另接入真实 `AsyncPostgresSaver` 回读：1 passed，原始消息、cutoff=2 和归档文件对应。合成 OpenAI 兼容 HTTP 返回真实 400 超长错误，验证主请求触发压缩及摘要逐轮缩减。
 - Memory 取消写入使用隔离 PostgreSQL 双连接和真实文件验证，取消期间事务锁保留、后续写入不丢失更新。
-- 后端源码 `ruff check yuxi`、`ruff format --check yuxi`、`ruff check --select I yuxi` 通过；前端 lint、unit、build 与隔离浏览器翻页验证通过；文档构建、工程契约检查、56 项检查器测试和 diff 空白检查通过。
+- 后端源码 `ruff check pisuan`、`ruff format --check pisuan`、`ruff check --select I pisuan` 通过；前端 lint、unit、build 与隔离浏览器翻页验证通过；文档构建、工程契约检查、56 项检查器测试和 diff 空白检查通过。
 - 外部模型供应商连接、完整 API/worker E2E 未运行；本地 HTTP 结果仅证明已测试的兼容协议与错误形态。PG、Redis、MinIO 使用临时独立容器；HTTP、MCP 使用测试拥有的隔离实例，没有操作共享服务。
 - 文档窗口与 Context 刷新定向单测 51 passed；独立 PostgreSQL、MinIO 与真实 HTTP/MCP 集成 22 passed，验证 Unicode/转义后的完整行读取、64 KiB wire 上限、413 业务错误码及超长行后连续原文可读。前端定向单测 3 passed，覆盖真实 queryApi/base.js 与本地 HTTP 的错误码传播，以及网络、权限错误停止探测。浏览器回读 DOM 验证 901–1000 行完整连续、两类错误仅探测一次及重试恢复；fixture 与组件共用 Vue 实例。
 - 最终代码在独立 Compose 项目运行后端单元测试：3495 passed、125 skipped；隔离容器没有挂载 Compose 等宿主测试前置条件。前端单元测试 988 passed，lint 与构建通过。

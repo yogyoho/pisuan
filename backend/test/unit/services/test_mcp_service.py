@@ -11,12 +11,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-import yuxi.infrastructure.postgres.manager as postgres_manager
+import pisuan.infrastructure.postgres.manager as postgres_manager
 from test.support.sqlite import create_utc_sqlite_engine
-from yuxi.modules.extensions.mcp import runtime as mcp_runtime
-from yuxi.modules.extensions.mcp import service as mcp_service
-from yuxi.modules.extensions.mcp.models import MCPServer
-from yuxi.modules.system.models import ConfigOption
+from pisuan.modules.extensions.mcp import runtime as mcp_runtime
+from pisuan.modules.extensions.mcp import service as mcp_service
+from pisuan.modules.extensions.mcp.models import MCPServer
+from pisuan.modules.system.models import ConfigOption
 
 
 @pytest.mark.parametrize(("retryable", "disable_for_run"), [(True, False), (False, True)])
@@ -402,7 +402,7 @@ async def test_get_all_mcp_tools_connects_disabled_server(monkeypatch, mcp_sessi
     inspected = inspect.await_args.args[0]
     assert inspected.slug == "offline" and inspected.enabled == 0
     assert inspect.await_args.kwargs["uid"] == "admin"
-    from yuxi.modules.extensions.mcp.repository import list_enabled_mcp_servers
+    from pisuan.modules.extensions.mcp.repository import list_enabled_mcp_servers
 
     assert await list_enabled_mcp_servers(mcp_session, names=["offline"]) == []
 
@@ -414,12 +414,12 @@ async def test_disabled_personal_catalog_reads_own_credentials(monkeypatch):
     import httpx
     from cryptography.fernet import Fernet
 
-    from yuxi.modules.extensions.mcp.oauth_config import config_revision, encrypt
-    from yuxi.modules.extensions.mcp.oauth_runtime import PersonalMCPAuth, personal_mcp_tools
-    from yuxi.modules.extensions.mcp.oauth_service import MCPOAuthService
-    from yuxi.shared.errors import ResourceNotFoundError, StateConflictError
+    from pisuan.modules.extensions.mcp.oauth_config import config_revision, encrypt
+    from pisuan.modules.extensions.mcp.oauth_runtime import PersonalMCPAuth, personal_mcp_tools
+    from pisuan.modules.extensions.mcp.oauth_service import MCPOAuthService
+    from pisuan.shared.errors import ResourceNotFoundError, StateConflictError
 
-    monkeypatch.setenv("YUXI_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("PISUAN_ENCRYPTION_KEY", Fernet.generate_key().decode())
     server = MCPServer(
         id=1,
         slug="notes",
@@ -452,8 +452,8 @@ async def test_disabled_personal_catalog_reads_own_credentials(monkeypatch):
         assert lock is True
         return state["connection"]
 
-    monkeypatch.setattr("yuxi.modules.extensions.mcp.oauth_service.runtime_mcp_policy", policy)
-    monkeypatch.setattr("yuxi.modules.extensions.mcp.oauth_service.mcp_connection", lookup)
+    monkeypatch.setattr("pisuan.modules.extensions.mcp.oauth_service.runtime_mcp_policy", policy)
+    monkeypatch.setattr("pisuan.modules.extensions.mcp.oauth_service.mcp_connection", lookup)
     db = SimpleNamespace(commit=AsyncMock())
     oauth = MCPOAuthService(db)
     with pytest.raises(ResourceNotFoundError, match="已停用"):
@@ -508,7 +508,7 @@ async def test_disabled_personal_catalog_reads_own_credentials(monkeypatch):
             assert self.auth.management is True
             return [SimpleNamespace(name="ask", metadata=None)]
 
-    monkeypatch.setattr("yuxi.modules.extensions.mcp.oauth_runtime.MultiServerMCPClient", CatalogClient)
+    monkeypatch.setattr("pisuan.modules.extensions.mcp.oauth_runtime.MultiServerMCPClient", CatalogClient)
     discovered = await personal_mcp_tools(server, "admin", include_disabled=True, management=True)
     assert [tool.name for tool in discovered] == ["ask"] and server.enabled == 0
     tools = await mcp_service.inspect_mcp_server_tools(server, uid="admin")
@@ -521,7 +521,7 @@ async def test_disabled_personal_catalog_reads_own_credentials(monkeypatch):
         async def get_tools(self):
             raise ConnectionError("remote down")
 
-    monkeypatch.setattr("yuxi.modules.extensions.mcp.oauth_runtime.MultiServerMCPClient", DownClient)
+    monkeypatch.setattr("pisuan.modules.extensions.mcp.oauth_runtime.MultiServerMCPClient", DownClient)
     with pytest.raises(ConnectionError, match="remote down"):
         await mcp_service.inspect_mcp_server_tools(server, uid="admin")
     assert server.enabled == 0
@@ -659,8 +659,8 @@ async def test_runtime_connection_failure_remains_explicit(monkeypatch, phase):
 @pytest.mark.parametrize("failure_kind", ["missing_key", "wrong_key", "unreachable", "nested", "mixed"])
 async def test_runtime_isolates_failed_mcp_and_retains_healthy_tools(monkeypatch, auth_mode, failure_kind):
     """单服务失败保留安全原因，健康工具和正常聊天不受影响。"""
-    from yuxi.modules.extensions.mcp import repository
-    from yuxi.shared.errors import StateConflictError
+    from pisuan.modules.extensions.mcp import repository
+    from pisuan.shared.errors import StateConflictError
 
     failure = {
         "missing_key": StateConflictError("secret-must-not-leak", code="mcp_oauth_unconfigured"),
@@ -792,7 +792,7 @@ async def test_deployment_switch_keeps_builtin_identity_and_admin_intent(monkeyp
     server = await mcp_session.scalar(select(MCPServer).where(MCPServer.slug == "knowledge"))
     server.disabled_tools = ["query_kb"]
     await mcp_session.commit()
-    monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", "false")
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "false")
     await mcp_service.ensure_builtin_mcp_servers_in_db()
     await mcp_session.refresh(server)
     assert server.enabled == 1 and server.disabled_tools == ["query_kb"]
@@ -802,7 +802,7 @@ async def test_deployment_switch_keeps_builtin_identity_and_admin_intent(monkeyp
         await mcp_service.inspect_mcp_server_tools(server, uid="viewer")
     with pytest.raises(PermissionError, match="系统内置"):
         await mcp_service.delete_mcp_server(mcp_session, server.slug)
-    monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", "true")
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "true")
     await mcp_service.ensure_builtin_mcp_servers_in_db()
     assert await mcp_service.get_enabled_mcp_servers(names=["knowledge"], db=mcp_session) == [server]
     server.enabled = 0

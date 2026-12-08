@@ -225,7 +225,7 @@ test('普通用户仅查本人设备，失败清除旧列表并允许重试，�
     list = async () => ({ ...ready, devices: [] })
     await view.button('重试').props.onClick()
     await view.settle()
-    assert.ok(view.find((node) => node.text?.includes('暂无授权给 Yuxi 的设备')))
+    assert.ok(view.find((node) => node.text?.includes('暂无授权给 Pisuan 的设备')))
   } finally {
     await view.close()
   }
@@ -280,7 +280,7 @@ test('未开户显示登录引导，危险管理链接不能成为可点击入�
     })
   })
   try {
-    assert.ok(view.find((node) => node.props.message?.includes('使用 Yuxi 账户登录')))
+    assert.ok(view.find((node) => node.props.message?.includes('使用 Pisuan 账户登录')))
     assert.equal(view.button('进入 aBridge'), undefined)
   } finally {
     await view.close()
@@ -383,7 +383,7 @@ test('配置更新后的设备回读不会被更早的请求覆盖', async () =>
       view.find((node) => node.text === '我的电脑'),
       undefined
     )
-    assert.ok(view.find((node) => node.text?.includes('暂无授权给 Yuxi 的设备')))
+    assert.ok(view.find((node) => node.text?.includes('暂无授权给 Pisuan 的设备')))
   } finally {
     await view.close()
   }

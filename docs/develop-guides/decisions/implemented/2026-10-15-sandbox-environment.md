@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/agents/runtime/sandbox/provider.py
+Owner：backend/pisuan/modules/agents/runtime/sandbox/provider.py
 
 ## 问题
 
@@ -126,20 +126,20 @@ user_sandboxes 的 nullable paused_at 拥有平台确认休眠完成的时间，
 
 `/home/user/workspace` 是唯一持久工作区挂载，`/home/user/skills` 是只读授权投影，实际 Home 为 `/home/user`。路径与清理边界由[工作区路径清理](./2026-10-15-workspace-path-cleanup.md)及 `runtime_paths.py` 拥有；旧挂载和旧引用没有兼容读取。
 
-独立模板通过普通用户验收后，按维护请求将默认 `yuxi-user` 别名指向新模板。新建或显式重建的 VM 使用新模板，已有 VM 保留原实例。范围不包含桌面、VNC、VS Code、常驻浏览器服务、新浏览器 API、编译工具、多媒体和全部数据科学库。
+独立模板通过普通用户验收后，按维护请求将默认 `pisuan-user` 别名指向新模板。新建或显式重建的 VM 使用新模板，已有 VM 保留原实例。范围不包含桌面、VNC、VS Code、常驻浏览器服务、新浏览器 API、编译工具、多媒体和全部数据科学库。
 
 #### 官方镜像比较
 
 火山公开镜像 `all-in-one-sandbox:1.11.0` 对应 [agent-infra/sandbox 官方发布](https://github.com/agent-infra/sandbox/blob/7f1afaf8d82bd30531a19caeb1a24dfebbc97d8c/README.md)。该提交没有公开 Dockerfile，版本事实来自只读检查 linux/amd64 的 [OCI config/history](https://enterprise-public-cn-beijing.cr.volces.com/v2/vefaas-public/all-in-one-sandbox/blobs/sha256:c8c90673082b6d4bf6517bda004cbf8b6059fd17a0866d1971e17cce3da18ee9)，没有拉取或运行其文件系统 layer。
 
-| 工具 | AIO 1.11.0 构建记录 | Yuxi 选择 |
+| 工具 | AIO 1.11.0 构建记录 | Pisuan 选择 |
 |---|---|---|
 | Node | 安装 20/22/24，默认和通用命令选择 22 | 默认 24，按用户要求升级 |
 | Python | Ubuntu 系统 Python，另安装 3.11.13、3.12.11；服务明确使用 3.12，普通 Shell 默认未实测 | 默认 3.13.15，与 API 的 minor 一致 |
 | uv/uvx | 镜像包含两者，精确版本未核实 | 0.12.6，与 API 复用已有版本 |
 | 工作目录 | 官方 `WORKSPACE` 默认 `/home/gem`，支持显式指定目录 | 普通用户 Home 下的固定 Workspace 和只读投影路径 |
 
-AIO 的[环境变量](https://sandbox.agent-infra.com/zh/guide/advanced/env-config)与[工作目录](https://sandbox.agent-infra.com/zh/guide/advanced/workspace)说明没有要求 `/home/user/workspace`。该完整路径属于 Yuxi 自有文件契约。官方[沙盒信息页](https://sandbox.agent-infra.com/zh/guide/basic/sandbox)中的 Python 3.12.11、Node 22.19.0、uv 0.8.9 是旧版 `v1.0.0.93` 示例，不作为 1.11.0 或 Yuxi 当前运行版本的证据。
+AIO 的[环境变量](https://sandbox.agent-infra.com/zh/guide/advanced/env-config)与[工作目录](https://sandbox.agent-infra.com/zh/guide/advanced/workspace)说明没有要求 `/home/user/workspace`。该完整路径属于 Pisuan 自有文件契约。官方[沙盒信息页](https://sandbox.agent-infra.com/zh/guide/basic/sandbox)中的 Python 3.12.11、Node 22.19.0、uv 0.8.9 是旧版 `v1.0.0.93` 示例，不作为 1.11.0 或 Pisuan 当前运行版本的证据。
 
 
 ### 远程 Skill 临时目录清理
@@ -340,14 +340,14 @@ Node 24 系列标签随上游维护更新，构建验收记录实际 patch；Pyt
 - `docker compose exec -T api uv run --group test pytest test/unit/workspace test/unit/services/skills test/unit/toolkits/test_install_skill.py -q`：209 passed。原符号链接删除实现的最小相关集合为 7 failed、44 passed，失败均来自链接拒绝。
 - 独立模板真实安装 `mattpocock/skills` 的 `grill-me` 通过。独立测试进程恢复原符号链接拒绝条件后，同一安装测试为 1 failed，工具返回 `安装异常：symlink paths are not allowed`，堆栈定位 npm 缓存 `.bin/add-skill`。该负控不修改在线进程或用户文件。
 - 工具链测试以旧 Node 22、系统 Python 3.10 模板为负控：1 failed，缺少默认 `python`、`uv` 与 `uvx`；浏览器工具测试以未预装包的旧模板为负控：1 failed，直接原因为缺少 `httpx`，未执行到浏览器阶段。新模板普通用户将缓存指向不存在目录时，浏览器非零退出并返回 `Executable doesn't exist`。
-- `docker compose exec -T -e CUBE_TEMPLATE_ID=yuxi-browser-tools-test api uv run --group test pytest test/integration/sandbox/test_cube_preinstalled_tools.py test/integration/sandbox/test_cube_runtime_toolchain.py test/integration/sandbox/test_remote_skill_install.py -q -o cache_dir=/tmp/pytest-browser-tools --basetemp=/tmp/pytest-yuxi-browser-tools`：3 passed。
+- `docker compose exec -T -e CUBE_TEMPLATE_ID=pisuan-browser-tools-test api uv run --group test pytest test/integration/sandbox/test_cube_preinstalled_tools.py test/integration/sandbox/test_cube_runtime_toolchain.py test/integration/sandbox/test_remote_skill_install.py -q -o cache_dir=/tmp/pytest-browser-tools --basetemp=/tmp/pytest-pisuan-browser-tools`：3 passed。
 - 普通用户启用 `chromium_sandbox=True`，宿主回读 900×600 中文网页截图、PDF 文本与 Poppler 页图像、下载字节、zip 解压结果、Pillow 图像和工作簿 XML；人工查看截图与 PDF 页图像，中文清晰可读。PyMySQL 验证导入与字符串转换，未连接真实 MySQL。
 - `docker compose exec -T api uv run --group test pytest test/unit -m "not slow" -q`：2629 passed、59 skipped；跳过项为容器未挂载仓库根目录的既有配置检查。工程契约、65 项 verifier 自测、相关 Python Ruff lint/format、文档构建与 `git diff --check` 通过，独立审查通过。
 
 ### 默认模板切换与服务重启
 
-默认 `yuxi-user` 别名独立回读的 templateID 与已验收模板精确相等。9 个常驻 Compose 服务的 StartedAt 均更新且处于 running，8 个配置 healthcheck 的服务均 healthy，API ready 与前端 HTTP 返回 200；两个已有用户 VM 的数据库身份、代次和实例引用指纹保持不变。
+默认 `pisuan-user` 别名独立回读的 templateID 与已验收模板精确相等。9 个常驻 Compose 服务的 StartedAt 均更新且处于 running，8 个配置 healthcheck 的服务均 healthy，API ready 与前端 HTTP 返回 200；两个已有用户 VM 的数据库身份、代次和实例引用指纹保持不变。
 
-`docker compose exec -T api uv run --group test pytest test/integration/sandbox/test_cube_preinstalled_tools.py test/integration/sandbox/test_cube_runtime_toolchain.py test/integration/sandbox/test_remote_skill_install.py -q -o cache_dir=/tmp/pytest-default-template --basetemp=/tmp/pytest-yuxi-default-template`：3 passed，15.55 秒。未覆盖 `CUBE_TEMPLATE_ID`，验证默认别名的实际工具与安装产物。重启期间 Redis 的持久化恢复与未闭合根因见[事故记录](../../postmortems/2026-10-15-redis-aof-restart.md)。
+`docker compose exec -T api uv run --group test pytest test/integration/sandbox/test_cube_preinstalled_tools.py test/integration/sandbox/test_cube_runtime_toolchain.py test/integration/sandbox/test_remote_skill_install.py -q -o cache_dir=/tmp/pytest-default-template --basetemp=/tmp/pytest-pisuan-default-template`：3 passed，15.55 秒。未覆盖 `CUBE_TEMPLATE_ID`，验证默认别名的实际工具与安装产物。重启期间 Redis 的持久化恢复与未闭合根因见[事故记录](../../postmortems/2026-10-15-redis-aof-restart.md)。
 
-模板验收覆盖新建真实用户 VM、内置安装工具与最终产物；已有 VM 仅核对身份保持，未升级其工具链。该模板切换未复验 Yuxi 浏览器聊天或 worker Run；前述 Cube 生命周期 E2E 是独立范围的历史结果。浏览器网页使用本地 HTTP fixture，未验证特定外部站点。AIO 仅核对官方文档和镜像元数据，未运行其容器。
+模板验收覆盖新建真实用户 VM、内置安装工具与最终产物；已有 VM 仅核对身份保持，未升级其工具链。该模板切换未复验 Pisuan 浏览器聊天或 worker Run；前述 Cube 生命周期 E2E 是独立范围的历史结果。浏览器网页使用本地 HTTP fixture，未验证特定外部站点。AIO 仅核对官方文档和镜像元数据，未运行其容器。

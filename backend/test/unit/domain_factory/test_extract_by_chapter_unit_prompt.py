@@ -6,8 +6,8 @@
 
 import pytest
 
-import yuxi.modules.domain_factory.services.domain_factory_service as service_module
-from yuxi.modules.domain_factory.services.domain_factory_service import DomainFactoryService
+import pisuan.modules.domain_factory.services.domain_factory_service as service_module
+from pisuan.modules.domain_factory.services.domain_factory_service import DomainFactoryService
 
 pytestmark = pytest.mark.unit
 
@@ -55,7 +55,7 @@ async def test_schema_lines_use_data_type_and_unit(service, monkeypatch):
     async def fake_options(db=None):
         return {"default_model": "fake-model"}
 
-    monkeypatch.setattr("yuxi.modules.models.chat.select_model", lambda **kwargs: adapter)
+    monkeypatch.setattr("pisuan.modules.models.chat.select_model", lambda **kwargs: adapter)
     monkeypatch.setattr(service_module, "system_options", type("O", (), {"get": staticmethod(fake_options)}))
 
     results = await service.extract_by_chapter([PARA], "general", "eia_report")
@@ -76,7 +76,7 @@ async def test_units_are_taken_from_the_chapter_schema_not_hardcoded(service, mo
     async def fake_options(db=None):
         return {"default_model": "fake-model"}
 
-    monkeypatch.setattr("yuxi.modules.models.chat.select_model", lambda **kwargs: adapter)
+    monkeypatch.setattr("pisuan.modules.models.chat.select_model", lambda **kwargs: adapter)
     monkeypatch.setattr(service_module, "system_options", type("O", (), {"get": staticmethod(fake_options)}))
 
     def fake_schema(chapter_path, domain_code, report_type_code):

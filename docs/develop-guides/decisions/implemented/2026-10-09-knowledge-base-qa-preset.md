@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/presets/knowledge_base_qa.py
+Owner：backend/pisuan/modules/agents/presets/knowledge_base_qa.py
 
 ## 问题
 
@@ -36,5 +36,5 @@ Owner：backend/yuxi/modules/agents/presets/knowledge_base_qa.py
 - 运行实例数据库只读回查：`knowledge-base-qa` 已落库，名称、后端、内置标记与两项技能配置符合定义。
 - `python3 scripts/verify_engineering_contracts.py`、`python3 -m unittest scripts.test_verify_engineering_contracts`：通过，后者 64 tests。
 - `cd docs && pnpm run build`：通过，包含相对链接检查。
-- 标准 `uv run --group test` 命令在测试收集前因容器 `yuxi.egg-info` 写入权限失败，验证使用 `--no-sync` 复用已安装依赖。
+- 标准 `uv run --group test` 命令在测试收集前因容器 `pisuan.egg-info` 写入权限失败，验证使用 `--no-sync` 复用已安装依赖。
 - Ruff 检查未执行成功：容器未安装 `ruff`。真实模型问答未执行；本变更复用现有执行链路，不宣称模型回答质量已验证。

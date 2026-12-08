@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from yuxi.modules.knowledge.manager import KnowledgeBaseManager
-from yuxi.modules.knowledge.services import bases as knowledge_bases
+from pisuan.modules.knowledge.manager import KnowledgeBaseManager
+from pisuan.modules.knowledge.services import bases as knowledge_bases
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.unit]
 
@@ -21,7 +21,7 @@ async def test_executor_construction_is_offloaded_from_event_loop(tmp_path, monk
         construction_threads.append(threading.get_ident())
         return executor
 
-    monkeypatch.setattr("yuxi.modules.knowledge.manager.KnowledgeBaseFactory.create", create_executor)
+    monkeypatch.setattr("pisuan.modules.knowledge.manager.KnowledgeBaseFactory.create", create_executor)
 
     assert await manager.get_executor_for_type("fake") is executor
     assert construction_threads and construction_threads[0] != event_loop_thread
@@ -37,7 +37,7 @@ async def test_concurrent_executor_construction_is_deduplicated(tmp_path, monkey
         construction_count += 1
         return executor
 
-    monkeypatch.setattr("yuxi.modules.knowledge.manager.KnowledgeBaseFactory.create", create_executor)
+    monkeypatch.setattr("pisuan.modules.knowledge.manager.KnowledgeBaseFactory.create", create_executor)
 
     results = await asyncio.gather(
         manager.get_executor_for_type("fake"),
@@ -52,7 +52,7 @@ async def test_delete_knowledge_base_commits_tombstone_before_any_external_clean
     """删除请求只提交事实；外部清理通过 outbox，不阻塞不可见提交。"""
     repository = SimpleNamespace(mark_deleted=AsyncMock(return_value=["knowledge_base:kb_1:deleted"]))
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
         lambda: repository,
     )
     executor = AsyncMock(side_effect=RuntimeError("Milvus offline"))
@@ -72,7 +72,7 @@ async def test_update_query_params_merges_options_in_repository(monkeypatch):
             return object()
 
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository",
         FakeRepository,
     )
 
@@ -97,15 +97,15 @@ async def test_initialize_creates_executors_for_types_in_use(monkeypatch, tmp_pa
         return fake_instance
 
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository.get_all",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository.get_all",
         fake_get_all,
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.manager.KnowledgeBaseFactory.is_type_supported",
+        "pisuan.modules.knowledge.manager.KnowledgeBaseFactory.is_type_supported",
         classmethod(lambda cls, _kb_type: True),
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.manager.KnowledgeBaseFactory.create",
+        "pisuan.modules.knowledge.manager.KnowledgeBaseFactory.create",
         staticmethod(fake_create),
     )
 
@@ -125,15 +125,15 @@ async def test_initialize_propagates_failure_from_backend_already_in_use(monkeyp
         raise ConnectionError("milvus unavailable")
 
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository.get_all",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository.get_all",
         fake_get_all,
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.manager.KnowledgeBaseFactory.is_type_supported",
+        "pisuan.modules.knowledge.manager.KnowledgeBaseFactory.is_type_supported",
         classmethod(lambda cls, _kb_type: True),
     )
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.manager.KnowledgeBaseFactory.create",
+        "pisuan.modules.knowledge.manager.KnowledgeBaseFactory.create",
         staticmethod(fail_create),
     )
 
@@ -149,7 +149,7 @@ async def test_initialize_rejects_persisted_unsupported_backend(monkeypatch, tmp
         return [SimpleNamespace(kb_id="kb_legacy", kb_type="removed-backend")]
 
     monkeypatch.setattr(
-        "yuxi.modules.knowledge.repositories.bases.KnowledgeBaseRepository.get_all",
+        "pisuan.modules.knowledge.repositories.bases.KnowledgeBaseRepository.get_all",
         fake_get_all,
     )
 

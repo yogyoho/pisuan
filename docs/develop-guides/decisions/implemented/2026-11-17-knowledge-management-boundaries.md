@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/knowledge/services/bases.py
+Owner：backend/pisuan/modules/knowledge/services/bases.py
 
 ## 问题
 
@@ -46,9 +46,9 @@ RAGFlow 移植的 general、book、laws 只传递 Markdown 文本片段，删除
 .venv/bin/pytest test/unit/routers/test_knowledge_documents_router.py test/unit/routers/test_knowledge_resource_permission.py -q --tb=short
 .venv/bin/pytest test/integration/services/test_knowledge_management_boundaries.py::test_workspace_download_keeps_read_only_type_boundary -q --tb=short
 .venv/bin/pytest test/unit/services/test_background_jobs.py test/unit/services/test_knowledge_job_handlers.py test/unit/utils/test_mime_consumers.py test/unit/routers/test_workspace_knowledge_tree.py -q --tb=short
-.venv/bin/ruff check yuxi
-.venv/bin/ruff format yuxi --check
-.venv/bin/ruff check --select I yuxi
+.venv/bin/ruff check pisuan
+.venv/bin/ruff format pisuan --check
+.venv/bin/ruff check --select I pisuan
 ```
 
 - Passed：91 项 integration，包含真实 HTTP 工作区下载类型边界。新管理场景从 HTTP 创建/更新/删除库、改名/移动目录、筛选列表和搜索，再回读持久行、统计与 outbox；无权限、只读类型、名称冲突、目录循环、跨库父节点均明确拒绝。统计故障返回失败，创建事实已经提交；删除既有用例继续覆盖事务回滚和并发树锁。

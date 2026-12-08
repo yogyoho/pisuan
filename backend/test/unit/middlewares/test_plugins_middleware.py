@@ -12,9 +12,9 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import Field
 
-from yuxi.modules.agents.runtime.middlewares import authorization, plugins, skills
-from yuxi.modules.extensions.plugins.base import YuxiPlugin, is_plugin_active
-from yuxi.modules.extensions.plugins.registry import validate_plugin
+from pisuan.modules.agents.runtime.middlewares import authorization, plugins, skills
+from pisuan.modules.extensions.plugins.base import PisuanPlugin, is_plugin_active
+from pisuan.modules.extensions.plugins.registry import validate_plugin
 
 
 @tool
@@ -23,7 +23,7 @@ def private_tool() -> str:
     return "private-result"
 
 
-class ExamplePlugin(YuxiPlugin):
+class ExamplePlugin(PisuanPlugin):
     """测试部署插件。"""
 
     plugin_id = "example"
@@ -331,7 +331,7 @@ async def test_loaded_mcp_is_callable_and_repeated_load_is_idempotent(context, m
 def test_deployed_catalog_rejects_duplicate_identity_and_unknown_fields(tmp_path, monkeypatch, unknown_field):
     """部署JSON不能覆盖内置身份，也不能引入动态代码字段。"""
     import json
-    from yuxi.modules.extensions.plugins import registry
+    from pisuan.modules.extensions.plugins import registry
 
     monkeypatch.setattr(registry, "MIGRATED_PLUGIN_DIRECTORY", tmp_path)
     payload = {
@@ -360,7 +360,7 @@ def test_deployed_catalog_rejects_duplicate_identity_and_unknown_fields(tmp_path
 @pytest.mark.asyncio
 async def test_reading_skill_body_does_not_activate_plugin(context):
     """普通读取即使命中入口路径，也只能取得内容而不能扩大能力。"""
-    from yuxi.modules.agents.runtime.middlewares.skills import SkillsMiddleware
+    from pisuan.modules.agents.runtime.middlewares.skills import SkillsMiddleware
 
     @tool
     def read_file(file_path: str) -> str:
@@ -536,7 +536,7 @@ def test_registry_rejects_duplicate_tools_inside_plugin():
 
 def test_registry_rejects_tool_name_shared_by_two_plugins(monkeypatch, tmp_path):
     """即便入口不同，两个部署插件也不能注册同一个工具身份。"""
-    from yuxi.modules.extensions.plugins import registry
+    from pisuan.modules.extensions.plugins import registry
 
     other = type(
         "OtherPlugin",

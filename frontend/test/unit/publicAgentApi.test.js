@@ -16,7 +16,7 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
     const body = url === '/api/agent/threads'
       ? {
           object: 'agent.session', id: 'thread-1', status: 'idle', agent: { id: 'agent-1', model: null },
-          yuxi: { title: '新对话', project_id: 'project-1', archived: false,
+          pisuan: { title: '新对话', project_id: 'project-1', archived: false,
           receipt: { event_id: 'create-event', input_id: null, turn_id: null, run_id: null, status: 'accepted' } }
         }
       : { status: 'accepted', event_id: 'event-1', input_id: 'input-1' }
@@ -39,11 +39,11 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
       { requestId: 'create-key', projectId: 'project-1' }
     )
     assert.equal(thread.id, 'thread-1')
-    assert.equal(thread.yuxi.title, '新对话')
-    assert.equal(thread.yuxi.project_id, 'project-1')
+    assert.equal(thread.pisuan.title, '新对话')
+    assert.equal(thread.pisuan.project_id, 'project-1')
     assert.equal(thread.object, 'agent.session')
     assert.equal(thread.status, 'idle')
-    assert.ok(!('thread_id' in thread.yuxi))
+    assert.ok(!('thread_id' in thread.pisuan))
     assert.equal(calls[0].url, '/api/agent/threads')
     assert.equal(calls[0].options.headers['Idempotency-Key'], 'create-key')
     assert.equal(JSON.parse(calls[0].options.body).agent_id, 'agent-1')
@@ -60,10 +60,10 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
     assert.equal(calls[1].options.headers['Idempotency-Key'], 'message-key')
     const message = JSON.parse(calls[1].options.body).events[0]
     assert.equal(message.type, 'agent.session.input.message')
-    assert.equal(message.yuxi.mode, 'follow_up')
-    assert.deepEqual(message.yuxi.attachment_file_ids, ['file-1'])
-    assert.deepEqual(message.yuxi.mcps, ['connector'])
-    assert.equal('yuxi' in message.input[0], false)
+    assert.equal(message.pisuan.mode, 'follow_up')
+    assert.deepEqual(message.pisuan.attachment_file_ids, ['file-1'])
+    assert.deepEqual(message.pisuan.mcps, ['connector'])
+    assert.equal('pisuan' in message.input[0], false)
     assert.equal(message.input[0].content[1].image_url, 'data:image/png;base64,iVBORw0KGgo=')
 
     await agentApi.sendThreadMessage('thread-1', {
@@ -71,11 +71,11 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
       mode: 'steer', turn_id: 'turn-1',
       image_content: ['data:image/png;base64,iVBORw0KGgo='], attachment_file_ids: ['file-2'], mcps: ['steer-connector']
     })
-    assert.equal(JSON.parse(calls[2].options.body).events[0].yuxi.mode, 'steer')
-    assert.ok(!('turn_id' in JSON.parse(calls[2].options.body).events[0].yuxi))
+    assert.equal(JSON.parse(calls[2].options.body).events[0].pisuan.mode, 'steer')
+    assert.ok(!('turn_id' in JSON.parse(calls[2].options.body).events[0].pisuan))
     assert.equal(JSON.parse(calls[2].options.body).events[0].input[0].content[1].type, 'input_image')
-    assert.deepEqual(JSON.parse(calls[2].options.body).events[0].yuxi.attachment_file_ids, ['file-2'])
-    assert.deepEqual(JSON.parse(calls[2].options.body).events[0].yuxi.mcps, ['steer-connector'])
+    assert.deepEqual(JSON.parse(calls[2].options.body).events[0].pisuan.attachment_file_ids, ['file-2'])
+    assert.deepEqual(JSON.parse(calls[2].options.body).events[0].pisuan.mcps, ['steer-connector'])
 
     await agentApi.resumeThreadTurn('thread-1', {
       turn_id: 'turn-1', waitpoint_id: 'wait-1',
@@ -86,7 +86,7 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
       idempotency_key: 'resume-key'
     })
     assert.deepEqual(JSON.parse(calls[3].options.body).events[0], {
-      type: 'yuxi.session.input.resume',
+      type: 'pisuan.session.input.resume',
       turn_id: 'turn-1',
       waitpoint_id: 'wait-1',
       response: { type: 'answer', answers: [
@@ -97,11 +97,11 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
 
     await agentApi.cancelThreadTurn('thread-1', 'turn-1', 'cancel-key', 'run-1')
     assert.deepEqual(JSON.parse(calls[4].options.body).events[0], {
-      type: 'agent.session.input.cancel', yuxi: { turn_id: 'turn-1', expected_run_id: 'run-1' }
+      type: 'agent.session.input.cancel', pisuan: { turn_id: 'turn-1', expected_run_id: 'run-1' }
     })
     await agentApi.continueThreadQueue('thread-1', 'continue-key')
     await agentApi.cancelThreadInput('thread-1', 'input-2', 'cancel-input-key')
-    assert.equal(JSON.parse(calls[5].options.body).events[0].type, 'yuxi.session.input.continue')
+    assert.equal(JSON.parse(calls[5].options.body).events[0].type, 'pisuan.session.input.continue')
     assert.equal(JSON.parse(calls[6].options.body).events[0].input_id, 'input-2')
 
     await agentApi.streamThreadEvents('thread-1', 'cursor-7')
@@ -112,7 +112,7 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
     assert.equal(calls[8].url, '/api/v1/agents/sessions/thread-1')
     assert.equal(calls[8].options.method, 'POST')
     assert.deepEqual(JSON.parse(calls[8].options.body), {
-      yuxi: { title: null, tool_approval_mode: 'default' }, agent: { model: 'model-a' }
+      pisuan: { title: null, tool_approval_mode: 'default' }, agent: { model: 'model-a' }
     })
     await threadApi.archiveThread('thread-1')
     assert.equal(calls[9].url, '/api/v1/agents/sessions/thread-1/archive')
@@ -133,7 +133,7 @@ test('Web 空对话走产品入口，消息、等待恢复与队列控制沿用 
 
     await agentApi.promoteThreadInput('thread-1', 'input-2', 'promote-key')
     assert.deepEqual(JSON.parse(calls.at(-1).options.body).events[0], {
-      type: 'yuxi.session.input.promote', input_id: 'input-2'
+      type: 'pisuan.session.input.promote', input_id: 'input-2'
     })
     assert.equal(calls.at(-1).options.headers['Idempotency-Key'], 'promote-key')
 

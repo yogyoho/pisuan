@@ -10,18 +10,18 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.domain_factory.regulation_library.enrichment_service as enrich_mod
-import yuxi.modules.domain_factory.regulation_library.indicator_extractor as ext_mod
-import yuxi.modules.domain_factory.regulation_library.structured_channel as chan_mod
-from yuxi.modules.domain_factory.regulation_library.enrichment_service import enrich_regulation_file, query_indicators
-from yuxi.modules.domain_factory.regulation_library.indicator_extractor import (
+import pisuan.modules.domain_factory.regulation_library.enrichment_service as enrich_mod
+import pisuan.modules.domain_factory.regulation_library.indicator_extractor as ext_mod
+import pisuan.modules.domain_factory.regulation_library.structured_channel as chan_mod
+from pisuan.modules.domain_factory.regulation_library.enrichment_service import enrich_regulation_file, query_indicators
+from pisuan.modules.domain_factory.regulation_library.indicator_extractor import (
     IndicatorExtraction,
     IndicatorRow,
     MethodMapping,
     MethodMappingExtraction,
     parse_indicator_response,
 )
-from yuxi.modules.domain_factory.regulation_library.table_role_classifier import (
+from pisuan.modules.domain_factory.regulation_library.table_role_classifier import (
     TableRoleClassifier,
     TableRoleVerdict,
     classify_table_role_by_title,

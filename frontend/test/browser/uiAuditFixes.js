@@ -3,7 +3,7 @@
 async (page) => {
   const origin = page.url().split('/').slice(0, 3).join('/')
   const check = (value, message) => { if (!value) throw new Error(message) }
-  const evidence = '/tmp/yuxi-ui-fixes-evidence'
+  const evidence = '/tmp/pisuan-ui-fixes-evidence'
   const result = []
   const theme = async (mode) => page.evaluate(async (value) => {
     const { useThemeStore } = await import('/src/shared/model/theme.js')

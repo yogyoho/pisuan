@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/infrastructure/postgres/models.py
+Owner：backend/pisuan/infrastructure/postgres/models.py
 
 ## 问题
 
@@ -53,11 +53,11 @@ Owner：backend/yuxi/infrastructure/postgres/models.py
 | 文档作业提交离开路由 | 两份 payload helper 漂移 | modules/knowledge/services/document_actions.py | 知识路由 unit | 恢复路由内 payload 构造并破坏 pending 参数使测试失败 | Passed：19 项知识文档路由测试 |
 | 只读路由通过 service 访问持久化 | 路由重新绑定 repository | identity/agents/evaluation/skills services | 路由 unit、真实 HTTP integration（未在本机执行） | 在路由重新构造 repository 使对应替换测试失效 | 部分：14 项 identity/API Key、6 项 system、2 项 agent、6 项 Skill 路由 unit 通过；integration 未执行 |
 
-- `uv run --group test ruff check yuxi test/unit/config/test_backend_module_boundaries.py`：通过。
+- `uv run --group test ruff check pisuan test/unit/config/test_backend_module_boundaries.py`：通过。
 - `uv run --group test pytest test/unit/routers/test_agent_management.py test/unit/routers/test_knowledge_resource_permission.py test/unit/routers/test_auth_router_cli_auth.py test/unit/routers/test_system_router.py test/unit/routers/test_knowledge_documents_router.py test/unit/routers/test_http_exception_passthrough.py test/unit/agents/test_web_search_provider.py -q`：116 passed。
 - `uv run --group test pytest test/unit/routers/test_api_key_security.py test/unit/routers/test_system_router.py -q`：16 passed。
 - 完整 `uv run --group test pytest test/unit -m "not slow" -q`：3088 passed。
-- CI 精确 Ruff 命令（`ruff check yuxi`、`ruff format yuxi --check`、`ruff check --select I yuxi`）：通过；同时修复了基线中 5 个未排序的 agents 服务导入和 seed 脚本导入顺序。
+- CI 精确 Ruff 命令（`ruff check pisuan`、`ruff format pisuan --check`、`ruff check --select I pisuan`）：通过；同时修复了基线中 5 个未排序的 agents 服务导入和 seed 脚本导入顺序。
 - 前端 `pnpm run lint:check && pnpm run test:unit && pnpm run build`：lint 通过，770 项 unit 通过，生产构建通过（仅既有 chunk 体积警告）。
 - 文档 `pnpm run build`：通过（8.18s）。工程信任检查：252 decisions / 6 workflows / 4 agents files / 416 docs / 41 routers / 293 frontend sources；检查器 66 项 unit 通过。
 - 未执行 Docker Compose、真实 PostgreSQL integration、浏览器 E2E 与构建镜像；本机无 docker CLI。Node 版本仅做静态统一，未重新构建镜像。

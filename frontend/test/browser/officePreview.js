@@ -9,7 +9,7 @@ async (page) => {
   check(await page.evaluate(() => localStorage.getItem('user_token') !== null), '请先登录本地测试实例')
   const before = await page.evaluate(() => ({ theme: localStorage.getItem('theme'), width: innerWidth, height: innerHeight }))
   const suffix = await page.evaluate(() => crypto.randomUUID().slice(0, 8))
-  const screenshotDir = '/tmp/yuxi-office-preview-' + suffix
+  const screenshotDir = '/tmp/pisuan-office-preview-' + suffix
   const screenshot = (name, target = page) => target.screenshot({ path: screenshotDir + '/' + name + '.png' })
   const api = (path, options = {}) => page.evaluate(async ({ path, method, data, file, fields }) => {
     const headers = { Authorization: 'Bearer ' + localStorage.getItem('user_token') }
@@ -52,8 +52,8 @@ async (page) => {
 
   const pdfResponses = []
   const onResponse = (response) => {
-    if (response.headers()['x-yuxi-preview-type'] === 'pdf') pdfResponses.push(response)
-    if (response.headers()['x-yuxi-preview-type'] === 'office') previews.push(response)
+    if (response.headers()['x-pisuan-preview-type'] === 'pdf') pdfResponses.push(response)
+    if (response.headers()['x-pisuan-preview-type'] === 'office') previews.push(response)
   }
   const onRequest = (request) => {
     if (request.method() === 'POST' && request.url().startsWith(origin + '/api/workspace/open-file?')) {

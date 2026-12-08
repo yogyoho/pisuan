@@ -2,11 +2,11 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/sandbox_runner/manager.py
+Owner：backend/pisuan/sandbox_runner/manager.py
 
 ## 问题
 
-容器标签 `yuxi.uid` 在创建时保存的是 `workspace_uid_dirname` 的结果。清理 stdin 时，`_cleanup_stdin_dir` 把该标签原样交给 `_validated_workdir`，而后者把 uid 当作 `shared/<uid>/workspace` 的一个目录段。标签若带有斜杠或 `..`，`openat` 与随后的目录遍历会离开数据根。只在 workdir 组件里拒绝 `.` 和 `..` 盖不住这个目录段。
+容器标签 `pisuan.uid` 在创建时保存的是 `workspace_uid_dirname` 的结果。清理 stdin 时，`_cleanup_stdin_dir` 把该标签原样交给 `_validated_workdir`，而后者把 uid 当作 `shared/<uid>/workspace` 的一个目录段。标签若带有斜杠或 `..`，`openat` 与随后的目录遍历会离开数据根。只在 workdir 组件里拒绝 `.` 和 `..` 盖不住这个目录段。
 
 ## 决策
 
@@ -24,7 +24,7 @@ Owner：backend/yuxi/sandbox_runner/manager.py
 
 ## 后果
 
-清理只会打开创建时允许出现在 `yuxi.uid` 里的目录名。带斜杠或 `..` 的标签不会删除数据根外的文件，超长或含 NUL 的标签同样不会打开。创建路径的目录名算法不变，已有安全 uid 的 stdin 清理仍只删除本 Run 的临时文件。
+清理只会打开创建时允许出现在 `pisuan.uid` 里的目录名。带斜杠或 `..` 的标签不会删除数据根外的文件，超长或含 NUL 的标签同样不会打开。创建路径的目录名算法不变，已有安全 uid 的 stdin 清理仍只删除本 Run 的临时文件。
 
 ## 验证
 

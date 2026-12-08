@@ -177,7 +177,7 @@ async def test_abridge_load_opens_readonly_devices_and_restores_next_run(e2e_cli
                 turn = await wait_for_terminal_turn(e2e_client, e2e_headers, thread, current_turn, timeout=60)
                 if turn["status"] != "completed" or failures:
                     pytest.fail("aBridge 只读执行失败；检查阶段：" + ",".join(observed))
-                if output_text(turn["yuxi"]["output"]) != "ABRIDGE_READONLY_OK":
+                if output_text(turn["pisuan"]["output"]) != "ABRIDGE_READONLY_OK":
                     pytest.fail("结果 Run 未返回固定验证标记，实际内容不输出")
                 async with await AsyncConnection.connect(postgres_dsn(), autocommit=True, row_factory=dict_row) as connection:
                     saved = await AsyncPostgresSaver(connection).aget_tuple({"configurable": {"thread_id": thread}})

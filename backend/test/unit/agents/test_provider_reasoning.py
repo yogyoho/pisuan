@@ -7,10 +7,10 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
-from yuxi.modules.agents.services.openai_events import OpenAIEventAdapter
-from yuxi.modules.models.chat import ChatCompletionsAdapter, load_chat_model
-from yuxi.modules.models.providers.cache import ModelInfo
-from yuxi.modules.models.utils import parse_assistant_message_body
+from pisuan.modules.agents.services.openai_events import OpenAIEventAdapter
+from pisuan.modules.models.chat import ChatCompletionsAdapter, load_chat_model
+from pisuan.modules.models.providers.cache import ModelInfo
+from pisuan.modules.models.utils import parse_assistant_message_body
 
 REASONING = " First\nthen check. "
 TOOL = {"type": "function", "function": {"name": "inspect_code", "parameters": {"type": "object", "properties": {}}}}
@@ -105,7 +105,7 @@ def make_model(monkeypatch, provider, field="reasoning_content", *, enabled=True
 
     model_id = "qwen3.8-flash" if provider in {"alibaba-cn", "alibaba"} else "test"
     info = ModelInfo(provider, model_id, "chat", "Test", "test-key", "https://example.com/v1", "openai")
-    monkeypatch.setattr("yuxi.modules.models.chat.model_cache.get_model_info", lambda _: info)
+    monkeypatch.setattr("pisuan.modules.models.chat.model_cache.get_model_info", lambda _: info)
     transport = httpx.MockTransport(respond)
     model = load_chat_model(
         info.spec,
@@ -181,7 +181,7 @@ async def test_real_v3_reasoning_projection_and_checkpoint(monkeypatch, provider
             **item,
             "id": key,
             "turn_id": "turn",
-            "yuxi": {**item.get("yuxi", {}), "output_index": 0, "run_id": "r"},
+            "pisuan": {**item.get("pisuan", {}), "output_index": 0, "run_id": "r"},
         }
 
     monkeypatch.setattr(adapter, "_save", save)
@@ -189,7 +189,7 @@ async def test_real_v3_reasoning_projection_and_checkpoint(monkeypatch, provider
     async for event in run:
         if event["method"] == "messages":
             emitted.extend(await adapter.consume(event))
-    assert "".join(e["delta"] for e in emitted if e["type"] == "yuxi.session.turn.reasoning.delta") == REASONING
+    assert "".join(e["delta"] for e in emitted if e["type"] == "pisuan.session.turn.reasoning.delta") == REASONING
     assert any(
         e["type"] == "agent.session.turn.item.added" and e["item"]["type"] == "function_call" and e["item"]["call_id"] == "call-test"
         for e in emitted

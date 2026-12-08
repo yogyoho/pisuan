@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/knowledge/base.py
+Owner：backend/pisuan/modules/knowledge/base.py
 
 ## 问题
 
@@ -36,7 +36,7 @@ knowledge 模块长期增量演化后存在普遍的可读性债务：主入口�
 
 ## 验证
 
-- `uv run --no-sync --group test ruff check/format --check yuxi/modules/knowledge/`：78 文件全通过。
+- `uv run --no-sync --group test ruff check/format --check pisuan/modules/knowledge/`：78 文件全通过。
 - `pytest test/unit -m "not slow"`：3395 passed / 0 failed（较本轮开始前基线 3398 少 3 个，即删除的 Notion 死覆写直测）。
 - `python3 scripts/verify_engineering_contracts.py` 与 `python3 -m unittest scripts.test_verify_engineering_contracts`：通过（288 decisions / 453 docs / 41 routers，66 tests OK）。
 - 行为等价：nlp/qa/semantic/kb_utils/names/base/graphs-repo/extractors-base 等以新旧差分对拍证明输出、异常类型与消息逐字节一致；models.py 以 DDL 逐行比对证明数据库契约不变；schemas.py 以 `model_json_schema()` 全量对比证明 API 契约不变。

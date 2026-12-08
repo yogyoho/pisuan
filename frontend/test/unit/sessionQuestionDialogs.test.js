@@ -113,7 +113,7 @@ async function setupWaiting(t, waitpoint, { resume } = {}) {
   t.mock.method(agentApi, 'getThreadTurn', async () => ({
     id: 'turn-1',
     status: 'requires_action',
-    yuxi: { current_run_id: 'run-1', waitpoint }
+    pisuan: { current_run_id: 'run-1', waitpoint }
   }))
   t.mock.method(agentApi, 'resumeThreadTurn', async (threadId, payload) => {
     resumes.push({ threadId, payload })

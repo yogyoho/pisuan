@@ -52,7 +52,7 @@ async page => {
       room: node.parentElement.clientWidth - node.clientWidth
     }))
     check(position.gap === 8 && position.room > 0, '箭头未紧跟短标题')
-    await host.locator('main').screenshot({ path: '/tmp/yuxi-streaming-header-tool.png' })
+    await host.locator('main').screenshot({ path: '/tmp/pisuan-streaming-header-tool.png' })
     await button.click()
     check(await button.getAttribute('aria-expanded') === 'true', '点击 header 未展开过程')
     await host.locator('p').first().hover()
@@ -90,7 +90,7 @@ async page => {
         check(styles.borderTop === '0px' && styles.paddingTop === '0px', '面板保留顶部分隔或内边距')
         check(!styles.overflow, 'header 横向溢出')
         evidence.push({ theme, width, ...styles })
-        await host.locator('main').screenshot({ path: `/tmp/yuxi-streaming-header-${theme}-${width}.png` })
+        await host.locator('main').screenshot({ path: `/tmp/pisuan-streaming-header-${theme}-${width}.png` })
       }
     }
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -101,7 +101,7 @@ async page => {
       state.entries.push({ type: 'tool', key: 'failed', toolCall: { id: 'failed', name: 'web_fetch', args: { url: 'https://example.com' }, status: 'error', error_message: '页面读取失败' } })
     })
     await heading.getByText('执行失败', { exact: true }).waitFor()
-    await page.screenshot({ path: '/tmp/yuxi-streaming-header-error.png' })
+    await page.screenshot({ path: '/tmp/pisuan-streaming-header-error.png' })
     await page.evaluate(() => { window.__streamingHeader.state.active = false })
     await heading.getByText('推理与工具调用 · 3 个工具', { exact: true }).waitFor()
     check(await heading.locator('.live-header').count() === 0, '完成后仍显示扫光预览')

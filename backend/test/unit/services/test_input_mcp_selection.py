@@ -3,9 +3,9 @@
 import pytest
 from pydantic import ValidationError
 
-from yuxi.api.routers.public_v1.agents.schemas import InputAttachmentOptions, MessageEvent, SessionConnectorOptions, SessionCreate
-from yuxi.modules.agents.services.input_config import merge_mcp_selections
-from yuxi.shared.errors import InvalidInputError
+from pisuan.api.routers.public_v1.agents.schemas import InputAttachmentOptions, MessageEvent, SessionConnectorOptions, SessionCreate
+from pisuan.modules.agents.services.input_config import merge_mcp_selections
+from pisuan.shared.errors import InvalidInputError
 
 
 @pytest.mark.parametrize("selections", [(["abridge"],), ("all", ["abridge"]), (["abridge"], "all")])
@@ -42,11 +42,11 @@ def test_public_inputs_support_only_explicit_connector_slug_lists(create):
             "input": [{"role": "user", "content": [{"type": "input_text", "text": "hello"}]}],
         }
     )
-    assert model.model_validate(base).yuxi.mcps == []
-    assert model.model_validate({**base, "yuxi": {"mcps": [" extra "]}}).yuxi.mcps == ["extra"]
+    assert model.model_validate(base).pisuan.mcps == []
+    assert model.model_validate({**base, "pisuan": {"mcps": [" extra "]}}).pisuan.mcps == ["extra"]
     for invalid in (None, "all", [1], [""], [" "], ["a" * 101]):
         with pytest.raises(ValidationError):
-            model.model_validate({**base, "yuxi": {"mcps": invalid}})
+            model.model_validate({**base, "pisuan": {"mcps": invalid}})
 
 
 def test_session_connector_and_input_attachment_options_reject_cross_scope_fields():

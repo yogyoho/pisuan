@@ -49,7 +49,7 @@ function setup(t) {
   }
   t.mock.method(agentApi, 'getThreadTurn', async (id) => {
     const state = states[id]
-    return { id: state.currentTurnId, status: state.turnStatus, yuxi: {
+    return { id: state.currentTurnId, status: state.turnStatus, pisuan: {
       current_run_id: state.activeRunId,
       waitpoint: { id: state.pendingInterrupt.waitpointId, run_id: state.activeRunId,
         kind: 'answer', questions: state.pendingInterrupt.questions }

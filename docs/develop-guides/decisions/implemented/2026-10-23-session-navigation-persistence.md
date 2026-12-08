@@ -30,7 +30,7 @@ AppLayout 统一拥有独立面板实例，非对话路由立即隐藏外壳；A
 - 实际 Pinia 持久化插件 hydration 单测验证：刷新恢复、认证稍后到达、A/B 账号隔离、创建期间拒绝切换、显式清空、项目移除、旧账号归档响应及损坏偏好。只保存侧栏折叠状态与按账号的目标 ID、常驻布尔值，不保存消息或临时展示。
 - SessionWorkspace 实际逻辑测试分别向未缓存、已缓存且历史未加载、已缓存且历史已加载的恢复路径注入 403、404、410、503 和网络失败，验证只有确定失效才拒绝路由。已加载缓存返回时重新核对服务端元数据，读取失败结果传回协调器。
 - 真实 Vite 浏览器协议 fixture 验证：刷新对话和 Dashboard 后恢复原线程消息及展开状态；显式收起、新建跨刷新保持；账号切换隔离；未缓存和列表已缓存目标均验证 503 保留目标、404 清除目标。固定对话切 Dashboard 的逐帧坐标从首帧稳定在 x=52，且无可见独立面板；另一个浏览器会话完整回归通过。
-- `docker compose -p yuxi-container-e2e exec -T frontend pnpm run test:unit`：830 Passed。
+- `docker compose -p pisuan-container-e2e exec -T frontend pnpm run test:unit`：830 Passed。
 - `playwright-cli -s=session-sidebar --raw run-code --filename=frontend/test/browser/sessionSidebar.js`、前端 lint、typecheck/build、工程契约及其 66 项单测：Passed。浏览器使用固定 API 数据，不证明真实后端授权。
 
 本地偏好可能过期或损坏，恢复时只接受预期的 ID 和布尔类型；线程仍通过原 HTTP/页面恢复链路校验。临时网络失败不会作为归档或权限失效的证据。浏览器协议 fixture 只证明前端恢复与展示，不证明真实后端授权。

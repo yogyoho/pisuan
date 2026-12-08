@@ -16,7 +16,7 @@
 
 ## 内置中间件顺序
 
-`ChatbotAgent` 的常见顺序如下（[graph.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/agent_backends/chatbot/graph.py) 装配）。可选项只在对应能力启用时加入：
+`ChatbotAgent` 的常见顺序如下（[graph.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/agent_backends/chatbot/graph.py) 装配）。可选项只在对应能力启用时加入：
 
 | 顺序 | 中间件 | 作用 |
 | --- | --- | --- |
@@ -26,9 +26,9 @@
 | 4 | `SkillsMiddleware` | 注入普通 Skill 摘要和预加载正文，不改变工具权限 |
 | 5 | `PluginLoaderMiddleware` | 提供插件目录、统一加载工具和平台激活状态，按需装配 MCP |
 | 6 | 已选择插件的 `PluginMiddleware` 适配器 | 按部署注册顺序执行已激活插件的受限包装行为 |
-| 7 | `YuxiMemoryMiddleware` | Memory 开关开启时，注入用户记忆并提供受限工具 |
+| 7 | `PisuanMemoryMiddleware` | Memory 开关开启时，注入用户记忆并提供受限工具 |
 | 8 | `CooperationMiddleware` | 所有持久 Run 提供统一 Session 协作工具 |
-| 9 | `YuxiSummarizationMiddleware` | 先确定性压缩工具结果，仍达到同一阈值时生成摘要 |
+| 9 | `PisuanSummarizationMiddleware` | 先确定性压缩工具结果，仍达到同一阈值时生成摘要 |
 | 10 | `PatchToolCallsMiddleware` | 修正部分工具调用消息形态 |
 | 11 | `NetworkRetryMiddleware` | 网络错误按预算、其他可重试模型错误按次数重试，耗尽后抛出异常 |
 | 12 | 工具审批 middleware | 默认模式下审批 Project 外的文件写入和命令执行；当前 Project 内的写/编辑自动放行 |
@@ -74,7 +74,7 @@ Run 终态时，worker 把与当前 `run_id` 匹配的 state 快照写入 `Agent
 
 ## 开发部署插件
 
-每个部署插件继承普通业务类 `YuxiPlugin`，拥有独立目录和配套说明；平台通过 `PluginMiddleware` 实例装配其资源及两个调用钩子。`registry.py` 的 `REGISTERED_PLUGINS` 明确登记插件类及装配顺序。公共 `PluginLoaderMiddleware` 负责目录披露和激活，业务调用包装由各插件执行。
+每个部署插件继承普通业务类 `PisuanPlugin`，拥有独立目录和配套说明；平台通过 `PluginMiddleware` 实例装配其资源及两个调用钩子。`registry.py` 的 `REGISTERED_PLUGINS` 明确登记插件类及装配顺序。公共 `PluginLoaderMiddleware` 负责目录披露和激活，业务调用包装由各插件执行。
 
 完整的目录、专属工具、调用钩子、注册和发布示例见 [开发插件](./plugin-development.md)。
 
@@ -82,4 +82,4 @@ Run 终态时，worker 把与当前 `run_id` 匹配的 state 快照写入 `Agent
 
 先说明它要改变哪一条边界：Prompt、模型调用、工具调用、文件访问、state 或观测。资源筛选和权限收敛放在 Graph 创建前。文件读写和工具结果卸载优先复用现有 filesystem middleware。新增模型可见输入或副作用时补充对应测试和失败案例。
 
-实现入口：[ChatbotAgent graph](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/agent_backends/chatbot/graph.py)、[中间件目录](https://github.com/xerrors/Yuxi/tree/main/backend/yuxi/modules/agents/runtime/middlewares)。
+实现入口：[ChatbotAgent graph](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/agent_backends/chatbot/graph.py)、[中间件目录](https://github.com/xerrors/Yuxi/tree/main/backend/pisuan/modules/agents/runtime/middlewares)。

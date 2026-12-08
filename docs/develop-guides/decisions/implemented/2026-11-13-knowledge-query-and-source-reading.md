@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/knowledge/services/retrieval.py
+Owner：backend/pisuan/modules/knowledge/services/retrieval.py
 
 ## 问题
 

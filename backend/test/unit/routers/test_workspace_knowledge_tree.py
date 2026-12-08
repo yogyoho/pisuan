@@ -3,12 +3,12 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import yuxi.api.routers.workspace.workspace as workspace_router
-from yuxi.api.routers.workspace.workspace import workspace_knowledge
-from yuxi.api.dependencies.auth import get_required_user
-from yuxi.modules.knowledge import preview
-from yuxi.modules.knowledge.read_models import KnowledgeBaseDetail
-from yuxi.modules.identity.models import User
+import pisuan.api.routers.workspace.workspace as workspace_router
+from pisuan.api.routers.workspace.workspace import workspace_knowledge
+from pisuan.api.dependencies.auth import get_required_user
+from pisuan.modules.knowledge import preview
+from pisuan.modules.knowledge.read_models import KnowledgeBaseDetail
+from pisuan.modules.identity.models import User
 
 
 class FakeKnowledgeBase:
@@ -78,7 +78,7 @@ def _build_client(monkeypatch, fake_kb: FakeKnowledgeBase) -> TestClient:
         return User(username="user", uid="user", password_hash="x", role="user", department_id=1)
 
     app.dependency_overrides[get_required_user] = fake_required_user
-    from yuxi.modules.knowledge.services import access, documents
+    from pisuan.modules.knowledge.services import access, documents
 
     monkeypatch.setattr(access, "check_accessible", fake_kb.check_accessible)
     monkeypatch.setattr(documents, "get_knowledge_base_document_support", fake_kb.get_knowledge_base_document_support)

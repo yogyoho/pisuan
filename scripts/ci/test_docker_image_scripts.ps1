@@ -2,7 +2,7 @@
 $ErrorActionPreference = "Stop"
 $pullScript = (Resolve-Path (Join-Path $PSScriptRoot "../pull_image.ps1")).Path
 $saveScript = (Resolve-Path (Join-Path $PSScriptRoot "../../docker/save_docker_images.ps1")).Path
-$caseDirectory = Join-Path ([IO.Path]::GetTempPath()) ("yuxi-docker-images-" + [guid]::NewGuid().ToString("N"))
+$caseDirectory = Join-Path ([IO.Path]::GetTempPath()) ("pisuan-docker-images-" + [guid]::NewGuid().ToString("N"))
 $dockerDirectory = New-Item -ItemType Directory -Path (Join-Path $caseDirectory "docker") -Force
 $copiedSaveScript = Join-Path $dockerDirectory.FullName "save_docker_images.ps1"
 Copy-Item -LiteralPath $saveScript -Destination $copiedSaveScript
@@ -17,7 +17,7 @@ function docker {
                 else { Set-Content -Path (Join-Path $caseDirectory "mirror") -Value "fixture image" }
             } elseif ($state.FailOrigin) {
                 $global:LASTEXITCODE = 22
-            } elseif ($args[1] -eq "yuxi-audit-test:1") {
+            } elseif ($args[1] -eq "pisuan-audit-test:1") {
                 Set-Content -Path (Join-Path $caseDirectory "original") -Value "fixture image"
             }
         }
@@ -57,7 +57,7 @@ try {
         $state.FailMirror = $scenario.Mirror
         $state.FailOrigin = $scenario.Origin
         $state.FailTag = $scenario.Tag
-        $output = & $pullScript "yuxi-audit-test:1" *>&1
+        $output = & $pullScript "pisuan-audit-test:1" *>&1
         if ($LASTEXITCODE -ne $scenario.Status) {
             throw "Image pull returned $LASTEXITCODE instead of $($scenario.Status).`n$($output -join "`n")"
         }

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/extensions/mcp/service.py
+Owner：backend/pisuan/modules/extensions/mcp/service.py
 
 ## 问题
 
@@ -24,7 +24,7 @@ Agent、Skills、协作与定时执行沿已确定的执行用户调用 service�
 
 平台 OIDC 登录与 MCP 资源授权分离，资源账号不要求与平台企业员工一致；拒绝已删除的企业身份策略字段。界面统一使用 Plug，删除自定义图标、标签和 GitHub/Notion 表单预设，保留 DeepWiki 与通用授权配置。所有用户可查看简介并管理本人连接，仅超级管理员管理全局服务；键盘入口遵循同一权限边界。
 
-通用凭据密钥与固定回调由 [部署配置决定](./2026-10-19-common-credential-encryption.md)拥有，认证中心和考勤示例由 [独立认证部署](./2026-10-18-extract-yuxi-auth.md)拥有，数据库结构和 UID 容量由 [Schema 基线](./2026-10-19-schema-baseline-one.md)拥有。工具结果进入真实模型的文本协议见 [模型发送边界](./2026-10-18-mcp-tool-text-wire.md)。
+通用凭据密钥与固定回调由 [部署配置决定](./2026-10-19-common-credential-encryption.md)拥有，认证中心和考勤示例由 [独立认证部署](./2026-10-18-extract-pisuan-auth.md)拥有，数据库结构和 UID 容量由 [Schema 基线](./2026-10-19-schema-baseline-one.md)拥有。工具结果进入真实模型的文本协议见 [模型发送边界](./2026-10-18-mcp-tool-text-wire.md)。
 
 ## 替代方案
 

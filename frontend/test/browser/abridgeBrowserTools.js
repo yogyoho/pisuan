@@ -81,7 +81,7 @@ async originalPage => {
           const card = entry(index)
           await card.scrollIntoViewIfNeeded()
           if (await card.evaluate(node => node.scrollWidth > node.clientWidth)) throw new Error(`工具卡片横向溢出：${index}/${theme}/${width}`)
-          const path = `/tmp/yuxi-browser-rendering-20261115/browser-${index}-${theme}-${width}.png`
+          const path = `/tmp/pisuan-browser-rendering-20261115/browser-${index}-${theme}-${width}.png`
           await card.screenshot({ path })
           screenshots.push(path)
         }

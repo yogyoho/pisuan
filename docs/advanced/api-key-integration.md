@@ -1,6 +1,6 @@
-# 使用 API Key 调用 Yuxi
+# 使用 API Key 调用 Pisuan
 
-API Key 适合服务之间调用 Yuxi。它绑定到一个具体的 Yuxi 用户，未绑定 APP 的个人请求使用该用户的角色、部门和资源权限。绑定 APP 的 Agents 请求使用独立终端用户身份。共享 Agent 可见性按该 Yuxi 用户当前读取授权匹配，知识库、Skill 内容与插件引用资源按终端用户授权解析，资源边界见[资源权限](../mechanisms/resource-permissions.md)。
+API Key 适合服务之间调用 Pisuan。它绑定到一个具体的 Pisuan 用户，未绑定 APP 的个人请求使用该用户的角色、部门和资源权限。绑定 APP 的 Agents 请求使用独立终端用户身份。共享 Agent 可见性按该 Pisuan 用户当前读取授权匹配，知识库、Skill 内容与插件引用资源按终端用户授权解析，资源边界见[资源权限](../mechanisms/resource-permissions.md)。
 
 ## 创建 API Key
 
@@ -61,7 +61,7 @@ Content-Type: application/json
 API 服务在容器内监听 `5050`：
 
 - 开发环境可使用 `http://localhost:5050`；
-- 生产环境使用反向代理提供的 HTTPS 地址，例如 `https://yuxi.example.com`；
+- 生产环境使用反向代理提供的 HTTPS 地址，例如 `https://pisuan.example.com`；
 - 同一套 API 的 Web 入口通常是 `http://localhost:5173`（开发）或反向代理的根路径（生产）。
 
 API Key 通过 `Authorization` 请求头发送。生产环境必须使用 HTTPS，避免密钥在网络中被窃听或篡改。
@@ -77,7 +77,7 @@ Authorization: Bearer yxkey_<your-secret>
 例如，用 `knowledge` Key 列出可见知识库：
 
 ```bash
-curl --fail "https://yuxi.example.com/api/v1/knowledge/tools/list_kbs" \
+curl --fail "https://pisuan.example.com/api/v1/knowledge/tools/list_kbs" \
   -H 'Authorization: Bearer yxkey_<your-secret>'
 ```
 
@@ -86,7 +86,7 @@ curl --fail "https://yuxi.example.com/api/v1/knowledge/tools/list_kbs" \
 Agent 对话统一使用 [Agents Public API](./agents-public-api.md)。绑定 APP 的 `agents` 或 `full` Key 可用 `X-End-User-Id` 在该 APP 内区分终端用户，未提供时使用 APP 默认终端用户。未绑定 APP 的 `agents` 或 `full` Key 使用密钥所属用户的产品作用域，不接受 `X-End-User-Id`。创建 Thread 时 `agent_id` 使用智能体 slug，创建和事件提交都需要 `Idempotency-Key`。下面示例使用绑定 APP 的 `agents` Key。
 
 ```bash
-BASE_URL=https://yuxi.example.com
+BASE_URL=https://pisuan.example.com
 API_KEY='yxkey_<your-secret>'
 
 curl --fail "$BASE_URL/api/v1/agents/sessions" \
@@ -97,9 +97,9 @@ curl --fail "$BASE_URL/api/v1/agents/sessions" \
   -d '{"agent_id":"default-chatbot","input":[{"role":"user","content":[{"type":"input_text","text":"请总结资料"}]}]}'
 ```
 
-响应中的 `id` 标识公开 Session，`yuxi.receipt.input_id` 标识已接收输入；普通消息接收回执的 `turn_id/run_id` 始终为空。用 `GET /api/v1/agents/sessions/{session_id}/inputs/{input_id}` 等待消费并取得实际 Turn/Run，再通过 `/turns/{turn_id}` 读取整轮状态与明确结果。`/queue` 查看待处理输入，`/events` 订阅 Session SSE。断线后带 `Last-Event-ID` 续订，并回读持久快照。
+响应中的 `id` 标识公开 Session，`pisuan.receipt.input_id` 标识已接收输入；普通消息接收回执的 `turn_id/run_id` 始终为空。用 `GET /api/v1/agents/sessions/{session_id}/inputs/{input_id}` 等待消费并取得实际 Turn/Run，再通过 `/turns/{turn_id}` 读取整轮状态与明确结果。`/queue` 查看待处理输入，`/events` 订阅 Session SSE。断线后带 `Last-Event-ID` 续订，并回读持久快照。
 
-继续对话时向 `POST /api/v1/agents/sessions/{session_id}/events` 提交 `agent.session.input.message`。明确排队使用 `yuxi.mode=follow_up`，修正当前轮使用 `yuxi.mode=steer`。未指定 mode 时，服务在 Thread 锁内选择。运行中 steer，空闲时 follow-up；等待回答、审批或取消清理时拒绝普通消息，协作等待只接收 FIFO 输入。等待问题或审批时，通过 Turn 快照获取等待点，并提交结构化 `yuxi.session.input.resume`。取消当前轮和继续暂停队列是两个独立控制事件。字段和示例见 [Public 协议参考](./agents-public-api.md)。
+继续对话时向 `POST /api/v1/agents/sessions/{session_id}/events` 提交 `agent.session.input.message`。明确排队使用 `pisuan.mode=follow_up`，修正当前轮使用 `pisuan.mode=steer`。未指定 mode 时，服务在 Thread 锁内选择。运行中 steer，空闲时 follow-up；等待回答、审批或取消清理时拒绝普通消息，协作等待只接收 FIFO 输入。等待问题或审批时，通过 Turn 快照获取等待点，并提交结构化 `pisuan.session.input.resume`。取消当前轮和继续暂停队列是两个独立控制事件。字段和示例见 [Public 协议参考](./agents-public-api.md)。
 
 ## 排查
 

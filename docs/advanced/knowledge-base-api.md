@@ -79,7 +79,7 @@ URL 导入需要管理员身份和目标知识库的管理权限。先调用 `PO
 
 管理员在新建知识库时选择“飞书”，填写 `feishu_user_token` 与 `feishu_space_id`。空间 ID 是飞书知识库设置页面 URL 中的数字标识。用户 token 需要具备 `wiki:wiki:readonly`、`docx:document:readonly` 权限，且其代表的用户可阅读目标知识库和文档。获取测试 token 可使用飞书开放平台 API 调试台；生产使用者需自行管理凭证有效期。知识库链接和 App Secret 均不能代替搜索所需的用户 token。[飞书 Wiki 搜索](https://open.feishu.cn/document/server-docs/docs/wiki-v2/search_wiki)、[新版文档正文接口](https://open.feishu.cn/document/server-docs/docs/docs/docx-v1/document/raw_content)
 
-创建请求的 `kb_type` 为 `feishu`，`additional_params` 只需上述两个连接参数，不需要嵌入模型。共享权限决定哪些 Yuxi 用户可以使用此连接。配置响应省略 token；更新时不提交 token 则保留原值，过期后在知识库“配置”中填入新的 token。
+创建请求的 `kb_type` 为 `feishu`，`additional_params` 只需上述两个连接参数，不需要嵌入模型。共享权限决定哪些 Pisuan 用户可以使用此连接。配置响应省略 token；更新时不提交 token 则保留原值，过期后在知识库“配置”中填入新的 token。
 
 搜索关键词长度为 1–50 个字符，查询配置 `final_top_k` 限制返回 1–50 篇文档。结果 `content` 是文档标题，`metadata.result_type` 为 `document`，不含伪造的向量分数。结果 `file_id` 是 Wiki 节点标识，可交给 `open_kb_document` 分页读取实时正文；读取按行返回纯文本，不包含图片和附件。用户可通过 Web 检索结果的文档标题打开正文。
 
@@ -87,7 +87,7 @@ URL 导入需要管理员身份和目标知识库的管理权限。先调用 `PO
 
 ## 外部查询接口
 
-普通登录用户 JWT、`full` Key 或 `knowledge` 级 API Key 通过 `/api/v1/knowledge/tools` 查询绑定用户有读取权限的知识库。Agent 工具、CLI 与这些 HTTP 入口共用 `yuxi.modules.knowledge.services.tools`。API 根据 JWT 或 Key 绑定的用户重新解析知识库读取权限，调用方不能指定别人的用户身份。管理、上传等接口使用 `/api/knowledge/*`。
+普通登录用户 JWT、`full` Key 或 `knowledge` 级 API Key 通过 `/api/v1/knowledge/tools` 查询绑定用户有读取权限的知识库。Agent 工具、CLI 与这些 HTTP 入口共用 `pisuan.modules.knowledge.services.tools`。API 根据 JWT 或 Key 绑定的用户重新解析知识库读取权限，调用方不能指定别人的用户身份。管理、上传等接口使用 `/api/knowledge/*`。
 
 | 方法 | 路径 | 请求体或结果 |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ URL 导入需要管理员身份和目标知识库的管理权限。先调用 `PO
 
 `search_file` 至少需要 `kb_id`、`kb_name` 或 `query`，查询词只匹配文件名。指定知识库时可省略查询词以列出文件；同时传 ID 与名称时需同时匹配。`open_kb_document` 默认读取 1800 行，`window_size` 最大 2000；`find_kb_document` 返回匹配窗口。不可见资源返回 `404`；业务条件不满足时返回 `400`，请求体字段缺失或数值越界时返回 `422`。原件下载由知识库管理文件接口提供，沿用资源权限校验。
 
-Dify 和 Notion 只提供外部检索能力。它们不支持 Yuxi 的文档上传、解析、索引和全文打开；调用不支持的接口时，服务会明确返回错误。
+Dify 和 Notion 只提供外部检索能力。它们不支持 Pisuan 的文档上传、解析、索引和全文打开；调用不支持的接口时，服务会明确返回错误。
 
 ## Milvus 文本检索参数
 
@@ -132,20 +132,20 @@ Milvus 片段的 `metadata` 包含 `chunk_index`、`start_line` 和 `end_line`�
 先按[命令行工具](../intro/cli.md)完成登录：
 
 ```bash
-yuxi kb list
-yuxi kb files --kb-id <kb-id> --query handbook
-yuxi kb query --kb-id <kb-id> "如何申请年假？"
-yuxi kb open --kb-id <kb-id> --file-id <file-id>
-yuxi kb find --kb-id <kb-id> --file-id <file-id> --pattern "年假"
+pisuan kb list
+pisuan kb files --kb-id <kb-id> --query handbook
+pisuan kb query --kb-id <kb-id> "如何申请年假？"
+pisuan kb open --kb-id <kb-id> --file-id <file-id>
+pisuan kb find --kb-id <kb-id> --file-id <file-id> --pattern "年假"
 ```
 
 npm CLI 的 `kb` 命令使用 Public 工具接口读取知识库，不提供文件上传、解析或向量入库。管理端上传和处理流程见[知识库入门](../intro/knowledge-base.md)。
 
 ## 验证入口
 
-- [知识库路由](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/api/routers/knowledge/management.py)
-- [Public 工具路由](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/api/routers/public_v1/knowledge.py)
-- [知识库权限解析](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/identity/permissions/resource_permission.py)
+- [知识库路由](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/api/routers/knowledge/management.py)
+- [Public 工具路由](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/api/routers/public_v1/knowledge.py)
+- [知识库权限解析](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/identity/permissions/resource_permission.py)
 - [知识库 HTTP integration](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/api/test_knowledge_router.py)
 - [Public 工具 integration](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/api/test_public_knowledge_tools.py)
 

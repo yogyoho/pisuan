@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/agents/runtime/base.py
+Owner：backend/pisuan/modules/agents/runtime/base.py
 
 ## 问题
 
@@ -33,7 +33,7 @@ LangGraph 接入层保留原生消息 metadata 的顶层 thread_id 和 namespace
 
 - 负向测试在原实现上复现 13 个失败：四种嵌套位置分别覆盖 runtime、execution、writer，加上子图句柄身份被非协议属性覆盖。修改后这些案例通过；worker 缺失字段的补充案例断言 failed/error/end，并拒绝发布 messages。
 - 定向 unit：`docker compose exec -T api uv run --no-sync --group test pytest test/unit/agents/test_thread_event_routing.py test/unit/agents/test_base_tool_event_normalize.py test/unit/services/test_chat_service_langfuse_stream.py test/unit/services/test_base_agent_langfuse_config.py test/unit/services/test_run_worker.py -q`：115 passed。
-- 全量 unit：`docker compose exec -T api uv run --no-sync --group test pytest test/unit -m "not slow" -q`：2408 passed、55 skipped。标准 `uv run --group test` 在执行测试前因容器中 root-owned yuxi.egg-info 无法写入失败，使用已安装依赖验证。
+- 全量 unit：`docker compose exec -T api uv run --no-sync --group test pytest test/unit -m "not slow" -q`：2408 passed、55 skipped。标准 `uv run --group test` 在执行测试前因容器中 root-owned pisuan.egg-info 无法写入失败，使用已安装依赖验证。
 - 真实链路：`docker compose exec -T api uv run --no-sync --group test pytest test/e2e/test_agent_lifecycle_subagent_boundaries_e2e.py::test_subagent_inherits_write_policy_and_shares_workdir test/e2e/test_agent_lifecycle_subagent_boundaries_e2e.py::test_child_model_retry_exhaustion_is_reported_to_parent test/e2e/test_agent_lifecycle_e2e.py::test_first_input_and_follow_up_fifo_cross_worker test/e2e/test_agent_lifecycle_e2e.py::test_tool_cycle_without_steer_stays_in_one_run -q`：5 passed，回读父子 Run、Message、文件和 SSE 结果。
 - 并发观察：`docker compose exec -T api uv run --no-sync --group test pytest test/e2e/test_agent_lifecycle_subagent_boundaries_e2e.py::test_child_end_is_public_while_parent_waits_for_slow_child -q`：当时 45 秒超时。PostgreSQL 回读快子 Run completed、慢子 Run failed；worker 日志在进流前的 Langfuse observation 持久化报告 DeadlockDetectedError。该次执行不能计入通过；当前验证见接续决策。
 - 工程检查：`python3 -m unittest scripts.test_verify_engineering_contracts`：64 passed；`python3 scripts/verify_engineering_contracts.py`：最终通过。包含工具契约和线程路由改动的完整 unit 最终回归：2411 passed、55 skipped、7 subtests passed。

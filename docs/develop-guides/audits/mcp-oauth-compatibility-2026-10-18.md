@@ -2,7 +2,7 @@
 
 本文面向 MCP 集成维护者，记录 MCP 2025-11-25、Notion 官方客户端说明与当前 OAuth 实现的只读对照。前置知识是 OAuth 授权码、PKCE 与 MCP Streamable HTTP。目标是确定可小范围修复的协议差距及真实远程验证候选。范围不含供应商预设、凭据配置、动态注册写操作或用户授权。源码核对是本日实现快照，后续变更以 [MCP 机制 Owner](../../mechanisms/mcp.md)和源码为准。
 
-当前核查结论是。Yuxi 已实现授权码、S256、资源参数、个人 token 隔离，但发现后备与挑战处理仍有协议差距，不能声明完整兼容 MCP 2025-11-25。考勤走相同客户端主链路，使用超管配置的固定 issuer，可作为预注册示例。独立 YuxiAuth 示例的 scope 分类已修正。8 项测试通过，并包含真实 ASGI HTTP 协议验证。远程个人授权和考勤链路已通过[主站 E2E](./mcp-main-e2e-2026-10-18.md)，无效 scope 的远端复测未执行。本文记录核查与验证证据。Yuxi 客户端 fallback、scope、DCR 认证方式与实验 HTTP 例外尚未修复。早期 localhost 实验曾有成功授权和只读读取。该历史结果不计入最终部署验收。主站 Notion 的已定位失败是动态注册拒绝公网 HTTP 回调，用户要求删除配置并停止联调，后续没有恢复配置或继续联调。
+当前核查结论是。Pisuan 已实现授权码、S256、资源参数、个人 token 隔离，但发现后备与挑战处理仍有协议差距，不能声明完整兼容 MCP 2025-11-25。考勤走相同客户端主链路，使用超管配置的固定 issuer，可作为预注册示例。独立 PisuanAuth 示例的 scope 分类已修正。8 项测试通过，并包含真实 ASGI HTTP 协议验证。远程个人授权和考勤链路已通过[主站 E2E](./mcp-main-e2e-2026-10-18.md)，无效 scope 的远端复测未执行。本文记录核查与验证证据。Pisuan 客户端 fallback、scope、DCR 认证方式与实验 HTTP 例外尚未修复。早期 localhost 实验曾有成功授权和只读读取。该历史结果不计入最终部署验收。主站 Notion 的已定位失败是动态注册拒绝公网 HTTP 回调，用户要求删除配置并停止联调，后续没有恢复配置或继续联调。
 
 ## 协议差距与修复边界
 
@@ -27,13 +27,13 @@ Client ID Metadata Documents 是 2025-11-25 推荐能力，当前 static/dynamic
 | MUST：安全传输与 S256 | [通信安全](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#communication-security)要求 AS endpoints HTTPS、回调 HTTPS 或 localhost；[授权码保护](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#authorization-code-protection)要求验证 PKCE 元数据并采用 S256。当前 S256 已覆盖；实验 allowlist 放行公网 HTTP 是显式测试例外，不属于标准兼容行为 |
 | MUST 与 SHOULD：scope 错误 | [错误状态](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#error-handling)将无效 token 对应 401、权限/scope 不足对应 403；[scope challenge](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#runtime-insufficient-scope-errors)推荐 Bearer insufficient_scope + scope + resource_metadata；[step-up](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#step-up-authorization-flow)为 SHOULD。客户端当前没有 step-up；不能把这项推荐直接写成所有实现必须自动扩大授权 |
 | SHOULD/MAY：注册 | [CIMD](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#client-id-metadata-documents)是 SHOULD；启用后文档 HTTPS、字段与 redirect 校验是条件性 MUST。[预注册](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#preregistration)是 SHOULD，[DCR](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#dynamic-client-registration)是 MAY。缺少内置 CIMD 托管是推荐能力差距，DCR 非必选；考勤静态预注册是有效简化 |
-| Yuxi 策略：固定 issuer、同源 | [授权服务器选择](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#authorization-server-location)由客户端拥有，PRM 可列多个 issuer。Yuxi 要求超管预先固定其中一个 issuer，并限制 PRM 与资源同源、token/register 与 issuer 同源，是额外部署约束；规范没有要求这些端点同源。平台与资源账号各自独立，客户端不核对两个账号是否对应同一员工 |
+| Pisuan 策略：固定 issuer、同源 | [授权服务器选择](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization#authorization-server-location)由客户端拥有，PRM 可列多个 issuer。Pisuan 要求超管预先固定其中一个 issuer，并限制 PRM 与资源同源、token/register 与 issuer 同源，是额外部署约束；规范没有要求这些端点同源。平台与资源账号各自独立，客户端不核对两个账号是否对应同一员工 |
 
 固定 issuer 策略可以保留；不能用它解释缺少标准发现后备。若未来支持跨来源元数据或 AS endpoints，需要在真实网络信任边界定义允许来源与 SSRF 控制；当前应直接说明兼容范围，不把同源限制描述为 MCP 标准规则。
 
 ## 考勤示例的通用部分与不足
 
-考勤由独立 YuxiAuth 仓库的 `examples/attendance/server.py` 拥有。FastMCP 只作为资源服务器，`EmployeeTokenVerifier` 验证 RS256 签名、issuer、audience、有效期与 subject；`AuthSettings` 声明资源 URL、issuer、`attendance:read` 与资源校验。查询工具只接受日期，SQL 始终使用已验证 issuer + subject，模型不能提交员工 ID 覆盖它。该结构可以作为接入外部身份中心的简单示例。JWKS 路径拼接 `/protocol/openid-connect/certs` 是 Keycloak 适配。它并非所有 OAuth 服务的通用发现方式。
+考勤由独立 PisuanAuth 仓库的 `examples/attendance/server.py` 拥有。FastMCP 只作为资源服务器，`EmployeeTokenVerifier` 验证 RS256 签名、issuer、audience、有效期与 subject；`AuthSettings` 声明资源 URL、issuer、`attendance:read` 与资源校验。查询工具只接受日期，SQL 始终使用已验证 issuer + subject，模型不能提交员工 ID 覆盖它。该结构可以作为接入外部身份中心的简单示例。JWKS 路径拼接 `/protocol/openid-connect/certs` 是 Keycloak 适配。它并非所有 OAuth 服务的通用发现方式。
 
 `keycloak/attendance-realm-template.json` 预注册 confidential client、固定回调、S256 与 consent；`attendance:read` scope 的 audience mapper 给 access token 写入 `${ATTENDANCE_RESOURCE}`，不写入 ID Token。`realm-template.json` 是平台登录模板，未代替考勤资源 audience。这种 scope→audience 映射证明受控 Keycloak 示例可签发目标资源 token；它没有证明任意 `resource` 参数均被 AS 动态校验。模板 `sslRequired=none` 服务于实验装配，正式参考部署仍需 HTTPS。
 
@@ -41,7 +41,7 @@ PRM 与 HTTP challenge 来自 Dockerfile 固定的 `mcp==1.30.0`。核对该版�
 
 示例的 verifier 验证 token 真实性与资源身份，并把 scopes 交给已有 `AuthSettings.required_scopes` 判定。[SDK v1.30.0 Bearer middleware](https://github.com/modelcontextprotocol/python-sdk/blob/v1.30.0/src/mcp/server/auth/middleware/bearer_auth.py)对无效 token 返回 401 invalid_token，对签名有效但 scope 不足返回 403 insufficient_scope。源码已移除一个分支。该分支在 verifier 内提前把缺 scope 变成 `None`。该 SDK 的 challenge 包含 resource_metadata 和 error_description，但没有推荐的 scope 参数，仍属于进一步可改进项。
 
-`examples/attendance/test_server.py` 包含真实 JWT 算法、错误 issuer/audience 与员工 SQL 隔离测试，并通过 ASGI HTTP 边界核对 PRM resource/issuer/scope、无 token→401+resource_metadata、合法 token 缺 scope→403 insufficient_scope、错误 audience→401，以及两个员工各自 initialize、tools/list、tools/call 后读回各自记录；请求只使用标准 Bearer 与 MCP 头，没有 Yuxi 专用身份头。主任务执行结果为 8 passed。恢复缺 scope 提前拒绝分支后，HTTP 403 oracle 实际收到 401 并失败，还原修正后再次 8 passed。此证据覆盖本地应用协议与持久记录。补充证据见[主站 E2E 验收](./mcp-main-e2e-2026-10-18.md)，覆盖远程 HTTPS、真实 Keycloak 授权及考勤调用。无效 scope 的远端复测仍未执行。示例说明由 YuxiAuth 的 `docs/mcp-example.md` 拥有。用户授权客户端复用 Yuxi 通用 static 模式，平台账号与资源账号分别授权。
+`examples/attendance/test_server.py` 包含真实 JWT 算法、错误 issuer/audience 与员工 SQL 隔离测试，并通过 ASGI HTTP 边界核对 PRM resource/issuer/scope、无 token→401+resource_metadata、合法 token 缺 scope→403 insufficient_scope、错误 audience→401，以及两个员工各自 initialize、tools/list、tools/call 后读回各自记录；请求只使用标准 Bearer 与 MCP 头，没有 Pisuan 专用身份头。主任务执行结果为 8 passed。恢复缺 scope 提前拒绝分支后，HTTP 403 oracle 实际收到 401 并失败，还原修正后再次 8 passed。此证据覆盖本地应用协议与持久记录。补充证据见[主站 E2E 验收](./mcp-main-e2e-2026-10-18.md)，覆盖远程 HTTPS、真实 Keycloak 授权及考勤调用。无效 scope 的远端复测仍未执行。示例说明由 PisuanAuth 的 `docs/mcp-example.md` 拥有。用户授权客户端复用 Pisuan 通用 static 模式，平台账号与资源账号分别授权。
 
 ## Notion 的核实结果
 
@@ -78,6 +78,6 @@ Atlassian v2 的无授权 GET 实际返回 401，challenge 指向 [v2 PRM](https
 
 ## 本次参考示例交付与部署边界
 
-YuxiAuth 的示例修正、标准 HTTP 测试和参考说明已提交至独立私有仓库，提交为 `69e7bdf`。源代码的 scope 拒绝交由 SDK，实际认证和资源校验保留。主任务确认 8 项示例测试及 10 项配置/迁移测试通过，恢复原缺陷后 403 oracle 收到 401 并失败。独立 Reviewer 已复跑。
+PisuanAuth 的示例修正、标准 HTTP 测试和参考说明已提交至独立私有仓库，提交为 `69e7bdf`。源代码的 scope 拒绝交由 SDK，实际认证和资源校验保留。主任务确认 8 项示例测试及 10 项配置/迁移测试通过，恢复原缺陷后 403 oracle 收到 401 并失败。独立 Reviewer 已复跑。
 
 远程认证入口恢复后的主站浏览器授权、真实刷新和考勤调用已通过[主站 E2E 验收](./mcp-main-e2e-2026-10-18.md)。该验证没有重建考勤容器，scope 错误分类修正是否已在远端生效仍未通过无效 scope 的 HTTP 结果证明。源码提交、本地 ASGI 结果与成功读取不能替代这项负向协议证据。其他服务的 OAuth 配置保持不变，Notion 未恢复。

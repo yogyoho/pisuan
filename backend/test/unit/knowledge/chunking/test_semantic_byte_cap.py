@@ -6,7 +6,7 @@ _SPECIAL_ELEMENT_BYTE_CAP 时降级切分——否则超 Milvus varchar 上限�
 
 import pytest
 
-from yuxi.modules.knowledge.chunking.ragflow_like.parsers import semantic
+from pisuan.modules.knowledge.chunking.ragflow_like.parsers import semantic
 
 pytestmark = pytest.mark.unit
 

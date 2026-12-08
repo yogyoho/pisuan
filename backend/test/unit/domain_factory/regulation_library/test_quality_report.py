@@ -1,4 +1,4 @@
-from yuxi.modules.domain_factory.regulation_library.quality_report_service import _summarize_quality
+from pisuan.modules.domain_factory.regulation_library.quality_report_service import _summarize_quality
 
 
 def test_summarize_quality_kpis_and_issues():

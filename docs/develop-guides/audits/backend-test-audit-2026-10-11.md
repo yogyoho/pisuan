@@ -1,6 +1,6 @@
 # 后端测试资产审计报告（backend/test/）
 
-面向 Yuxi 维护者，回答一个问题：`backend/test/` 下的测试资产里，哪些是开发期遗留的重复与低质量测试、哪些可以合并、按什么类型分类处置。本记录是审计调研。它不是执行决定。全部结论来自逐文件精读，且经过了完整的复核轮（第十一节）与两轮启发式发现（第十二节）。关键结论均经人工抽查源码复核。执行任何合并/删除前应按 [测试规范](../testing-guidelines.md) 补齐对应证据。
+面向 Pisuan 维护者，回答一个问题：`backend/test/` 下的测试资产里，哪些是开发期遗留的重复与低质量测试、哪些可以合并、按什么类型分类处置。本记录是审计调研。它不是执行决定。全部结论来自逐文件精读，且经过了完整的复核轮（第十一节）与两轮启发式发现（第十二节）。关键结论均经人工抽查源码复核。执行任何合并/删除前应按 [测试规范](../testing-guidelines.md) 补齐对应证据。
 
 调研日期：2026-10-11（v2 修订同日）。范围：`backend/test/` 全部测试文件——主审快照约 336 个 `test_*.py`，复核时点实测 339 个（审计期间工作树并行演进：staged 新增 `test_agent_feedback` 三件套与 `test_debug_message_projection.py`，四个文件均已补审，见 11.3 快照漂移说明），总量约 8.9 万行、约 2400 个测试函数，外加根目录 `conftest.py`、`live_api_cleanup.py` 与 `support/` 共享模块。
 
@@ -33,7 +33,7 @@
 典型（完整清单见第四节）：
 
 - `integration/api/test_public_knowledge_key_boundary.py::test_knowledge_key_is_limited_to_public_knowledge_api` 与 `test_public_knowledge_tools.py::test_knowledge_key_tool_route_boundary_without_kb`：都是"创建 knowledge key → `list_kbs` 200 → `/api/v1/agents` 403 → 清理"。**全库最强的一处真重复**。复核确认合并时不可丢失两侧独有断言：boundary 侧 5 条管理路径 403 清单与 external 墓碑，tools 侧 `download_kb_file` 404 断言。
-- `integration/services/test_agent_run_lease.py` 与 `test_agent_run_manifest_and_attempts.py`：lease owner fencing 与 `lease_expired` attempt 事实在两文件各断言一次——复核实测重复程度比初稿更重。`match="lease owner"` 共 7 处断言（lease 侧 91/236/323/435/462，manifest 侧 294/306/355），全部收敛到同一生产 guard `yuxi/modules/agents/repositories/runs.py:965-967 _require_lease_owner`。
+- `integration/services/test_agent_run_lease.py` 与 `test_agent_run_manifest_and_attempts.py`：lease owner fencing 与 `lease_expired` attempt 事实在两文件各断言一次——复核实测重复程度比初稿更重。`match="lease owner"` 共 7 处断言（lease 侧 91/236/323/435/462，manifest 侧 294/306/355），全部收敛到同一生产 guard `pisuan/modules/agents/repositories/runs.py:965-967 _require_lease_owner`。
 - `unit/services/test_chat_service_sync.py` 的 3 个 `get_agent_state_view` 测试（实际 def 行 1077/1104/1180）与 `test_checkpoint_state_reader.py` 的 2 个：同被测函数、同 mock 手法，跨文件拆裂。
 
 ### B. 开发期遗留型（死代码、过期守卫、脆弱 oracle）
@@ -44,13 +44,13 @@
 
 典型：
 
-- `unit/repositories/test_session_workdir.py`：2 个测试显式守护已从 `add_session` 移除的 `workdir_path` 参数（L35 `assert not hasattr(...)`、L39 `pytest.raises(TypeError)`；`yuxi/modules/agents/repositories/sessions.py` 中 grep 零命中，已复核），另有 2 个迁移期副产品（L49-55 project_id 必填契约、L58-67 flush 失败传播为活契约）。
-- `unit/knowledge/` 三处恒真断言：`test_knowledge_base_update.py:221`、`test_knowledge_runtime_cache.py:96` 的 `assert not hasattr(..., "_runtime_configs")`，`test_lazy_file_metadata.py:109` 的 `files_meta` 同理（两符号在 `yuxi/` 零命中，已复核）。
+- `unit/repositories/test_session_workdir.py`：2 个测试显式守护已从 `add_session` 移除的 `workdir_path` 参数（L35 `assert not hasattr(...)`、L39 `pytest.raises(TypeError)`；`pisuan/modules/agents/repositories/sessions.py` 中 grep 零命中，已复核），另有 2 个迁移期副产品（L49-55 project_id 必填契约、L58-67 flush 失败传播为活契约）。
+- `unit/knowledge/` 三处恒真断言：`test_knowledge_base_update.py:221`、`test_knowledge_runtime_cache.py:96` 的 `assert not hasattr(..., "_runtime_configs")`，`test_lazy_file_metadata.py:109` 的 `files_meta` 同理（两符号在 `pisuan/` 零命中，已复核）。
 - `unit/services/test_chat_service_sync.py:48` 的 `_fake_normalize_agent_context_config`、`test_chat_stream_interrupt.py:14-25` 的 `_FakeSession`/`_resolve_test_workdir`：定义后全文件无引用（已复核；`_resolve_test_workdir` 确从 sync 文件复制而来，sync 侧在 L1304 有使用，本文件没有）。另有复核轮补查出的 5 处死 helper（见第十二节 N9）。
 - `integration/services/test_knowledge_stats_refresh.py::test_retired_stats_repair_route_cannot_mutate_persisted_facts`：为已删除的 `stats/repair` 路由专门起真实 uvicorn 断言 404，成本高收益低。
 - `e2e/test_milvus_text_retrieval_e2e.py:206-207` 写死 `pymilvus.__version__ == "3.0.2"`，升级即崩。
 - `unit/knowledge/test_parser_facade.py:217`：skip 条件 `.endswith(".xls")` 在 `.docx/.pptx/.xlsx` 参数下永不触发（已复核 parametrize 列表）。
-- `test/live_api_cleanup.py` 的 legacy 标题模式与 5 个孤儿 marker（agent-sync-e2e/agent-steer-e2e/attachment-state-e2e/subagent-stream-e2e/viewer-fs-e2e，grep e2e/ 全目录零命中；当前 e2e 实际只生成 agent-async-e2e、ocr-config-e2e、personal-skill-e2e、read-file-e2e 四种；`YUXI_SUBAGENT_STREAM_E2E_` 前缀 L195 同为孤儿）。有注释与单测，属有意债务，应设退役期限。
+- `test/live_api_cleanup.py` 的 legacy 标题模式与 5 个孤儿 marker（agent-sync-e2e/agent-steer-e2e/attachment-state-e2e/subagent-stream-e2e/viewer-fs-e2e，grep e2e/ 全目录零命中；当前 e2e 实际只生成 agent-async-e2e、ocr-config-e2e、personal-skill-e2e、read-file-e2e 四种；`PISUAN_SUBAGENT_STREAM_E2E_` 前缀 L195 同为孤儿）。有注释与单测，属有意债务，应设退役期限。
 
 ### C. 微文件型（文件粒度过细）
 
@@ -187,7 +187,7 @@
 | 11 | `integration/api/test_agent_bound_skill.py` ← `test_agent_bound_skill_versions.py` | 同被测对象；`current_content`（L32-41/L54-62）与 `close_projection_pool`（L24-29/L22-27）逐字双写；commit 失败补偿双写（bound L427-498 额外覆盖清理失败补偿）；zip helper 仅 bound 有（versions 经 self-skill 端点） | |
 | 12 | `integration/api/test_viewer_filesystem_router.py` ← `test_viewer_filesystem_security.py` | `_create_thread`（L13-28）与 `_create_thread_for_user`（L15 起）逐行同型（同一 default agent → 建会话 → skip 容错），路径逃逸主题被切成两半 | |
 | 13 | `integration/api/test_user_agent_env_router.py` ← `test_user_config_api.py`（29 行） | 同 `identity/users.py` 的两个 KV 端点（config L91-108 / agent-env L257-278），文件头部结构逐行同型 | |
-| 14 | `integration/api/test_system_router_api.py` ← `test_settings_router.py`（16 行，仅断言已删路由 404，`yuxi/` 无 settings 路由已复核） | system 域契约 + 墓碑；更进一步把第三节所列 12+ 文件的墓碑断言集中为一个 removed-endpoints 文件 | |
+| 14 | `integration/api/test_system_router_api.py` ← `test_settings_router.py`（16 行，仅断言已删路由 404，`pisuan/` 无 settings 路由已复核） | system 域契约 + 墓碑；更进一步把第三节所列 12+ 文件的墓碑断言集中为一个 removed-endpoints 文件 | |
 | 15 | `integration/api/test_public_knowledge_tools.py` ← `test_public_knowledge_key_boundary.py` | 见 4.1#1；双方仅需 `test_client`+`admin_headers`，合并不引入新 fixture 工作 | |
 | 16 | `integration/api/test_knowledge_access_resolution.py` + `test_knowledge_tool_consumers.py` + `test_public_knowledge_tools.py` 的"私有库不可见"场景 | 参数化为边界矩阵（凭据/端点/时序为参数），不强行删文件 | |
 | 17 | `integration/api/test_file_mime_fd_reuse.py`（L73-101） ← `test_file_preview_limits.py`（L31-76） | 同 MinIO 上传 → documents/add → 断言 → 清理流程、同 `knowledge_base_resource` fixture | |
@@ -195,7 +195,7 @@
 | 19 | `integration/services/test_state_reader_interrupt_integration.py` ← `test_steer_checkpoint_boundary.py` | 同 `object.__new__(PostgresManager)` + `AsyncConnectionPool` 装配样板（注意 `aget_tuple` 仅 steer 侧使用，state_reader 走 `graph.compile` + `_read_checkpoint_state`） | |
 | 20 | `integration/services/test_project_workdir_provisioner.py` ← `test_workdir_user_workspace.py`（60 行/1 测） | 同 workdir/UserWorkspace 域（重叠仅在 `workspace.paths` 模块同源，合并理由按此修正） | |
 | 21 | `integration/services/test_oidc_login_transaction.py` ← `test_password_login_boundary.py` | 同"登录 HTTP 事务边界"主题；`identity_db`/`oidc_http`（L34-66/L168-213）与 `login_boundary`（L30-90）三段结构（隔离 schema → 挂路由 → uvicorn sock + httpx）几乎逐行同型 | |
-| 22 | `integration/services/test_model_provider_runtime_connectivity.py` ← `test_summary_middleware_real_model.py` | 两文件共享 `RUN_MODEL_PROVIDER_CONNECTIVITY` 门禁与同构 helper（`_select_enabled_model` L49-62 vs `_load_provider_config`+`_select_enabled_chat_model` L70-90，循环体近逐字）；`test_provider_reasoning_live.py` 门禁与 helper 均不同（`YUXI_REASONING_PROBE_MODELS`、`model_cache.get_model_info`），不并入，仅统一 env 约定 | |
+| 22 | `integration/services/test_model_provider_runtime_connectivity.py` ← `test_summary_middleware_real_model.py` | 两文件共享 `RUN_MODEL_PROVIDER_CONNECTIVITY` 门禁与同构 helper（`_select_enabled_model` L49-62 vs `_load_provider_config`+`_select_enabled_chat_model` L70-90，循环体近逐字）；`test_provider_reasoning_live.py` 门禁与 helper 均不同（`PISUAN_REASONING_PROBE_MODELS`、`model_cache.get_model_info`），不并入，仅统一 env 约定 | |
 | 23 | `integration/services/test_checkpoint_concurrency.py`（66 行/1 测） | 并入 checkpoint 主题文件（state_view 或 state_reader_interrupt）；与 `unit/agents/test_base_agent_checkpointer.py` 构成跨层对，unit mock 版价值更低 | |
 | 24 | `e2e/test_agent_bound_skill_e2e.py` ← `e2e/test_shared_skill_edit_e2e.py` | Skill 来源参数化（bound/shared），见 4.1#14 | |
 | 25 | `e2e/test_agent_async_e2e.py` ← `e2e/test_agent_call_entrypoints_e2e.py` | `_create_agent` 双双在 L26、函数体近逐字（仅 slug 前缀与期望常量不同）；run 持久化断言同构 asyncpg join | |
@@ -478,7 +478,7 @@ test/
 | `test_agent_transport.py` | 255 行/9 测 | 保留；L160 best-effort 测试加注释 |
 | `test_arq_worker.py` | 26 行/1 测 | 归位 workers 域 |
 | `test_artifact_service.py` | 381 行/16 测 | 保留；save 族参数化 |
-| `test_attachment_service.py` | 371 行/10 测 | 保留；移除导入期 env 副作用（含 `YUXI_RUNTIME_DIR`）；删 L163 死 helper |
+| `test_attachment_service.py` | 371 行/10 测 | 保留；移除导入期 env 副作用（含 `PISUAN_RUNTIME_DIR`）；删 L163 死 helper |
 | `test_auth_service_cli_auth.py` | 123 行/5 测 | 保留 |
 | `test_background_job_registry.py` | 13 行/1 测 | 合并→background_jobs |
 | `test_background_jobs.py` | 550 行/20 测 | 合并目标 |
@@ -743,7 +743,7 @@ test/
 
 ### 11.3 快照漂移说明
 
-审计期间工作树在并行演进：staged 新增 `backend/test/{e2e/integration/api/integration/services}` 下 3 个 `test_agent_feedback*.py` 与 `backend/yuxi/.../feedback.py` 路由，另有 `test_schema_migration_version.py`、`run_tests.sh`、`system-tests.yml`、`support/openai_replay_server.py` 的未提交修改，且主干落入两个 fix 提交。主审快照约 336 个测试文件，复核时点实测 339（含 staged）。所有行号以复核时点磁盘状态为准。执行清理前应重新校对涉及文件的行号。另有两类已知漂移：staged 未提交修改（如 `support/openai_replay_server.py` 299→351 行）与 ±1 行级漂移（若干文件在审计日凌晨提交，10.x 表中个别行数为快照值）。测试函数计数按 `def` 统计，与 `pytest --collect-only` 收集数可有 ±1 出入。
+审计期间工作树在并行演进：staged 新增 `backend/test/{e2e/integration/api/integration/services}` 下 3 个 `test_agent_feedback*.py` 与 `backend/pisuan/.../feedback.py` 路由，另有 `test_schema_migration_version.py`、`run_tests.sh`、`system-tests.yml`、`support/openai_replay_server.py` 的未提交修改，且主干落入两个 fix 提交。主审快照约 336 个测试文件，复核时点实测 339（含 staged）。所有行号以复核时点磁盘状态为准。执行清理前应重新校对涉及文件的行号。另有两类已知漂移：staged 未提交修改（如 `support/openai_replay_server.py` 299→351 行）与 ±1 行级漂移（若干文件在审计日凌晨提交，10.x 表中个别行数为快照值）。测试函数计数按 `def` 统计，与 `pytest --collect-only` 收集数可有 ±1 出入。
 
 ## 十二、复核轮新发现
 
@@ -755,18 +755,18 @@ test/
 - 双零覆盖（默认不跑 + CI 不跑，且无其它层兜底）：
   1. **BUILTIN_PROVIDERS 目录事实**（每个内置 provider 的 base_url/api_key_env/模型 id）：唯一验证者是 `RUN_MODEL_PROVIDER_CONNECTIVITY` 门控的 connectivity 套件；`unit/services/test_model_provider_service.py:462-465` 只断言 schema 与"ollama 不在内"。siliconflow 改名模型时无任何信号。
   2. **沙箱镜像 grep 契约**（容器内 grep + NUL 传输协议，原决策已归并至[沙盒环境决策](../decisions/implemented/2026-10-15-sandbox-environment.md#后端装配与旧执行路径的证据边界)，此处保留审计时的旧后端事实）：唯一测试 `integration/sandbox/test_sandbox_native_grep.py` 由 `TEST_SANDBOX_URL` 门控，且该变量在全仓库无任何配置来源（yml/sh/compose/toml 零命中）；unit 侧 grep 族 mock 掉 `_grep_root`。
-- 其余门控（`YUXI_REASONING_*`、`E2E_VISION_MODEL`/`E2E_NON_VISION_MODEL`、`REFERENCE_PROBE_MODEL`）有默认单测兜底（如 `test_provider_reasoning.py` 解析族、`test_model_input_middleware.py` OCR fallback 族），风险可接受，但应在 CI 显式接入门控（哪怕单 provider）或文档化运行频率。
+- 其余门控（`PISUAN_REASONING_*`、`E2E_VISION_MODEL`/`E2E_NON_VISION_MODEL`、`REFERENCE_PROBE_MODEL`）有默认单测兜底（如 `test_provider_reasoning.py` 解析族、`test_model_input_middleware.py` OCR fallback 族），风险可接受，但应在 CI 显式接入门控（哪怕单 provider）或文档化运行频率。
 - 运行时条件 skip：`test_chat_router.py:698/702/729/733`、`test_viewer_filesystem_security.py:21`、`e2e_helpers.py:27`（429 配额即跳过，真实模型断言可被静默吞掉）——应改为显式报告。
 - CI 白名单缺口：`integration/graphs/` 两文件、`integration/sandbox/test_sandbox_native_grep.py`、`integration/api/test_debug_message_projection.py` 不在 system-tests.yml，仅 `run_tests.sh integration` 整目录能带到。
 - marker 筛选缺口（已实测）：真正会被 `-m integration` 漏掉的是 `test_provider_reasoning_live.py`（全文零标记）与 `test_sandbox_native_grep.py`（仅 asyncio）；graphs/identity 两目录及 `test_graph_build_status.py`、`test_personal_skill_router.py` 为逐测试标记（等效但与文件级 pytestmark 惯例不一致）。
 
 ### N2. import 期环境副作用（8 个文件）
 
-`os.environ.setdefault("OPENAI_API_KEY", ...)` 在收集期即污染测试进程：`eval/test_evaluator.py:5`、`eval/test_metrics.py:5`、`eval/test_benchmark_generation.py:9`、`test_model_provider_service.py:6`（"test-key"）、`test_oidc_service.py:11`（值不一致，用 "dummy"）、`models/test_chat_invalid_tool_call_sanitize.py:19`、`test_attachment_service.py:12` + **L13 额外直写 `YUXI_RUNTIME_DIR`**（源码 `runtime_settings.py:22` 直接读取，影响路径解析类测试的进程级前置）。全部改为 fixture 内 `monkeypatch.setenv`（正例：`test_package_import.py:5`）。
+`os.environ.setdefault("OPENAI_API_KEY", ...)` 在收集期即污染测试进程：`eval/test_evaluator.py:5`、`eval/test_metrics.py:5`、`eval/test_benchmark_generation.py:9`、`test_model_provider_service.py:6`（"test-key"）、`test_oidc_service.py:11`（值不一致，用 "dummy"）、`models/test_chat_invalid_tool_call_sanitize.py:19`、`test_attachment_service.py:12` + **L13 额外直写 `PISUAN_RUNTIME_DIR`**（源码 `runtime_settings.py:22` 直接读取，影响路径解析类测试的进程级前置）。全部改为 fixture 内 `monkeypatch.setenv`（正例：`test_package_import.py:5`）。
 
 ### N3. patch 依赖 re-export 别名链
 
-- `ModelCache` 单例（定义 `models/providers/cache.py:198`）经 `models/chat.py:19`、`embed.py:10`、`rerank.py`、`agents/services/input_config` 四条 re-export 别名链被 4 个测试文件 20 处 patch；仅 `test_knowledge_base_update.py:182` 用规范路径。chat.py 清理 re-export import 即同时打断 4 个文件。统一 patch `yuxi.modules.models.providers.cache.model_cache`。
+- `ModelCache` 单例（定义 `models/providers/cache.py:198`）经 `models/chat.py:19`、`embed.py:10`、`rerank.py`、`agents/services/input_config` 四条 re-export 别名链被 4 个测试文件 20 处 patch；仅 `test_knowledge_base_update.py:182` 用规范路径。chat.py 清理 re-export import 即同时打断 4 个文件。统一 patch `pisuan.modules.models.providers.cache.model_cache`。
 - skills 域 `__init__` re-export（`shared` 4 文件 36 处、`projection` 4 文件 12 处等）构成 patch 身份双重性；`knowledge management` 模块被 5 文件 71 处 patch；`pg_manager` 被 integration/services 7 文件 + `test_install_skill.py` patch——均应提 conftest fixture。
 - 附带发现：`unit/performance/` 六文件用 unittest 风格断言（基于 AST 的断言审计会漏计）。
 
@@ -789,7 +789,7 @@ test/
 
 - `"siliconflow-cn:Pro/BAAI/bge-m3"`：5 个文件硬编码（含 `integration/conftest.py:272` 公共 fixture 与 4 个 integration/api 测试文件），与源码默认 `options.py:109`、内置目录 `providers/builtin.py:208` 互不引用。`manager.py:515-522` 创建 KB 强校验该 spec 在 model_cache 中——内置目录改名即 30+ 用例连锁失败。测试应 import 源码共享常量。
 - magic UID `"11111111-1111-4111-8111-111111111111"`：28 个测试文件 + 1 个共享 fixture 模块（`unit/agent_context_fixtures.py`）逐字复制，应入 `test/support/`。
-- MinIO 逻辑桶名 `"knowledgebases"` 在 `test_office_pdf_preview.py:47`、`test_file_size_fallback.py:21` 与 `infrastructure/minio/client.py:67-69` 平行；JWT issuer 前缀 `"yuxi-know:"` 在 `test_auth_utils.py` 四处。
+- MinIO 逻辑桶名 `"knowledgebases"` 在 `test_office_pdf_preview.py:47`、`test_file_size_fallback.py:21` 与 `infrastructure/minio/client.py:67-69` 平行；JWT issuer 前缀 `"pisuan-know:"` 在 `test_auth_utils.py` 四处。
 
 ### N6. 跨测试模块 import 网（合并/删除前必须先解开的依赖）
 
@@ -831,7 +831,7 @@ test/
 
 ## 附：方法与证据说明
 
-- 主审：13 个独立批次逐文件精读，要求测试函数名/断言/import 级证据，过期引用在 `backend/yuxi/` 下 grep 验证。
+- 主审：13 个独立批次逐文件精读，要求测试函数名/断言/import 级证据，过期引用在 `backend/pisuan/` 下 grep 验证。
 - 复核轮：5 个独立子智能体逐条复核 91 项主张（62 确认 / 29 细节修正 / 0 推翻，其中 1 项方向性改判），修正台账见 11.2。
 - 发现轮：结构面（重复 helper、import 期副作用、跨测试 import 网、中文测试名、文案复制族、硬编码、marker 一致性、弱断言、参数化遗漏）与语义面（路径字面量对路由表全量比对、monkeypatch 目标静态解析、门控清单与 CI 接线核查、长测试函数 AST 统计、命名映射抽查）两轮启发式，误报项（conftest 死 fixture、`assert True`、conftest print、日期硬编码）已核为误报并排除。
 - 补审：3 个子目录（integration/graphs/identity/sandbox）4 个漏审文件 + 审计期间 staged 的 4 个新文件，共 8 个文件补齐精读。终审校对另发现 4 个文件未入索引（`e2e/test_input_projection_recovery_e2e.py`、`unit/services/test_seed_initial_users.py` 为主审期间并行提交，`unit/routers/test_knowledge_workspace_import.py`、`unit/routers/test_mcp_router.py` 为主审已读但索引遗漏），前两者补读后连同后两者均已补入第十节。

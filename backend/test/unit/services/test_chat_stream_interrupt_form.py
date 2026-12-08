@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.agents.services.execution as svc
+import pisuan.modules.agents.services.execution as svc
 
 _SLOT_FORM = {
     "title": "填写章节插槽",
@@ -158,7 +158,7 @@ def test_resume_validation_ignores_form_and_keeps_question_order_rule():
 
     这条约束决定了前端必须为选填插槽也提交一条 answer（可以是空值），不能跳过。
     """
-    from yuxi.modules.agents.services.turns import InvalidInputError, _validate_resume_response
+    from pisuan.modules.agents.services.turns import InvalidInputError, _validate_resume_response
 
     waitpoint = svc._waitpoint_from_interrupt(_slot_interrupt(), "run-1")
     full = {"type": "answer", "answers": [{"question_id": "q-1", "answer": "XX矿"}, {"question_id": "q-2", "answer": ""}]}

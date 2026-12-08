@@ -8,21 +8,21 @@ from fastapi import FastAPI
 from sqlalchemy import func, select
 
 from test.integration.services.agent_input_fixtures import SCOPE, start_input_run
-from yuxi.api.dependencies.auth import get_db, get_required_user
-from yuxi.api.errors import domain_error_handler
-from yuxi.api.routers.extensions.mcp import mcp
-from yuxi.api.routers.public_v1.agents.auth import require_public_context
-from yuxi.api.routers.public_v1.agents.events import router
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.agents.models.inputs import AgentInput
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.repositories.sessions import SessionRepository
-from yuxi.modules.agents.scope import ActorScope
-from yuxi.modules.agents.services.run_lifecycle import settle_run
-from yuxi.modules.extensions.mcp.models import MCPServer
-from yuxi.modules.identity.models import User
-from yuxi.shared.errors import DomainError
+from pisuan.api.dependencies.auth import get_db, get_required_user
+from pisuan.api.errors import domain_error_handler
+from pisuan.api.routers.extensions.mcp import mcp
+from pisuan.api.routers.public_v1.agents.auth import require_public_context
+from pisuan.api.routers.public_v1.agents.events import router
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.agents.models.inputs import AgentInput
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.repositories.sessions import SessionRepository
+from pisuan.modules.agents.scope import ActorScope
+from pisuan.modules.agents.services.run_lifecycle import settle_run
+from pisuan.modules.extensions.mcp.models import MCPServer
+from pisuan.modules.identity.models import User
+from pisuan.shared.errors import DomainError
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 pytest_plugins = ["test.integration.services.agent_input_fixtures"]
@@ -55,7 +55,7 @@ def message_body(*, mcps=None, mode="follow_up"):
             {
                 "type": "agent.session.input.message",
                 "input": [{"role": "user", "content": [{"type": "input_text", "text": "hello"}]}],
-                "yuxi": options,
+                "pisuan": options,
             }
         ]
     }
@@ -94,7 +94,7 @@ async def test_connector_directory_projects_runtime_availability_with_knowledge_
                 user.role = role
                 await db.commit()
             for enabled in (False, True):
-                monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", str(enabled).lower())
+                monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", str(enabled).lower())
                 response = await client.get("/api/system/mcp-servers")
                 assert response.status_code == 200, response.text
                 catalog = {item["slug"]: item for item in response.json()["data"]}
@@ -131,7 +131,7 @@ async def test_http_mcp_selection_is_atomic_idempotent_and_thread_scoped(session
             json={
                 "events": [
                     {
-                        "type": "yuxi.session.input.cancel_input",
+                        "type": "pisuan.session.input.cancel_input",
                         "input_id": added.json()["input_id"],
                     }
                 ]
@@ -163,7 +163,7 @@ async def test_steer_batch_merges_only_consumed_selections_and_keeps_run_config(
             assert response.status_code == 202, response.text
             accepted.append(response.json()["input_id"])
         rejected_body = message_body(mcps=["rejected"], mode="steer")
-        rejected_body["events"][0]["yuxi"]["model"] = "test:chat"
+        rejected_body["events"][0]["pisuan"]["model"] = "test:chat"
         assert (await client.post(url, headers={"Idempotency-Key": "rejected"}, json=rejected_body)).status_code == 422
     async with sessions() as db:
         await SessionRepository(db).lock_session_by_thread_id("input-thread")

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from yuxi.modules.domain_factory.regulation_library import standard_governance_service as service
+from pisuan.modules.domain_factory.regulation_library import standard_governance_service as service
 
 pytestmark = [pytest.mark.unit, pytest.mark.asyncio]
 

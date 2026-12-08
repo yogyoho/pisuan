@@ -6,12 +6,12 @@ import pytest
 from fastapi import FastAPI
 
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.api.errors import domain_error_handler
-from yuxi.api.routers.extensions.devices import devices
-from yuxi.modules.extensions.plugins.abridge.managed_browser import PersonalBrowserStatus
-from yuxi.modules.identity.models import APIKey, Department, User
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.shared.errors import DomainError
+from pisuan.api.errors import domain_error_handler
+from pisuan.api.routers.extensions.devices import devices
+from pisuan.modules.extensions.plugins.abridge.managed_browser import PersonalBrowserStatus
+from pisuan.modules.identity.models import APIKey, Department, User
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.shared.errors import DomainError
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_managed_resources]
 
@@ -28,8 +28,8 @@ async def test_personal_browser_requires_login_and_cannot_target_another_user(mo
         calls.append(("connect", uid))
         return PersonalBrowserStatus(status="connecting")
 
-    monkeypatch.setattr("yuxi.api.routers.extensions.devices.personal_browser_status", status)
-    monkeypatch.setattr("yuxi.api.routers.extensions.devices.provision_personal_browser", provision)
+    monkeypatch.setattr("pisuan.api.routers.extensions.devices.personal_browser_status", status)
+    monkeypatch.setattr("pisuan.api.routers.extensions.devices.provision_personal_browser", provision)
     app = FastAPI()
     app.add_exception_handler(DomainError, domain_error_handler)
     app.include_router(devices, prefix="/api")

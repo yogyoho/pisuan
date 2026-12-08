@@ -37,15 +37,15 @@ Agent 的 `visibility` 持久化为 `private` 或 `shared`，创建默认私有�
 
 HTTP 查询、worker 准备、定时触发、等待恢复、模型和工具边界使用当前调用者。模型重试每次重新授权。摘要模型同样复查权限，主动压缩没有 Run 时通过会话归属找到当前 Agent。Agent 所有者的身份只表达定义归属。APP 运行使用终端用户身份，共享 Agent 可见性按 Key 所属账号的 UID 和部门匹配显式读取范围；该匹配将角色按普通用户处理，不借用所有者或系统管理员的隐含治理权限，知识库、Skill 内容与插件引用资源按实际终端用户授权解析，管理员建设能力不会传递给终端用户。
 
-无权依赖从本次 Context 过滤，显式 `all` 按当前可用资源展开，已保存配置保留原引用。事件 `yuxi.session.turn.capability_limited` 提供通用提示，不包含无权资源名称或内容。共享 Skill 按当前用户刷新投影，个人 Skill 来自调用者自己的目录。Agent 专属 Skill 从绑定 Agent 派生权限。APP 读取复用 Agent 的显式可见性且角色上限为读取，其他普通 Skill 内容继续按实际终端用户授权解析。实际工具调用复查资源授权、插件激活状态以及 MCP 服务器和单工具启用状态。协作会话在统一执行与工具边界再次授权。
+无权依赖从本次 Context 过滤，显式 `all` 按当前可用资源展开，已保存配置保留原引用。事件 `pisuan.session.turn.capability_limited` 提供通用提示，不包含无权资源名称或内容。共享 Skill 按当前用户刷新投影，个人 Skill 来自调用者自己的目录。Agent 专属 Skill 从绑定 Agent 派生权限。APP 读取复用 Agent 的显式可见性且角色上限为读取，其他普通 Skill 内容继续按实际终端用户授权解析。实际工具调用复查资源授权、插件激活状态以及 MCP 服务器和单工具启用状态。协作会话在统一执行与工具边界再次授权。
 
 账号失效或 Agent 使用权撤销使后续执行形成失败终态，Run 保存错误，Turn 投影对应结果。仅依赖失权时拒绝该依赖的新访问，其他能力继续执行。已交给外部服务的动作和已进入上下文的信息不具有撤回承诺。历史会话与产物保留，并沿其所属资源和文件边界读取。
 
 ## 源码定位与验证
 
-- [权限解析](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/identity/permissions/resource_permission.py)拥有角色上限、范围关系和私有可见性；[Agent repository](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/repositories/definitions.py)拥有定义写入和共享定义授权事务。
-- [用户用例](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/identity/services/users.py)拥有成员与资料事务；[系统资源治理](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/system/services/resource_ownership.py)编排跨域所有权转移，Agent 与 Skill 保留各自的投影发布入口。
-- [身份 schema](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/migrations/schema.py)拥有角色与有效系统管理员约束；[授权中间件](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/middlewares/authorization.py)拥有模型和工具执行边界。
+- [权限解析](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/identity/permissions/resource_permission.py)拥有角色上限、范围关系和私有可见性；[Agent repository](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/repositories/definitions.py)拥有定义写入和共享定义授权事务。
+- [用户用例](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/identity/services/users.py)拥有成员与资料事务；[系统资源治理](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/system/services/resource_ownership.py)编排跨域所有权转移，Agent 与 Skill 保留各自的投影发布入口。
+- [身份 schema](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/migrations/schema.py)拥有角色与有效系统管理员约束；[授权中间件](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/middlewares/authorization.py)拥有模型和工具执行边界。
 - [HTTP 验收](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/api/test_permission_convergence.py)回读定义与账号；[身份并发测试](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/identity/test_identity_permission_constraints.py)使用两个 PostgreSQL 连接；[撤权 E2E](https://github.com/xerrors/Yuxi/blob/main/backend/test/e2e/test_permission_revocation_e2e.py)回读运行终态、工具结果和文件。
 
 权限持久状态使用全新 schema 初始化。部署和隔离环境选择见[并行工作树与隔离运行环境](../develop-guides/parallel-worktree-environments.md)。测试命令由[测试规范](../develop-guides/testing-guidelines.md)维护。

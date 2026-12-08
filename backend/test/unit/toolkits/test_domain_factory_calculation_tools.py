@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import yuxi.modules.extensions.tools.domain_factory_tools as tools_mod
+import pisuan.modules.extensions.tools.domain_factory_tools as tools_mod
 from test.unit.support.domain_factory_tools import make_runtime, patch_visible_knowledge_bases
 
 pytestmark = pytest.mark.unit
@@ -79,7 +79,7 @@ MILVUS_WORLD = (
 
 
 def _patch_retrieve(monkeypatch, retrieve):
-    import yuxi.modules.knowledge.runtime as runtime_module
+    import pisuan.modules.knowledge.runtime as runtime_module
 
     monkeypatch.setattr(runtime_module.knowledge_base, "retrieve", retrieve)
 

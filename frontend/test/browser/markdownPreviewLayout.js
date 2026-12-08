@@ -79,9 +79,9 @@ async (page) => {
         await checkTransparentTable()
         measurements.push({ dark, width, ...measured })
       }
-      await page.screenshot({ path: `/tmp/yuxi-markdown-padding-${dark ? 'dark' : 'light'}-mobile.png` })
+      await page.screenshot({ path: `/tmp/pisuan-markdown-padding-${dark ? 'dark' : 'light'}-mobile.png` })
       await page.setViewportSize({ width: 1440, height: 900 })
-      await page.locator('#markdown-layout-probe .agent-file-preview').screenshot({ path: `/tmp/yuxi-markdown-padding-${dark ? 'dark' : 'light'}.png` })
+      await page.locator('#markdown-layout-probe .agent-file-preview').screenshot({ path: `/tmp/pisuan-markdown-padding-${dark ? 'dark' : 'light'}.png` })
     }
     await page.evaluate(() => { window.markdownLayoutProbe.state.chunksOpen = true })
     const chunk = page.locator('.chunk-markdown')

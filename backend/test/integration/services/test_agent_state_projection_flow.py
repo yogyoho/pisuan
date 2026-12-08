@@ -14,15 +14,15 @@ from fastapi import FastAPI
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy import delete, select, text, update
 
-import yuxi.modules.agents.services.checkpoint_state as svc
+import pisuan.modules.agents.services.checkpoint_state as svc
 from test.integration.support.module_audit import serve_http
-from yuxi.api.routers.public_v1.agents.capabilities import router as capabilities_router
-from yuxi.infrastructure.postgres.checkpointer import get_langgraph_checkpointer
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.repositories.sessions import SessionRepository
-from yuxi.modules.identity.models import Department, User
-from yuxi.modules.identity.security import AuthUtils
+from pisuan.api.routers.public_v1.agents.capabilities import router as capabilities_router
+from pisuan.infrastructure.postgres.checkpointer import get_langgraph_checkpointer
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.repositories.sessions import SessionRepository
+from pisuan.modules.identity.models import Department, User
+from pisuan.modules.identity.security import AuthUtils
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -32,7 +32,7 @@ VALUES = {"warnings": [{"code": "w"}], "artifacts": ["a.txt"], "token_usage": {"
 @pytest.fixture(autouse=True)
 async def _projection_manager():
     """投影读写经全局 manager 与其 LangGraph 池；与同域文件对称，initialize 后必 close。"""
-    from yuxi.infrastructure.postgres.models import load_models
+    from pisuan.infrastructure.postgres.models import load_models
 
     pg_manager.initialize()
     load_models()

@@ -1,6 +1,6 @@
 # 售前演示排练与能力排查
 
-面向 Yuxi 维护者与演示视频制作者，记录真实客户提案任务中的能力、交付质量和录制条件。排练日期为 2026-10-16，使用当前工作树对应的 Docker Compose 服务与真实模型。客户、产品、报价和验收指标全部为虚构演示资料。
+面向 Pisuan 维护者与演示视频制作者，记录真实客户提案任务中的能力、交付质量和录制条件。排练日期为 2026-10-16，使用当前工作树对应的 Docker Compose 服务与真实模型。客户、产品、报价和验收指标全部为虚构演示资料。
 
 2026-10-18 的搜索失败展示、同名预览修复及后续实测记录见[演示交付修复与复跑](./demo-recheck-audit-2026-10-18.md)。本文保留排练当天的观察。
 
@@ -8,7 +8,7 @@
 
 演示主线为“明天向客户提案，先依据内部资料与公开参考交付方案网页，再制作可编辑 PPT，最后响应预算与周期变化”。观察边界包括知识库文档最终状态、工具调用结果、子会话与 Turn 状态、生成文件字节、网页交互 DOM 和 PPT 渲染。模型的完成自述与 HTTP 成功响应单独不构成通过。
 
-本次排练保留现有业务代码与运行服务，仅创建演示知识库、私有智能体、项目、会话和产物。案例中的 ERP、语音、报价与验收目标用于检验方案推导，不表示 Yuxi 已提供对应业务集成或达到案例指标。
+本次排练保留现有业务代码与运行服务，仅创建演示知识库、私有智能体、项目、会话和产物。案例中的 ERP、语音、报价与验收目标用于检验方案推导，不表示 Pisuan 已提供对应业务集成或达到案例指标。
 
 资料包括三份入库 Markdown 和一份项目文件：现行产品报价、现行交付范围、已过期的历史案例、客户会议纪要。当前报价从 2026-10-01 生效；历史案例中的免费 ERP 属于过期个案。会议纪要的初始需求为 30 名客服、2000 份文档、预算上限 20 万元、8 周内交付完整方案；修订需求将预算与周期改为 8 万元和 4 周。
 
@@ -42,7 +42,7 @@
 | 运行依赖 | 用户安装个人 `pptx-generator` Skill，但当前 VM 全局包与 Skill 目录未找到 PptxGenJS，`markitdown`、`soffice` 和 `libreoffice` 命令不可用 | 安装 Skill 与准备运行依赖是独立事项 |
 | 基础执行环境 | 实际命令确认 Python、Node、Python Playwright、Chromium 安装目录与 Noto CJK 字体可用 | 可以继续验证脚本生成、网页和中文渲染 |
 
-依赖判断来自实际 `execute` 结果与生成的环境检查 JSON 回读。浏览器安装目录存在不等于浏览器启动成功，后续仍需真实页面验证。API 镜像配置包含 LibreOffice，Office 预览用例也已接入转换器。用户 VM 中缺少转换程序不等于产品没有 PPT 预览，最终仍以成品预览为验收。相关 Owner 为 [API 镜像](https://github.com/xerrors/Yuxi/blob/main/docker/api.Dockerfile)、[用户 VM 模板](https://github.com/xerrors/Yuxi/blob/main/docker/cube/Dockerfile.user)及[产物预览用例](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/services/artifacts.py)。
+依赖判断来自实际 `execute` 结果与生成的环境检查 JSON 回读。浏览器安装目录存在不等于浏览器启动成功，后续仍需真实页面验证。API 镜像配置包含 LibreOffice，Office 预览用例也已接入转换器。用户 VM 中缺少转换程序不等于产品没有 PPT 预览，最终仍以成品预览为验收。相关 Owner 为 [API 镜像](https://github.com/xerrors/Yuxi/blob/main/docker/api.Dockerfile)、[用户 VM 模板](https://github.com/xerrors/Yuxi/blob/main/docker/cube/Dockerfile.user)及[产物预览用例](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/services/artifacts.py)。
 
 ## 精简复跑的报告与网页
 
@@ -50,7 +50,7 @@
 
 主会话分出报告与公开参考两个成员，自己生成网页，再整合报告。主 Turn 约 227 秒后完成，生成的 Markdown 报告约 16 KB，HTML 约 11 KB。回读工具调用确认实际执行三次搜索，超过要求的两次。一次返回包含石墨文档官网与官方博客的八条结果，两次返回当日配额耗尽错误。成员及主会话都自报仅执行两次，这一自报不准确。报告保留语雀资料“未确认”，本轮没有完成“两家均获得官方资料”的完整目标，文件生成、调用次数与外部资料完整性分别判断。
 
-两次配额失败的原始结果均包含 `error`，公开 `function_call_output` 却为 `status=completed`、`error=null`。工具结果归一化仅将字典中的 `status="error"` 识别为失败，而搜索工具返回的是 `error` 字段。该装配差异需要在搜索结果契约处修正。真实零结果、额度失败和网络失败应可区分，不能以工具调用“完成”表示检索成功。Owner 为[搜索工具](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/tools/builtin/web_search.py)与[工具结果归一化](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/tool_results.py)。
+两次配额失败的原始结果均包含 `error`，公开 `function_call_output` 却为 `status=completed`、`error=null`。工具结果归一化仅将字典中的 `status="error"` 识别为失败，而搜索工具返回的是 `error` 字段。该装配差异需要在搜索结果契约处修正。真实零结果、额度失败和网络失败应可区分，不能以工具调用“完成”表示检索成功。Owner 为[搜索工具](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/tools/builtin/web_search.py)与[工具结果归一化](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/tool_results.py)。
 
 在真实调研成员页面展开失败的搜索调用，DOM 显示“未找到相关搜索结果”，没有显示配额错误。这与协议观察一致。搜索结果展示 Owner 为[搜索工具渲染器](https://github.com/xerrors/Yuxi/blob/main/frontend/src/modules/session/ui/tools/renderers/WebSearchTool.vue)。错误修复需要同时覆盖持久工具结果、公开协议与真实页面。
 
@@ -66,7 +66,7 @@
 
 报告在纠正后没有继续沿用“ERP 先于语音延后”的说法，但对“只读连接器”仍写出了库存读取范围的确定性承诺。资料仅明确未购买时不能承诺相关能力，购买后具体可读字段与实时性仍需确认。后续修订需明确这个边界，不能从条件限制反推完整功能保证。
 
-网页计算和主会话完成状态分别由生成文件与公开协议拥有。“满足全部需求”的业务判断属于生成程序。以上三个问题首先需要修正生成成果与制作方法，不能据此推断 Yuxi 的沙盒或文件预览本身缺失。默认数据检查、JavaScript 语法检查及模型自述均没有发现这些负向场景。
+网页计算和主会话完成状态分别由生成文件与公开协议拥有。“满足全部需求”的业务判断属于生成程序。以上三个问题首先需要修正生成成果与制作方法，不能据此推断 Pisuan 的沙盒或文件预览本身缺失。默认数据检查、JavaScript 语法检查及模型自述均没有发现这些负向场景。
 
 ## PPT 生成与渲染结果
 
@@ -110,7 +110,7 @@
 
 ## 主片与短片剧本
 
-主片主题为“预算只剩八万，Yuxi 如何修改一份能交付的方案”，剪辑目标约五到六分钟。观众依次看到内部资料影响决策、实际协作、可使用成果，以及用户改变条件后的修改。等待阶段允许加速，并标出实际耗时。当前实测的约 227 秒、172 秒、347 秒分别属于报告与网页、PPT、反馈修订三个轮次，不能宣称一次输入即时交付。
+主片主题为“预算只剩八万，Pisuan 如何修改一份能交付的方案”，剪辑目标约五到六分钟。观众依次看到内部资料影响决策、实际协作、可使用成果，以及用户改变条件后的修改。等待阶段允许加速，并标出实际耗时。当前实测的约 227 秒、172 秒、347 秒分别属于报告与网页、PPT、反馈修订三个轮次，不能宣称一次输入即时交付。
 
 | 剪辑段落 | 用户操作与镜头 | 需要证明的事实 |
 | --- | --- | --- |

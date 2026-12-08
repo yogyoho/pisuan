@@ -7,8 +7,8 @@ from sqlalchemy import select
 
 from test.integration.api.helpers import delete_created_threads
 from test.support.public_api import delete_agent
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.agents.models.sessions import Session
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.agents.models.sessions import Session
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -52,7 +52,7 @@ async def test_public_creation_merges_mcp_selection_without_changing_agent_or_ot
             rejected = await test_client.post(
                 "/api/v1/agents/sessions",
                 headers={**key.headers, "Idempotency-Key": str(uuid4())},
-                json={"agent_id": slug, "yuxi": {"mcps": [private_mcp]}},
+                json={"agent_id": slug, "pisuan": {"mcps": [private_mcp]}},
             )
             assert rejected.status_code == 422, rejected.text
             assert "通过插件启用" in rejected.text
@@ -60,7 +60,7 @@ async def test_public_creation_merges_mcp_selection_without_changing_agent_or_ot
             assert await db.scalar(select(Session.id).where(Session.agent_id == slug)) is None
 
         request_id = str(uuid4())
-        body = {"agent_id": slug, "yuxi": {"mcps": ["extra", base_slug, "extra"]}}
+        body = {"agent_id": slug, "pisuan": {"mcps": ["extra", base_slug, "extra"]}}
         create_headers = {**key.headers, "Idempotency-Key": request_id}
         response = await test_client.post("/api/v1/agents/sessions", headers=create_headers, json=body)
         assert response.status_code == 201, response.text
@@ -69,12 +69,12 @@ async def test_public_creation_merges_mcp_selection_without_changing_agent_or_ot
         assert (await test_client.get(f"/api/v1/agents/sessions/{identity}", headers=headers)).status_code == 200
         replay = await test_client.post("/api/v1/agents/sessions", headers=create_headers, json=body)
         assert replay.status_code == 201 and replay.json()["id"] == identity
-        body["yuxi"]["mcps"] = ["other"]
+        body["pisuan"]["mcps"] = ["other"]
         assert (await test_client.post("/api/v1/agents/sessions", headers=create_headers, json=body)).status_code == 409
         other = await test_client.post(
             "/api/v1/agents/sessions",
             headers={**key.headers, "Idempotency-Key": str(uuid4())},
-            json={"agent_id": slug, "yuxi": {"mcps": []}},
+            json={"agent_id": slug, "pisuan": {"mcps": []}},
         )
         assert other.status_code == 201, other.text
         session_ids.append(other.json()["id"])

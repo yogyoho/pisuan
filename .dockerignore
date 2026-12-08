@@ -9,8 +9,8 @@
 **/.env
 **/.env.*
 !**/.env.template
-.yuxi/
-**/.yuxi-identity/
+.pisuan/
+**/.pisuan-identity/
 .playwright*/
 docs/vibe/
 tmp/

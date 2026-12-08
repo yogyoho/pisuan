@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/identity/repositories/users.py
+Owner：backend/pisuan/modules/identity/repositories/users.py
 
 ## 问题
 
@@ -29,5 +29,5 @@ UserRepository 在列表分页前应用 user_kind 过滤，旧用户列表与共
 - Repository 负向用例在恢复无类型过滤时失败；修复后验证目录分页、计数、带 endusr_ 前缀的系统用户，以及终端用户的精确身份和唯一性查询。
 - 真实 HTTP/PostgreSQL 用例从 Public API 创建终端用户，再遍历普通用户列表与共享候选，对照数据库中的有效 human 集合；显式 end_user/all 分页仍可读取来源，终端用户占用名称仍返回冲突。相关测试 4 项通过。
 - `frontend/test/browser/agentCreateDialog.js` 在真实创建弹窗打开选人列表并检查浮层处于视口内；共享范围与提交结果独立回读。
-- 后端 unit 使用 `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m "not slow" -q -o cache_dir=/tmp/yuxi-share-pytest`：2518 通过、55 跳过。标准 uv run 同步因容器无法更新时间戳 yuxi.egg-info 失败，复用已安装依赖执行；未将跳过项计为通过。
+- 后端 unit 使用 `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m "not slow" -q -o cache_dir=/tmp/pisuan-share-pytest`：2518 通过、55 跳过。标准 uv run 同步因容器无法更新时间戳 pisuan.egg-info 失败，复用已安装依赖执行；未将跳过项计为通过。
 - 前端 lint、492 项 unit、build、文档 build、工程契约及其 64 项测试通过；受影响 Python 文件 Ruff 检查通过。

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/knowledge/manager.py
+Owner：backend/pisuan/modules/knowledge/manager.py
 
 ## 问题
 
@@ -10,7 +10,7 @@ Owner：backend/yuxi/modules/knowledge/manager.py
 
 ## 决策
 
-知识库详情、普通与 Public API、Agent 工具、生成逻辑、响应投影和 ORM 字段全部移除。现有数据库中的旧列不再由 Yuxi 映射或读取，本决定不修改数据库 Schema。知识图谱和其他知识库工具保持现有能力。历史 changelog 和归档决策保留为历史记录。
+知识库详情、普通与 Public API、Agent 工具、生成逻辑、响应投影和 ORM 字段全部移除。现有数据库中的旧列不再由 Pisuan 映射或读取，本决定不修改数据库 Schema。知识图谱和其他知识库工具保持现有能力。历史 changelog 和归档决策保留为历史记录。
 
 ### 实现方案
 

@@ -2,8 +2,8 @@
 
 import pytest
 
-from yuxi.modules.agents.runtime.sandbox.cube_provider import CubeSandboxProvider
-from yuxi.shared.errors import UpstreamError
+from pisuan.modules.agents.runtime.sandbox.cube_provider import CubeSandboxProvider
+from pisuan.shared.errors import UpstreamError
 
 
 def test_disk_usage_keeps_available_space_distinct_from_reserved_space(monkeypatch):

@@ -12,8 +12,8 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 
 from test.unit.middlewares.test_plugins_middleware import ExamplePlugin, RecordingModel
-from yuxi.modules.agents.runtime.middlewares import plugins
-from yuxi.modules.agents.runtime.middlewares.plugins import PluginLoaderMiddleware
+from pisuan.modules.agents.runtime.middlewares import plugins
+from pisuan.modules.agents.runtime.middlewares.plugins import PluginLoaderMiddleware
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

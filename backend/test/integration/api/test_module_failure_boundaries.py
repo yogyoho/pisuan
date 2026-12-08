@@ -11,7 +11,7 @@ import asyncpg
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from yuxi.modules.extensions.mcp.service import delete_mcp_server
+from pisuan.modules.extensions.mcp.service import delete_mcp_server
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 

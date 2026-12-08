@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/extensions/mcp/oauth_service.py
+Owner：backend/pisuan/modules/extensions/mcp/oauth_service.py
 
 ## 问题
 
@@ -28,7 +28,7 @@ MCP OAuth service 提供独立清理事务，复用 repository 的过期查询�
 
 ## 验证
 
-[OAuth 集成测试](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/services/test_mcp_oauth.py)启动独立 `YuxiWorker`，使用正式 cron 注册与每分钟周期、隔离 PostgreSQL schema 和 Redis 队列。测试只替换启动依赖和 Redis 名称，清理入口与数据库事务均使用正式实现；独立事务回读证明无新授权请求时两阶段过期载荷被删除、未过期载荷与长期连接保留、锁定记录在下一周期回收。该文件纳入 [system-tests workflow](https://github.com/xerrors/Yuxi/blob/main/.github/workflows/system-tests.yml)。
+[OAuth 集成测试](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/services/test_mcp_oauth.py)启动独立 `PisuanWorker`，使用正式 cron 注册与每分钟周期、隔离 PostgreSQL schema 和 Redis 队列。测试只替换启动依赖和 Redis 名称，清理入口与数据库事务均使用正式实现；独立事务回读证明无新授权请求时两阶段过期载荷被删除、未过期载荷与长期连接保留、锁定记录在下一周期回收。该文件纳入 [system-tests workflow](https://github.com/xerrors/Yuxi/blob/main/.github/workflows/system-tests.yml)。
 
 `docker compose exec -T api uv run --group test pytest test/integration/services/test_mcp_oauth.py -k worker_cleans_expired -q`：Passed，1 项。实现前执行同一用例，在缺少正式 cron 注册的断言上失败。
 

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/sandbox_runner/manager.py
+Owner：backend/pisuan/sandbox_runner/manager.py
 
 ## 问题
 
@@ -37,10 +37,10 @@ provider 对账仅删除观察到的不可变容器 ID；Run 级主动取消仍�
 ## 验证
 
 - `backend/.venv/bin/python -m pytest backend/test/unit/sandbox -q --tb=short`：121 passed，包含执行流超期、超时与取消后断流、普通断流的停止未确认及整容器删除失败分支。
-- `SANDBOX_CONTAINER_TEST=1 SANDBOX_CONTAINER_IMAGE=yuxi-sandbox:container-e2e backend/.venv/bin/python -m pytest backend/test/integration/sandbox/test_container_sandbox.py -q --tb=short`：26 passed。真实 Docker 覆盖跨部署与 attempt 隔离、正常结束、超时、取消及断流后的命令组收尾。六项收尾用例包含清空环境、忽略 TERM，以及取消和删除控制请求同时故障；响应后才发布 Workdir 触发文件，确认原命令不能再写入，而同 Run 的并发命令仍能完成产物。
+- `SANDBOX_CONTAINER_TEST=1 SANDBOX_CONTAINER_IMAGE=pisuan-sandbox:container-e2e backend/.venv/bin/python -m pytest backend/test/integration/sandbox/test_container_sandbox.py -q --tb=short`：26 passed。真实 Docker 覆盖跨部署与 attempt 隔离、正常结束、超时、取消及断流后的命令组收尾。六项收尾用例包含清空环境、忽略 TERM，以及取消和删除控制请求同时故障；响应后才发布 Workdir 触发文件，确认原命令不能再写入，而同 Run 的并发命令仍能完成产物。
 - 隔离 container Compose 的 API 容器内执行 `uv run --no-sync --group test pytest test/unit -m 'not slow' -q --tb=short`：3041 passed、107 skipped。部署配置测试需要仓库根文件，另在宿主执行 `backend/.venv/bin/python -m pytest backend/test/unit/config -q --tb=short`：172 passed。
 - 提供 `TEST_BASE_URL=http://127.0.0.1:5173`、同部署 PostgreSQL URL、临时测试管理员及 replay 可达地址后，执行 `backend/.venv/bin/python -m pytest backend/test/e2e/test_container_agent_execution_e2e.py -q --tb=short`：2 passed。经前端代理完成真实 API → worker → runner → PostgreSQL → Viewer 链路，回读普通完成和 steer 接续的文件、容器身份、Run 终态与清理标记，最终无残留沙盒。
-- 在 `backend` 执行 `.venv/bin/ruff check yuxi`、`.venv/bin/ruff format yuxi --check`、`.venv/bin/ruff check --select I yuxi` 均通过；文档相对链接检查、`cd docs && pnpm run build`、工程契约检查及其 66 项 unittest 通过。
+- 在 `backend` 执行 `.venv/bin/ruff check pisuan`、`.venv/bin/ruff format pisuan --check`、`.venv/bin/ruff check --select I pisuan` 均通过；文档相对链接检查、`cd docs && pnpm run build`、工程契约检查及其 66 项 unittest 通过。
 - 负向案例先在原实现执行：跨数据根枚举、缺少 scope 的直接删除、旧快照清理的 unit 均失败；真实 Docker 中 `exec env -i` 超时后写入文件，主动取消无法确认终止。恢复原缺陷会在对应边界上失败。
 - 正常结束和控制请求故障的负控均因命令返回后继续写 Workdir 而失败；恢复普通断流不清理的分支后，两项 fresh-trigger 用例均在响应后文件写入断言失败，恢复统一收尾后通过。
 - 未运行真实 Cube VM E2E、PowerShell 导出脚本或 Podman 协议验证；Docker 专项替代 PostgreSQL 准入查询，真实数据库接线由上述完整 E2E 证明。

@@ -6,7 +6,7 @@ Owner：docker-compose.yml
 
 ## 问题
 
-后端时间契约（`backend/yuxi/shared/datetime.py` 模块声明）为"按 UTC 存储、ISO 8601 对外"，但 `docker-compose.yml` 与 `docker-compose.prod.yml` 的 postgres 服务未设置 server 时区（容器默认 `TZ=Asia/Shanghai` 还会写入 localtime 日志）。数据库服务器、日志与依赖会话时区的 SQL（`now()::timestamp`、`CURRENT_DATE` 分桶、导出工具）因此可能把本地时间静默混入按 naive 解读的时间读写，部署机 locale 不同则形态不同，事后难以归因。
+后端时间契约（`backend/pisuan/shared/datetime.py` 模块声明）为"按 UTC 存储、ISO 8601 对外"，但 `docker-compose.yml` 与 `docker-compose.prod.yml` 的 postgres 服务未设置 server 时区（容器默认 `TZ=Asia/Shanghai` 还会写入 localtime 日志）。数据库服务器、日志与依赖会话时区的 SQL（`now()::timestamp`、`CURRENT_DATE` 分桶、导出工具）因此可能把本地时间静默混入按 naive 解读的时间读写，部署机 locale 不同则形态不同，事后难以归因。
 
 ## 决策
 
@@ -34,4 +34,4 @@ Owner：docker-compose.yml
 | compose 配置守卫用例在参数调整后保持绿色 | 容量参数顺序契约漂移 | test/unit/config/test_docker_compose_service_boundaries.py | 时区两项 `-c` 置于 `max_connections` 之前，`pytest test/unit/config -k capacity` 4 passed | 把 `-c` 追加到末位后 `command[-1]` 断言红（CI 实测复现） | Passed |
 | 保留原数据目录重启后，未覆盖的新连接自动继承 UTC | 把旧数据卷误当成显式覆盖，做不必要的 `ALTER` | PostgreSQL 16 会话默认值 | 在隔离 PostgreSQL 16.16 上用同一数据目录、应用登录角色、应用库重启：`SHOW TimeZone` 从 `Asia/Shanghai` 变 `UTC`，日志时区同步变 `UTC`，两类既有时间戳的存储值不变 | 角色与库组合显式覆盖仍优先，不能默认所有新连接都是 UTC | Passed |
 | 只清理实际覆盖项，不影响无关连接 | 数据库设置掩盖客户端或更高优先级设置 | PostgreSQL 16 `pg_settings`、`pg_db_role_setting` | 在同一隔离库分别验证数据库、角色、角色与库组合和客户端覆盖；文档中的 SQLAlchemy 探针用实际登录角色、库和连接参数分别读出 `UTC` / `command line` 与 `Pacific/Auckland` / `client` | 按范围逐项重置，未改的覆盖项仍生效，无关角色和库的时区不变 | Passed |
-| 应用启动、就绪与时间显示不受影响 | 时间契约声明与 DB 默认分裂 | backend/yuxi/shared/datetime.py | 部署演练由 CI 与维护者发布检查覆盖；本变更仅触及容器参数 | — | Not run |
+| 应用启动、就绪与时间显示不受影响 | 时间契约声明与 DB 默认分裂 | backend/pisuan/shared/datetime.py | 部署演练由 CI 与维护者发布检查覆盖；本变更仅触及容器参数 | — | Not run |

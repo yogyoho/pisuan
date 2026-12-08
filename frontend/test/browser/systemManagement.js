@@ -39,7 +39,7 @@ async (page) => {
     if (path === '/api/departments') return respond(departments)
     if (path === '/api/auth/users/page') return respond({ items: [member], total: 1 })
     if (path === '/api/system/discovery') return respond({ capabilities: { features: { knowledge: true } } })
-    if (path === '/api/system/info') return respond({ success: true, data: { branding: { name: 'Yuxi', logo: '/favicon.svg' } } })
+    if (path === '/api/system/info') return respond({ success: true, data: { branding: { name: 'Pisuan', logo: '/favicon.svg' } } })
     if (path === '/api/auth/check-first-run') return respond({ first_run: false })
     if (path === '/api/agent') return respond({ agents: [agent] })
     if (path === '/api/agent/fixture-agent') return respond(agent)
@@ -89,7 +89,7 @@ async (page) => {
   await (await staleResponse).finished()
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   check(await overview.getByText('示例接入凭据 · agents', { exact: true }).isVisible(), '旧概览响应覆盖创建后的数据')
-  await page.screenshot({ path: '/tmp/yuxi-system-management-api-light.png', animations: 'disabled' })
+  await page.screenshot({ path: '/tmp/pisuan-system-management-api-light.png', animations: 'disabled' })
 
   await page.goto(origin + '/agent-manage?agent=fixture-agent')
   await page.waitForURL(origin + '/agent-manage?agent=fixture-agent')
@@ -144,7 +144,7 @@ async (page) => {
       return scrolled
     }), '长部门列表应在管理面板内纵向滚动')
   }
-  await page.screenshot({ path: '/tmp/yuxi-system-management-organization-dark.png', animations: 'disabled' })
+  await page.screenshot({ path: '/tmp/pisuan-system-management-organization-dark.png', animations: 'disabled' })
 
   await page.goto(origin + '/dashboard?tab=feedback#fixture')
   await page.waitForURL(origin + '/system-manage?tab=feedback#fixture')

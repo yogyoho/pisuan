@@ -29,8 +29,8 @@ test('Office 原文件变成带扩展名的 File，不创建对象 URL', async (
   const office = await preview.normalizePreviewResponse(
     officeResponse(new Uint8Array([1, 2, 3, 4]), {
       'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'x-yuxi-preview-type': 'office',
-      'x-yuxi-preview-filename': encodeURIComponent('预算.xlsx')
+      'x-pisuan-preview-type': 'office',
+      'x-pisuan-preview-filename': encodeURIComponent('预算.xlsx')
     }),
     { path: '/files/ignored.bin', filename: 'ignored.bin' }
   )

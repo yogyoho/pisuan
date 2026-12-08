@@ -14,9 +14,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
-INSTALLATION = Path("/opt/yuxi-managed-browser")
+INSTALLATION = Path("/opt/pisuan-managed-browser")
 ACCOUNT = "managed-browser"
-ACCOUNT_HOME = Path("/var/lib/yuxi-managed-browser")
+ACCOUNT_HOME = Path("/var/lib/pisuan-managed-browser")
 
 COPY_PROFILE = """
 import os, re, shutil, sys
@@ -186,7 +186,7 @@ def main() -> None:
     if os.getuid() != 0:
         parser.exit(1, "升级需要 VM 管理员权限\n")
     try:
-        with Path("/run/yuxi-managed-browser-upgrade.lock").open("a") as lock:
+        with Path("/run/pisuan-managed-browser-upgrade.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             install(args.archive, args.sha256, args.public_origin)
     except ValueError as exc:

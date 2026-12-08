@@ -6,13 +6,13 @@
       </div>
       <div class="settings-header-actions">
         <a-button
-          class="yuxi-refresh-button lucide-icon-btn"
+          class="pisuan-refresh-button lucide-icon-btn"
           :loading="loading"
           title="刷新接入概览"
           aria-label="刷新接入概览"
           @click="load"
         >
-          <template #icon><RefreshCw :size="16" :class="{ 'yuxi-rotate': loading }" /></template>
+          <template #icon><RefreshCw :size="16" :class="{ 'pisuan-rotate': loading }" /></template>
         </a-button>
       </div>
     </div>

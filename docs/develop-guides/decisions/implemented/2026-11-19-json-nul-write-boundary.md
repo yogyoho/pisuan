@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/infrastructure/postgres/base.py
+Owner：backend/pisuan/infrastructure/postgres/base.py
 
 ## 问题
 
@@ -12,13 +12,13 @@ Owner：backend/yuxi/infrastructure/postgres/base.py
 
 在持久化这一事实信任边界闭合，不逐调用者修补：
 
-- `backend/yuxi/infrastructure/postgres/base.py` 新增 `normalize_json_nul` 与 `NormalizedJSON`（TypeDecorator，impl 仍为裸 `JSON`）：`process_bind_param` 在序列化前递归把字符串值和键中的 U+0000 替换为 U+FFFD。PG 的文本域本就不可表示 NUL，替换字符是唯一能保留内容可读性的归一化选择。替换不得静默丢条目：本来不含 NUL 的键保留原名先落位，替换后与既有键重名的键追加 U+FFFD 后缀直到唯一，任意输入键值在输出中都有归属。
-- `backend/yuxi/modules/agents/models/messages.py` 将 `Message.extra_metadata`（承载模型完整 dump、工具审计 output 与 public_items 快照的列）挂到 `NormalizedJSON`。该列的写入分散在 tool_audit、checkpoint_messages、public_items 等约十处 `extra_metadata = {...}` 赋值，列级绑定是唯一能同时覆盖 INSERT 与 flush 时整字典替换的单点。
-- `backend/yuxi/migrations/json_nul_repair.py` 新增显式一次性修复脚本（与 `mcp_personal_credentials.py` 同通道：独立模块、`python -m` 执行、`schema_migration_lock` 串行化）：用 Python `json.loads` 读取历史污染行（PG 侧已无法解析），归一化后写回；只重写真实含 NUL 的行并带文本相等乐观条件，幂等可重放。逐行隔离：解析失败、结果无法编码 UTF-8（如未配对代理项）或单行数据库错误只汇报该行 id（UPDATE 走独立 SAVEPOINT，不中止整体事务），其余可修复行照常完成；返回 `scanned/repaired/failed_ids` 供运维核对。升级后运维执行一次即可恢复已损坏的 Session，否则写边界归一化只防新增。
+- `backend/pisuan/infrastructure/postgres/base.py` 新增 `normalize_json_nul` 与 `NormalizedJSON`（TypeDecorator，impl 仍为裸 `JSON`）：`process_bind_param` 在序列化前递归把字符串值和键中的 U+0000 替换为 U+FFFD。PG 的文本域本就不可表示 NUL，替换字符是唯一能保留内容可读性的归一化选择。替换不得静默丢条目：本来不含 NUL 的键保留原名先落位，替换后与既有键重名的键追加 U+FFFD 后缀直到唯一，任意输入键值在输出中都有归属。
+- `backend/pisuan/modules/agents/models/messages.py` 将 `Message.extra_metadata`（承载模型完整 dump、工具审计 output 与 public_items 快照的列）挂到 `NormalizedJSON`。该列的写入分散在 tool_audit、checkpoint_messages、public_items 等约十处 `extra_metadata = {...}` 赋值，列级绑定是唯一能同时覆盖 INSERT 与 flush 时整字典替换的单点。
+- `backend/pisuan/migrations/json_nul_repair.py` 新增显式一次性修复脚本（与 `mcp_personal_credentials.py` 同通道：独立模块、`python -m` 执行、`schema_migration_lock` 串行化）：用 Python `json.loads` 读取历史污染行（PG 侧已无法解析），归一化后写回；只重写真实含 NUL 的行并带文本相等乐观条件，幂等可重放。逐行隔离：解析失败、结果无法编码 UTF-8（如未配对代理项）或单行数据库错误只汇报该行 id（UPDATE 走独立 SAVEPOINT，不中止整体事务），其余可修复行照常完成；返回 `scanned/repaired/failed_ids` 供运维核对。升级后运维执行一次即可恢复已损坏的 Session，否则写边界归一化只防新增。
 
 ### 实现方案
 
-写入链路：worker/服务对 `Message.extra_metadata` 赋值 → SQLAlchemy flush → `NormalizedJSON.process_bind_param` 归一化 → json 序列化 → PostgreSQL `json` 原文入库；读取链路（`json_each`/`->` 分页、审计回读）不再遇到不可转换转义。存量修复链路：`python -m yuxi.migrations.json_nul_repair` → 初始化锁内全表扫含字面 `\u0000` 的 messages 行 → 逐行 loads/normalize/dumps → 带原文相等条件 UPDATE。列类型不变（仍为 `json`），无 Schema 迁移、无版本提号；`JSON_VALUE`（jsonb 变体）列写入时本就被 PostgreSQL 拒绝 NUL，fail-closed 行为不变、不在本次范围。
+写入链路：worker/服务对 `Message.extra_metadata` 赋值 → SQLAlchemy flush → `NormalizedJSON.process_bind_param` 归一化 → json 序列化 → PostgreSQL `json` 原文入库；读取链路（`json_each`/`->` 分页、审计回读）不再遇到不可转换转义。存量修复链路：`python -m pisuan.migrations.json_nul_repair` → 初始化锁内全表扫含字面 `\u0000` 的 messages 行 → 逐行 loads/normalize/dumps → 带原文相等条件 UPDATE。列类型不变（仍为 `json`），无 Schema 迁移、无版本提号；`JSON_VALUE`（jsonb 变体）列写入时本就被 PostgreSQL 拒绝 NUL，fail-closed 行为不变、不在本次范围。
 
 ## 替代方案
 

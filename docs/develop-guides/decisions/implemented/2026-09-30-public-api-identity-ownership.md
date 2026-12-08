@@ -2,9 +2,9 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/identity/services/public_auth.py
+Owner：backend/pisuan/modules/identity/services/public_auth.py
 
-实现位置更新：模型注册现由 `backend/yuxi/infrastructure/postgres/models.py` 拥有，见 [2026-10-21 后端边界收敛](./2026-10-21-backend-boundary-and-provider-catalog.md)。本记录保留当次命令与证据。
+实现位置更新：模型注册现由 `backend/pisuan/infrastructure/postgres/models.py` 拥有，见 [2026-10-21 后端边界收敛](./2026-10-21-backend-boundary-and-provider-catalog.md)。本记录保留当次命令与证据。
 
 ## 问题
 
@@ -41,7 +41,7 @@ identity 的 `public_auth.py` 校验 Key 的有效性与所属用户，并按 JW
 docker compose exec api uv run --group test pytest test/unit/routers/test_api_key_security.py test/unit/services/test_public_agents_api.py -q
 ```
 
-该命令在依赖同步阶段因容器内 `yuxi.egg-info` 无写权限失败，未进入 pytest。后续使用现有虚拟环境：
+该命令在依赖同步阶段因容器内 `pisuan.egg-info` 无写权限失败，未进入 pytest。后续使用现有虚拟环境：
 
 ```bash
 docker compose exec api uv run --no-sync pytest test/unit/routers/test_api_key_security.py test/unit/services/test_public_agents_api.py -q -p no:cacheprovider
@@ -57,7 +57,7 @@ docker compose exec api uv run --no-sync pytest test/integration/api/test_public
 直接运行结果为 24 passed、3 failed。两个测试进程 ORM 未注册 `AgentEnv`，通过 shipping 的模型注册入口预加载后重跑：
 
 ```bash
-docker compose exec api uv run --no-sync python -c 'from yuxi.bootstrap.models import load_models; load_models(); import pytest; raise SystemExit(pytest.main(["test/integration/api/test_public_end_user.py", "test/integration/api/test_public_agents_key_boundary.py", "test/integration/api/test_public_knowledge_key_boundary.py", "test/integration/api/test_apikey_router.py", "-q", "--tb=short", "-p", "no:cacheprovider"]))'
+docker compose exec api uv run --no-sync python -c 'from pisuan.bootstrap.models import load_models; load_models(); import pytest; raise SystemExit(pytest.main(["test/integration/api/test_public_end_user.py", "test/integration/api/test_public_agents_key_boundary.py", "test/integration/api/test_public_knowledge_key_boundary.py", "test/integration/api/test_apikey_router.py", "-q", "--tb=short", "-p", "no:cacheprovider"]))'
 ```
 
 结果为 26 passed、1 failed。剩余 `test_legacy_external_list_matches_public_v1` 仍期望旧知识库入口返回 200，实际为 404；相关路由未在本次变更中修改。Key 与 App/end_user 的身份、撤销、API 面限制和持久化测试通过。未执行真实模型或 worker E2E，本次未改变执行链路。
@@ -67,8 +67,8 @@ python3 scripts/verify_engineering_contracts.py
 python3 -m unittest scripts.test_verify_engineering_contracts
 pnpm --dir docs run build
 git diff --check
-uvx ruff check backend/yuxi/api/dependencies/auth.py backend/yuxi/api/routers/public_v1/agents/auth.py backend/yuxi/modules/agents/services/directory.py backend/yuxi/modules/identity/repositories/api_keys.py backend/yuxi/modules/identity/services/public_auth.py backend/test/unit/routers/test_api_key_security.py backend/test/unit/services/test_public_agents_api.py
-uvx ruff format --check backend/yuxi/api/dependencies/auth.py backend/yuxi/api/routers/public_v1/agents/auth.py backend/yuxi/modules/agents/services/directory.py backend/yuxi/modules/identity/repositories/api_keys.py backend/yuxi/modules/identity/services/public_auth.py backend/test/unit/routers/test_api_key_security.py backend/test/unit/services/test_public_agents_api.py
+uvx ruff check backend/pisuan/api/dependencies/auth.py backend/pisuan/api/routers/public_v1/agents/auth.py backend/pisuan/modules/agents/services/directory.py backend/pisuan/modules/identity/repositories/api_keys.py backend/pisuan/modules/identity/services/public_auth.py backend/test/unit/routers/test_api_key_security.py backend/test/unit/services/test_public_agents_api.py
+uvx ruff format --check backend/pisuan/api/dependencies/auth.py backend/pisuan/api/routers/public_v1/agents/auth.py backend/pisuan/modules/agents/services/directory.py backend/pisuan/modules/identity/repositories/api_keys.py backend/pisuan/modules/identity/services/public_auth.py backend/test/unit/routers/test_api_key_security.py backend/test/unit/services/test_public_agents_api.py
 ```
 
 工程契约、64 项契约 unit、文档链接与构建、补丁空白检查和本次 7 个 Python 文件的 Ruff 检查均通过。容器内未安装 Ruff，使用宿主的 `uvx ruff` 验证。独立 Review 未重复运行测试，其测试证据依据上述实际执行结果。

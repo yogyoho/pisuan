@@ -31,6 +31,6 @@ Owner：frontend/src/modules/workspace/ui/WorkspaceDirectoryDialog.vue
 - `docker compose exec -T frontend pnpm run lint:check`：通过。
 - `docker compose exec -T frontend pnpm run test:unit`：1043 tests passed；新增目录选择组件测试及相关测试随后单独运行，10 tests passed。
 - `docker compose exec -T frontend pnpm run build`：通过；构建报告已有的 CSS 和大文件分包警告。
-- `playwright-cli -s=yuxi-project-picker-test --raw run-code --filename=frontend/test/browser/projectDirectorySelection.js`：通过。真实 Vite 页面使用固定 API fixture，覆盖目录层级、隐藏目录、路径未命中、过期响应、失败重试、目录变更后的请求 ID、长名称、长列表中的选中、创建和重命名，并检查浅色、深色及 768/1024 像素布局。
+- `playwright-cli -s=pisuan-project-picker-test --raw run-code --filename=frontend/test/browser/projectDirectorySelection.js`：通过。真实 Vite 页面使用固定 API fixture，覆盖目录层级、隐藏目录、路径未命中、过期响应、失败重试、目录变更后的请求 ID、长名称、长列表中的选中、创建和重命名，并检查浅色、深色及 768/1024 像素布局。
 - `python3 scripts/ci/verify_engineering_contracts.py` 与 `python3 -m unittest scripts.ci.test_verify_engineering_contracts`：通过。
 - 真实账号下的项目及文件落盘链路：Not run；浏览器回归使用固定接口数据，不能证明服务端持久化。

@@ -5,17 +5,17 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import yuxi.bootstrap.worker as worker_bootstrap
-from yuxi.modules.system.services import options as option_values
+import pisuan.bootstrap.worker as worker_bootstrap
+from pisuan.modules.system.services import options as option_values
 
 
 @pytest.fixture(autouse=True)
 def api_key_derivation_secret(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("yuxi.modules.agents.runtime.sandbox.check_sandbox_provider", AsyncMock())
-    monkeypatch.setattr("yuxi.modules.knowledge.runtime.knowledge_base.initialize", AsyncMock())
-    monkeypatch.setattr("yuxi.infrastructure.neo4j.get_shared_neo4j_connection", lambda: None)
+    monkeypatch.setattr("pisuan.modules.agents.runtime.sandbox.check_sandbox_provider", AsyncMock())
+    monkeypatch.setattr("pisuan.modules.knowledge.runtime.knowledge_base.initialize", AsyncMock())
+    monkeypatch.setattr("pisuan.infrastructure.neo4j.get_shared_neo4j_connection", lambda: None)
     monkeypatch.setenv("JWT_SECRET_KEY", "test-jwt-secret-that-is-at-least-32-chars")
-    monkeypatch.setenv("YUXI_INSTANCE_ID", "worker-startup-test")
+    monkeypatch.setenv("PISUAN_INSTANCE_ID", "worker-startup-test")
     monkeypatch.setenv("API_KEY_DERIVATION_SECRET", "test-api-key-derivation-secret-32-chars")
 
 
@@ -148,8 +148,8 @@ async def test_worker_shutdown_closes_queue_clients_before_postgres(monkeypatch:
     async def fake_close_postgres():
         calls.append("postgres")
 
-    monkeypatch.setattr("yuxi.infrastructure.redis.queue.close_queue_clients", fake_close_queue_clients)
-    monkeypatch.setattr("yuxi.infrastructure.neo4j.close_shared_neo4j_connection", lambda: calls.append("neo4j"))
+    monkeypatch.setattr("pisuan.infrastructure.redis.queue.close_queue_clients", fake_close_queue_clients)
+    monkeypatch.setattr("pisuan.infrastructure.neo4j.close_shared_neo4j_connection", lambda: calls.append("neo4j"))
     monkeypatch.setattr(worker_bootstrap.pg_manager, "close", fake_close_postgres)
 
     await worker_bootstrap.shutdown({worker_bootstrap._RECONCILIATION_TASK_KEY: reconciliation_job})
@@ -163,7 +163,7 @@ async def test_worker_shutdown_closes_postgres_when_queue_close_fails(monkeypatc
     """队列清理失败仍释放数据库连接，记录故障并允许 ARQ 继续关闭消费池。"""
     failure = ConnectionError("queue close failed")
     postgres = AsyncMock()
-    monkeypatch.setattr("yuxi.infrastructure.redis.queue.close_queue_clients", AsyncMock(side_effect=failure))
+    monkeypatch.setattr("pisuan.infrastructure.redis.queue.close_queue_clients", AsyncMock(side_effect=failure))
     monkeypatch.setattr(worker_bootstrap.pg_manager, "close", postgres)
     errors = []
     monkeypatch.setattr(worker_bootstrap.logger, "error", errors.append)

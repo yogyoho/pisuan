@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 
-from yuxi.api.main import build_cors_options, parse_cors_origins
+from pisuan.api.main import build_cors_options, parse_cors_origins
 
 
 def _client_for_origins(origins: list[str]) -> TestClient:
@@ -29,15 +29,15 @@ def _preflight(client: TestClient, origin: str):
 
 
 def test_default_development_cors_origins(monkeypatch):
-    monkeypatch.delenv("YUXI_CORS_ORIGINS", raising=False)
-    monkeypatch.setenv("YUXI_ENV", "development")
+    monkeypatch.delenv("PISUAN_CORS_ORIGINS", raising=False)
+    monkeypatch.setenv("PISUAN_ENV", "development")
 
     assert parse_cors_origins() == ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
 def test_production_does_not_default_to_wildcard(monkeypatch):
-    monkeypatch.delenv("YUXI_CORS_ORIGINS", raising=False)
-    monkeypatch.setenv("YUXI_ENV", "production")
+    monkeypatch.delenv("PISUAN_CORS_ORIGINS", raising=False)
+    monkeypatch.setenv("PISUAN_ENV", "production")
 
     assert parse_cors_origins() == []
 

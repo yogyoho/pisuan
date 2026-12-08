@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from yuxi.modules.agents.runtime.context import BaseContext
-import yuxi.modules.agents.services.configuration as agent_config_service
+from pisuan.modules.agents.runtime.context import BaseContext
+import pisuan.modules.agents.services.configuration as agent_config_service
 
 pytestmark = pytest.mark.unit
 
@@ -144,8 +144,8 @@ def test_plugin_entry_cannot_be_selected_as_independent_skill(field):
 @pytest.mark.asyncio
 async def test_skill_options_exclude_plugin_entries(monkeypatch):
     """入口仍可管理，但不能由普通 Skill 选择器独立启用。"""
-    from yuxi.modules.agents.runtime.context import resolve_agent_resource_options
-    from yuxi.modules.extensions.skills.repository import SkillRepository
+    from pisuan.modules.agents.runtime.context import resolve_agent_resource_options
+    from pisuan.modules.extensions.skills.repository import SkillRepository
 
     monkeypatch.setattr(
         SkillRepository,

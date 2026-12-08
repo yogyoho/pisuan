@@ -36,12 +36,12 @@ Owner：frontend/src/modules/session/ui/SessionNavigation.vue
 实际执行：
 
 - `playwright-cli -s=session-sidebar --raw run-code --filename=frontend/test/browser/sessionSidebar.js`：Passed；截图覆盖浅色悬浮、固定、深色悬浮及 768px 边界。
-- `docker compose -p yuxi-container-e2e exec -T frontend pnpm run lint:check`：Passed。
-- `docker compose -p yuxi-container-e2e exec -T frontend pnpm run test:unit`：Passed，830 项。
-- `docker compose -p yuxi-container-e2e exec -T frontend pnpm run build`：Passed，保留既有大包警告。
+- `docker compose -p pisuan-container-e2e exec -T frontend pnpm run lint:check`：Passed。
+- `docker compose -p pisuan-container-e2e exec -T frontend pnpm run test:unit`：Passed，830 项。
+- `docker compose -p pisuan-container-e2e exec -T frontend pnpm run build`：Passed，保留既有大包警告。
 - `pnpm --dir docs run build`：Passed。
 - `python3 scripts/verify_engineering_contracts.py`、`python3 -m unittest scripts.test_verify_engineering_contracts`：Passed，后者 66 项。
-- `docker compose -p yuxi-container-e2e exec -T api uv run --no-sync --group test pytest test/unit -m 'not slow'`：3119 Passed、110 skipped，7 个 subtests Passed；跳过项不计为已验证。
+- `docker compose -p pisuan-container-e2e exec -T api uv run --no-sync --group test pytest test/unit -m 'not slow'`：3119 Passed、110 skipped，7 个 subtests Passed；跳过项不计为已验证。
 
 独立 Reviewer 在另一浏览器会话完整执行回归并检查截图。另在静止鼠标下连续折叠五次验证不误开，检查 Escape 后不重开，以及键盘打开后的焦点位置；逐帧采样确认卡片约 160ms 淡入位移、固定面板与对话正文约 200ms 同步过渡；独立浏览器从固定对话切到 Dashboard 后采样的 27 帧均从 x=52 开始，面板 DOM 数为 0。减少动态效果时侧栏、面板与对话正文过渡均为 0s。浏览器 fixture 不证明真实后端授权或会话执行；这两项不属于本次 UI 变更的验证范围。已有重命名弹窗取消后焦点返回 body 的行为未在本次修复，不声称弹窗焦点恢复已通过。
 

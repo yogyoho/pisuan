@@ -14,17 +14,17 @@ from fastapi import FastAPI
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-import yuxi.api.routers.knowledge.management as knowledge_router
-import yuxi.modules.knowledge.repositories.bases as knowledge_base_repository
-import yuxi.modules.knowledge.repositories.files as knowledge_file_repository
-from yuxi.infrastructure.redis import close_async_redis_client, get_async_redis_client
-from yuxi.modules.knowledge.models import KnowledgeBase, KnowledgeChunk, KnowledgeFile
-from yuxi.modules.knowledge.repositories.bases import KnowledgeBaseRepository
-from yuxi.modules.knowledge.repositories.files import KnowledgeFileRepository
-from yuxi.modules.knowledge.services import access as knowledge_access
-from yuxi.modules.knowledge.services import bases as knowledge_bases
-from yuxi.modules.knowledge.services import documents as knowledge_documents
-from yuxi.modules.knowledge.services import statistics
+import pisuan.api.routers.knowledge.management as knowledge_router
+import pisuan.modules.knowledge.repositories.bases as knowledge_base_repository
+import pisuan.modules.knowledge.repositories.files as knowledge_file_repository
+from pisuan.infrastructure.redis import close_async_redis_client, get_async_redis_client
+from pisuan.modules.knowledge.models import KnowledgeBase, KnowledgeChunk, KnowledgeFile
+from pisuan.modules.knowledge.repositories.bases import KnowledgeBaseRepository
+from pisuan.modules.knowledge.repositories.files import KnowledgeFileRepository
+from pisuan.modules.knowledge.services import access as knowledge_access
+from pisuan.modules.knowledge.services import bases as knowledge_bases
+from pisuan.modules.knowledge.services import documents as knowledge_documents
+from pisuan.modules.knowledge.services import statistics
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -68,7 +68,7 @@ async def stats_store(monkeypatch):
             )
         yield schema, sessions, redis
     finally:
-        await redis.delete(f"yuxi:kb_file_stats:{schema}", f"yuxi:knowledge_base:{schema}:lock")
+        await redis.delete(f"pisuan:kb_file_stats:{schema}", f"pisuan:knowledge_base:{schema}:lock")
         await close_async_redis_client()
         await engine.dispose()
         async with admin.begin() as connection:
@@ -83,7 +83,7 @@ async def test_operation_refresh_ignores_cached_stats(stats_store, tmp_path, fai
     cached = await KnowledgeFileRepository().get_kb_file_stats(kb_id)
     assert cached["pending_index_count"] == 1
     # 延长本测试缓存存活期，消除慢 CI 下自然过期导致的假通过。
-    await redis.expire(f"yuxi:kb_file_stats:{kb_id}", 300)
+    await redis.expire(f"pisuan:kb_file_stats:{kb_id}", 300)
 
     async def operation():
         """模拟已提交的文件索引结果。"""
@@ -157,7 +157,7 @@ async def test_knowledge_base_list_returns_fresh_persisted_stats(stats_store, tm
     kb_id, sessions, redis = stats_store
     cached = await KnowledgeFileRepository().get_kb_file_stats(kb_id)
     assert cached["pending_index_count"] == 1
-    await redis.expire(f"yuxi:kb_file_stats:{kb_id}", 300)
+    await redis.expire(f"pisuan:kb_file_stats:{kb_id}", 300)
 
     async def operation():
         """提交文件状态与统计，供实际聚合读取。"""
@@ -210,7 +210,7 @@ async def test_second_file_immediately_refreshes_detail_and_file_list_stats(stat
     """旧统计已经缓存时，第二个文件提交后的详情与列表仍读取两个文件。"""
     kb_id, sessions, redis = stats_store
     assert (await KnowledgeFileRepository().get_kb_file_stats(kb_id))["file_count"] == 1
-    await redis.set(f"yuxi:kb_file_stats:{kb_id}", '{"file_count":1,"row_count":1}', ex=300)
+    await redis.set(f"pisuan:kb_file_stats:{kb_id}", '{"file_count":1,"row_count":1}', ex=300)
 
     async def upload():
         """提交第二个文件的真实元数据，外部文件接收留在上传 E2E 验证。"""

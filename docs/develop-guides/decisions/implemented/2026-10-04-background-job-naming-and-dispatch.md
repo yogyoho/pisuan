@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：simplification
-Owner：backend/yuxi/modules/background_jobs/service.py
+Owner：backend/pisuan/modules/background_jobs/service.py
 
 ## 问题
 
@@ -33,7 +33,7 @@ HTTP 使用 /api/background-jobs，业务回执与资源执行关联使用 job_i
 | 提交端与执行端分离 | API 导入执行器或投递未提交作业 | dispatch、worker、领域 service | 独立 Review、unit、真实 worker 路径 | 回滚事务无可执行作业，首次发布失败保留 pending | 通过 |
 | 后台作业 UI 保留观察与取消语义 | 100% 被当成功、取消回执被当终态 | JobTracker、frontend | 真实 HTTP/PG、frontend gate 与浏览器 | 迟到更新不能覆盖终态 | 通过 |
 
-实际验证使用独立 Compose 项目 `yuxi-background-jobs` 与 fresh 数据目录，复用已有镜像并挂载当前源码；未删除其他环境的数据。Compose 命令使用本地镜像/网络覆盖文件。镜像的 PyMilvus 3.0.1 与仓库固定的 3.0.2 不符，检索 E2E 的首次执行因此失败；仅在隔离 API/worker 容器内安装仓库固定版本后重新验证。
+实际验证使用独立 Compose 项目 `pisuan-background-jobs` 与 fresh 数据目录，复用已有镜像并挂载当前源码；未删除其他环境的数据。Compose 命令使用本地镜像/网络覆盖文件。镜像的 PyMilvus 3.0.1 与仓库固定的 3.0.2 不符，检索 E2E 的首次执行因此失败；仅在隔离 API/worker 容器内安装仓库固定版本后重新验证。
 
 | 实际执行命令 | 结果 |
 | --- | --- |

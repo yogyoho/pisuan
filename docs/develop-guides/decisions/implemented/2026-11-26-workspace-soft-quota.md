@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/workspace/services/quota.py
+Owner：backend/pisuan/modules/workspace/services/quota.py
 
 ## 问题
 

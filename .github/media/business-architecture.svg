@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
-  <title id="title">Yuxi 企业智能体基座能力框架</title>
-  <desc id="desc">企业文档、模型和工具接入 Yuxi。团队配置并共享业务智能体，运行时按使用者权限检索知识、协作执行任务，在项目工作区交付成果。知识问答、研究分析和任务执行智能体共用运行时、知识服务和治理能力。</desc>
+  <title id="title">Pisuan 企业智能体基座能力框架</title>
+  <desc id="desc">企业文档、模型和工具接入 Pisuan。团队配置并共享业务智能体，运行时按使用者权限检索知识、协作执行任务，在项目工作区交付成果。知识问答、研究分析和任务执行智能体共用运行时、知识服务和治理能力。</desc>
   <rect width="1280" height="720" rx="16" fill="#FFFEFA"/>
   <g font-family="Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif" fill="#302E2A">
     <g aria-label="可构建的业务智能体示例">
@@ -29,7 +29,7 @@
     <g aria-label="企业智能体基座">
       <rect x="34" y="188" width="1212" height="368" rx="13" fill="#fff" stroke="#DAD7CF" stroke-width="2"/>
       <path d="M57 219v36" stroke="#e9b634" stroke-width="6"/>
-      <text x="74" y="251" font-size="36" font-weight="700">Yuxi 企业智能体基座</text>
+      <text x="74" y="251" font-size="36" font-weight="700">Pisuan 企业智能体基座</text>
       <text x="1216" y="246" text-anchor="end" font-size="20" fill="#59564F">Web 工作台　·　Agents API　·　定时任务</text>
 
       <rect x="56" y="283" width="306" height="159" rx="8" fill="#FFFDF8"/>

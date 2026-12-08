@@ -13,8 +13,8 @@ from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy import select, text
 
-import yuxi.modules.agents.services.checkpoint_state as svc
-from yuxi.modules.agents.models.sessions import Session
+import pisuan.modules.agents.services.checkpoint_state as svc
+from pisuan.modules.agents.models.sessions import Session
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -22,8 +22,8 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_man
 @pytest.fixture(autouse=True)
 async def _checkpoint_saver_manager():
     """读 checkpoint 需要全局 manager 与其 LangGraph 池；映射必须先加载，否则 mapper 配置失败。"""
-    from yuxi.infrastructure.postgres.manager import pg_manager
-    from yuxi.infrastructure.postgres.models import load_models
+    from pisuan.infrastructure.postgres.manager import pg_manager
+    from pisuan.infrastructure.postgres.models import load_models
 
     pg_manager.initialize()
     load_models()

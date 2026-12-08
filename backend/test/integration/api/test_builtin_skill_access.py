@@ -12,17 +12,17 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from test.integration.services.agent_run_test_helpers import create_agent_run
 from test.integration.support.module_audit import serve_http
 from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
-from yuxi.api.routers.extensions.skills import user_skills
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.migrations.schema import create_business_tables
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.runtime.context import BaseContext, refresh_agent_context_resources
-from yuxi.modules.extensions.skills.builtin.sync import init_builtin_skills
-from yuxi.modules.extensions.skills.models import Skill
-from yuxi.modules.extensions.skills.repository import SkillRepository
-from yuxi.modules.identity.models import Department, User
-from yuxi.modules.identity.permissions import ResourcePermission, resolve_skill_permission
-from yuxi.modules.identity.security import AuthUtils
+from pisuan.api.routers.extensions.skills import user_skills
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.migrations.schema import create_business_tables
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.runtime.context import BaseContext, refresh_agent_context_resources
+from pisuan.modules.extensions.skills.builtin.sync import init_builtin_skills
+from pisuan.modules.extensions.skills.models import Skill
+from pisuan.modules.extensions.skills.repository import SkillRepository
+from pisuan.modules.identity.models import Department, User
+from pisuan.modules.identity.permissions import ResourcePermission, resolve_skill_permission
+from pisuan.modules.identity.security import AuthUtils
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -37,13 +37,13 @@ BUILTIN_READ_SCOPE = {
 @pytest.fixture
 async def builtin_store(monkeypatch, tmp_path):
     """只写本例 Schema 和临时 Skill 目录，不使用运行服务的共享权限或用户。"""
-    monkeypatch.setenv("YUXI_SKILL_DATA_DIR", str(tmp_path / "skills"))
-    monkeypatch.setenv("YUXI_SKILL_PROJECTION_DIR", str(tmp_path / "projections"))
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path / "users"))
-    monkeypatch.setenv("YUXI_RUNTIME_DIR", str(tmp_path / "runtime"))
-    monkeypatch.setenv("YUXI_KNOWLEDGE_ENABLED", "true")
+    monkeypatch.setenv("PISUAN_SKILL_DATA_DIR", str(tmp_path / "skills"))
+    monkeypatch.setenv("PISUAN_SKILL_PROJECTION_DIR", str(tmp_path / "projections"))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path / "users"))
+    monkeypatch.setenv("PISUAN_RUNTIME_DIR", str(tmp_path / "runtime"))
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "true")
     monkeypatch.setenv("JWT_SECRET_KEY", uuid4().hex + uuid4().hex)
-    monkeypatch.setenv("YUXI_INSTANCE_ID", "pytest-builtin-access")
+    monkeypatch.setenv("PISUAN_INSTANCE_ID", "pytest-builtin-access")
     schema, admin, engine, manager = await create_isolated_manager("pytest_builtin_access")
     manager.AsyncSession = async_sessionmaker(engine, expire_on_commit=False)
     monkeypatch.setattr(pg_manager, "get_async_session_context", manager.get_async_session_context)

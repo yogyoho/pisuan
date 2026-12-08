@@ -1,4 +1,4 @@
-"""可选源码探针：真实 Yuxi Provider、aBridge Server 与设备产品入口。"""
+"""可选源码探针：真实 Pisuan Provider、aBridge Server 与设备产品入口。"""
 
 import asyncio
 import json
@@ -16,19 +16,19 @@ from sqlalchemy import select
 from websockets.sync.client import connect as connect_websocket
 
 from test.integration.services.test_oidc_provider import scenario as provider_scenario  # noqa: F401
-from yuxi.api.errors import domain_error_handler
-from yuxi.api.routers.extensions.devices import devices as device_router
-from yuxi.api.routers.system import system
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.modules.agents.models.sandbox import UserSandbox
-from yuxi.modules.extensions.mcp.models import MCPConnection, MCPServer
-from yuxi.modules.extensions.mcp.service import resolve_runtime_mcp_tools
-from yuxi.modules.extensions.plugins.abridge.options import abridge_options
-from yuxi.modules.extensions.plugins.abridge.service import personal_devices
-from yuxi.modules.identity.models import User
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.system.models import ConfigOption
-from yuxi.shared.errors import DomainError
+from pisuan.api.errors import domain_error_handler
+from pisuan.api.routers.extensions.devices import devices as device_router
+from pisuan.api.routers.system import system
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.modules.agents.models.sandbox import UserSandbox
+from pisuan.modules.extensions.mcp.models import MCPConnection, MCPServer
+from pisuan.modules.extensions.mcp.service import resolve_runtime_mcp_tools
+from pisuan.modules.extensions.plugins.abridge.options import abridge_options
+from pisuan.modules.extensions.plugins.abridge.service import personal_devices
+from pisuan.modules.identity.models import User
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.system.models import ConfigOption
+from pisuan.shared.errors import DomainError
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -37,7 +37,7 @@ pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_man
 async def bridge(provider_scenario, monkeypatch, tmp_path):  # noqa: F811
     """只启动指定开发源码，数据库、端口和管理员凭证均为测试自有。"""
     scenario = provider_scenario
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_CLIENT_ID", "abridge")
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_CLIENT_ID", "abridge")
     scenario["app"].add_exception_handler(DomainError, domain_error_handler)
     scenario["app"].include_router(device_router, prefix="/api")
     scenario["app"].include_router(system, prefix="/api")
@@ -49,13 +49,13 @@ async def bridge(provider_scenario, monkeypatch, tmp_path):  # noqa: F811
     sock.bind(("127.0.0.1", 0))
     origin = f"http://127.0.0.1:{sock.getsockname()[1]}"
     sock.close()
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_REDIRECT_URI", origin + "/api/auth/oidc/callback")
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_REDIRECT_URI", origin + "/api/auth/oidc/callback")
     monkeypatch.setenv("ABRIDGE_PUBLIC_ORIGIN", origin)
     environment = os.environ | {
         "ABRIDGE_ADMIN_TOKEN": "fixture-admin-token-" + "x" * 32,
         "ABRIDGE_OIDC_ISSUER_URL": scenario["origin"] + "/api/auth/provider",
         "ABRIDGE_OIDC_CLIENT_ID": "abridge",
-        "ABRIDGE_OIDC_CLIENT_SECRET": os.environ["YUXI_OIDC_PROVIDER_CLIENT_SECRET"],
+        "ABRIDGE_OIDC_CLIENT_SECRET": os.environ["PISUAN_OIDC_PROVIDER_CLIENT_SECRET"],
         "ABRIDGE_PUBLIC_ORIGIN": origin,
         "ABRIDGE_DELEGATION_ENABLED": "true",
         "ABRIDGE_MANAGED_BROWSER_ENABLED": "true",
@@ -227,7 +227,7 @@ async def test_real_login_personal_device_isolation_and_revocation(bridge):
 
 async def test_startup_removes_retired_admin_secret_before_options_are_served(bridge):
     """真实启动同步清理历史凭据，HTTP 与持久行都不再包含该字段。"""
-    from yuxi.bootstrap.options import ensure_options_in_db
+    from pisuan.bootstrap.options import ensure_options_in_db
 
     scenario = bridge["scenario"]
     async with scenario["db"]() as db:
@@ -264,7 +264,7 @@ async def test_startup_removes_retired_admin_secret_before_options_are_served(br
 
 
 async def test_personal_cube_connection_is_an_ordinary_device(bridge, monkeypatch):
-    """Yuxi 登记的设备由 aBridge 本人账号拥有，管理与运行读取同一普通授权。"""
+    """Pisuan 登记的设备由 aBridge 本人账号拥有，管理与运行读取同一普通授权。"""
     origin = bridge["origin"]
     scenario = bridge["scenario"]
     product = scenario["http"]
@@ -289,10 +289,10 @@ async def test_personal_cube_connection_is_an_ordinary_device(bridge, monkeypatc
             """旧版来宾状态与私有输入协议保持可用。"""
             assert (uid, generation) == ("stable-person", 1)
             if command == "/usr/bin/test":
-                assert user == "user" and arguments == ["-r", "/opt/yuxi-managed-browser/service-v2"] and stdin_data is None
+                assert user == "user" and arguments == ["-r", "/opt/pisuan-managed-browser/service-v2"] and stdin_data is None
                 return 0, b""
             assert command == "/usr/local/bin/python3" and user == "managed-browser"
-            assert arguments[:2] == ["-I", "/opt/yuxi-managed-browser/abridge-client-browser"]
+            assert arguments[:2] == ["-I", "/opt/pisuan-managed-browser/abridge-client-browser"]
             action, handoff = arguments[-1], stdin_data
             assert touch_idle == (action == "start")
             if action == "start":
@@ -355,7 +355,7 @@ async def test_personal_cube_connection_is_an_ordinary_device(bridge, monkeypatc
                 self.socket = None
 
     guest = CubeGuest()
-    monkeypatch.setattr("yuxi.modules.extensions.plugins.abridge.managed_browser.get_sandbox_provider", lambda: guest)
+    monkeypatch.setattr("pisuan.modules.extensions.plugins.abridge.managed_browser.get_sandbox_provider", lambda: guest)
     async with scenario["db"]() as db:
         await db.run_sync(lambda session: UserSandbox.__table__.create(session.connection()))
         db.add(

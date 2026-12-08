@@ -28,15 +28,15 @@ Owner：frontend/src/shared/lib/chatWidgets.js
 
 组件属于 Turn 的 result_run_id 指向的最终公开 Message，刷新由历史恢复。Skill 要求完成查询及工具调用后，在最终回复保留完整组件；不把过程图表移入最终答案，不从相邻 Run 或前端预置数据补结果。天气等时效请求必须实际取数；搜索失败可以沿既有只读网络查询和审批协议更换公开来源，全部渠道失败则说明缺失，不生成假天气。逐日极值优先使用 daily 字段，小时采样使用采样标签；日期、单位、来源 URL 与文字解释分别核对。
 
-浅色使用白色卡片、细边框和轻阴影，深色使用炭灰卡片、细边框，复用 Yuxi 语义颜色、字体和全局主题。公开示例页、示例数据与本次新增专项测试脚本不属于交付；使用入口为普通 Agent 对话，方法由[Skills 管理](../../../agents/skills-management.md#对话组件-skill)拥有。对话 HTML Preview 的移除由[对应决定](2026-10-12-remove-inline-html-preview.md)维护。
+浅色使用白色卡片、细边框和轻阴影，深色使用炭灰卡片、细边框，复用 Pisuan 语义颜色、字体和全局主题。公开示例页、示例数据与本次新增专项测试脚本不属于交付；使用入口为普通 Agent 对话，方法由[Skills 管理](../../../agents/skills-management.md#对话组件-skill)拥有。对话 HTML Preview 的移除由[对应决定](2026-10-12-remove-inline-html-preview.md)维护。
 
 ## 与 ChatKit 的差异
 
 参照官方 [Widgets](https://developers.openai.com/api/docs/guides/chatkit-widgets)、[Actions](https://developers.openai.com/api/docs/guides/chatkit-actions)、[Themes](https://developers.openai.com/api/docs/guides/chatkit-themes) 及其 Widget Builder。使用频率没有遥测，分类比较、时间趋势、图文和推荐选择按用户明确需求纳入基础能力。
 
-| 场景 | Yuxi 的对应能力与差异 |
+| 场景 | Pisuan 的对应能力与差异 |
 |---|---|
-| 摘要与推荐列表 | 布局、字号、标签、图标和整行键盘动作；沿用 Yuxi 色彩字体，不承诺像素级复制 |
+| 摘要与推荐列表 | 布局、字号、标签、图标和整行键盘动作；沿用 Pisuan 色彩字体，不承诺像素级复制 |
 | 图表 | bar/line、真实图例/悬停、响应式及双主题，补充数据表；area、堆叠、任意坐标和自定义颜色未实现 |
 | 图片 | HTTPS/同源src或沙盒path、alt、可选左下角caption、原始比例或显式cover/contain、图片组与加载状态；图片上传及任意尺寸协议未实现 |
 | 信息收集 | Form 支持文本、多行、单选、日期及 Button 提交，沿普通用户消息继续对话；完整服务端 action 未实现 |
@@ -53,7 +53,7 @@ Owner：frontend/src/shared/lib/chatWidgets.js
 
 ## 后果
 
-这是 Yuxi 的受限组件子集，完整 SDK 兼容、服务端动作、任意脚本、饼图和持久表单状态不在范围内。图表最多60条、3个系列、高度180–400px；图片拒绝危险协议、凭据URL和宿主路径；沙盒 path 与 URL src 二选一，文件授权由后端执行。动作不承担审批或权限，也不表达业务完成。外链图片依赖源站。
+这是 Pisuan 的受限组件子集，完整 SDK 兼容、服务端动作、任意脚本、饼图和持久表单状态不在范围内。图表最多60条、3个系列、高度180–400px；图片拒绝危险协议、凭据URL和宿主路径；沙盒 path 与 URL src 二选一，文件授权由后端执行。动作不承担审批或权限，也不表达业务完成。外链图片依赖源站。
 
 自然选择和合法输出由模型决定，DeepSeek 的渐进发现存在漏读与非法草案。渲染成功不证明图片被识别或数据真实；预加载条件下的成功结果不能作为当前按需发现的成功率。新增专项测试脚本按用户要求移除，留存的阶段实验只能作为历史证据，常规 unit 不覆盖其全部协议边界。
 

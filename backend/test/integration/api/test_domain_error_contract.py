@@ -8,16 +8,16 @@ import pytest_asyncio
 from sqlalchemy import select
 
 from test.integration.support.module_audit import serve_http
-from yuxi.api.dependencies.auth import get_required_user
-from yuxi.api.dependencies.knowledge import require_knowledge_base_manage, require_knowledge_base_read
-from yuxi.api.main import app
-from yuxi.api.routers.knowledge import management as knowledge_routes
-from yuxi.api.routers.public_v1.agents import turns as query_routes
-from yuxi.api.routers.public_v1.agents.auth import require_public_context
-from yuxi.modules.agents.models.inputs import AgentInput, AgentInputReceipt
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.models.turns import AgentTurn
-from yuxi.shared.errors import (
+from pisuan.api.dependencies.auth import get_required_user
+from pisuan.api.dependencies.knowledge import require_knowledge_base_manage, require_knowledge_base_read
+from pisuan.api.main import app
+from pisuan.api.routers.knowledge import management as knowledge_routes
+from pisuan.api.routers.public_v1.agents import turns as query_routes
+from pisuan.api.routers.public_v1.agents.auth import require_public_context
+from pisuan.modules.agents.models.inputs import AgentInput, AgentInputReceipt
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.models.turns import AgentTurn
+from pisuan.shared.errors import (
     ContentTooLargeError,
     InvalidInputError,
     InvalidOperationError,
@@ -102,7 +102,7 @@ async def test_http_idempotency_conflict_preserves_one_input_and_receipt(domain_
             {
                 "type": "agent.session.input.message",
                 "input": [{"role": "user", "content": [{"type": "input_text", "text": "original"}]}],
-                "yuxi": {"mode": "follow_up"},
+                "pisuan": {"mode": "follow_up"},
             }
         ]
     }

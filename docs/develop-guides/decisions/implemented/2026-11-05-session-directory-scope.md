@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/services/cooperation.py
+Owner：backend/pisuan/modules/agents/services/cooperation.py
 
 ## 问题
 
@@ -48,7 +48,7 @@ Agent 查询会话时一次获得当前用户的全部历史及面板内部状�
 - `docker compose exec -T api uv run --no-sync --group test pytest test/integration/services/test_session_cooperation.py -q -p no:cacheprovider`：92 项通过。
 - `docker compose exec -T api uv run --no-sync --group test pytest test/unit -m "not slow" -q --tb=short`：3618 项通过、127 项跳过；宿主补跑 `uv run --project backend --no-sync --group test pytest backend/test/unit/config -q --tb=short`，209 项通过。容器中的跳过不作为对应配置契约通过的证据。
 - `docker compose exec -T frontend pnpm run lint:check`、`docker compose exec -T frontend pnpm run test:unit`、`docker compose exec -T frontend pnpm run build`：均通过。
-- 后端 `uv run --no-sync ruff check yuxi`、`uv run --no-sync ruff format yuxi --check`、`uv run --no-sync ruff check --select I yuxi`，以及工程契约检查、56 项 verifier 回归、文档构建与 `git diff --check`：通过。
+- 后端 `uv run --no-sync ruff check pisuan`、`uv run --no-sync ruff format pisuan --check`、`uv run --no-sync ruff check --select I pisuan`，以及工程契约检查、56 项 verifier 回归、文档构建与 `git diff --check`：通过。
 
 真实 Vite 页面执行 `frontend/test/browser/toolRendering.js` 与 `cooperationEvents.js`，核对 21 种工具摘要、本项目与历史查询、其他协作操作和来源导航。浅深主题以及 1440、1024、768px 均通过。每种主题和宽度下，单独入口的 4 行和真实工具分组的 3 行会话摘要，与“查看智能体”的计算颜色、字体、行高及间距一致；加载和失败使用通用状态图标。浏览器使用合成工具回执及确定性 HTTP fixture，只证明 DOM、样式与导航。
 

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/documents/options.py
+Owner：backend/pisuan/modules/documents/options.py
 
 ## 问题
 
@@ -46,6 +46,6 @@ OCR 表单的空白凭据表示保留，纯空格也不提交；明确清除操�
 - `uv run --no-sync --group test pytest test/integration/api/test_system_router_api.py -k mineru_defaults -q -p no:cacheprovider`：2 passed，独立回读 PG；清理恢复 value、updated_by、updated_at。
 - `pnpm run lint:check`、`pnpm run test:unit`、`pnpm run build`：通过，前端 809 tests passed。纯空格回归先证明请求仍包含空白 Key 而失败，修正过滤后相关 2 tests passed。
 - `playwright-cli run-code --filename=frontend/test/browser/mineruOfficialOptions.js`：真实页面验证通过，检查请求省略空白 Key、数据库凭据来源保持、刷新模型、显式清除及截图。
-- 后端 `uv run ruff check yuxi`、`uv run ruff format yuxi --check`、`uv run ruff check --select I yuxi`：通过；工程契约及 66 个验证器单测通过。
+- 后端 `uv run ruff check pisuan`、`uv run ruff format pisuan --check`、`uv run ruff check --select I pisuan`：通过；工程契约及 66 个验证器单测通过。
 
 真实官方云解析探针为 Not run：协议验证不提交文件到外部服务，也不消耗云端额度，不能据此声称模型质量与性能已校准。

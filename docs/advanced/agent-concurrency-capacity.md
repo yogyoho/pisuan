@@ -78,7 +78,7 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --force-rec
 curl --fail http://localhost/api/system/ready
 ```
 
-就绪地址使用 Web 入口，默认 80 端口；修改 `YUXI_FRONTEND_PORT` 后使用对应端口。
+就绪地址使用 Web 入口，默认 80 端口；修改 `PISUAN_FRONTEND_PORT` 后使用对应端口。
 
 随后从小档位渐进到目标并发。以下示例使用开发环境入口；生产环境把 `--base-url` 改为 Web 入口（默认 `http://localhost`）：
 
@@ -93,4 +93,4 @@ python -m backend.test.performance load \
 
 通过条件包括 Input/Turn/Run 因果标识一致、SSE 工具生命周期完整、PostgreSQL 权威终态正确、readiness 最终恢复，以及 Run 租约和命令句柄完成清理。Cube 用户 VM 按空闲策略保留并休眠，不要求容器或网络归零。`--collect-local-resources` 只采样当前 Compose 与本机资源，远端 Cube 节点需要单独采样。脚本退出码或 HTTP 200 只作为辅助信号，协议、凭据和输出边界见[性能与容量测试](../develop-guides/testing-guidelines.md#性能评测)。
 
-配置由[开发 Compose](https://github.com/xerrors/Yuxi/blob/main/docker-compose.yml)与[生产 Compose](https://github.com/xerrors/Yuxi/blob/main/docker-compose.prod.yml)拥有。连接池实现见 [PostgresManager](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/infrastructure/postgres/manager.py)，协作限额见 [CooperationRepository](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/repositories/cooperation.py)，节点模板规格见[模板构建脚本](https://github.com/xerrors/Yuxi/blob/main/docker/cube/build-template.sh)。
+配置由[开发 Compose](https://github.com/xerrors/Yuxi/blob/main/docker-compose.yml)与[生产 Compose](https://github.com/xerrors/Yuxi/blob/main/docker-compose.prod.yml)拥有。连接池实现见 [PostgresManager](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/infrastructure/postgres/manager.py)，协作限额见 [CooperationRepository](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/repositories/cooperation.py)，节点模板规格见[模板构建脚本](https://github.com/xerrors/Yuxi/blob/main/docker/cube/build-template.sh)。

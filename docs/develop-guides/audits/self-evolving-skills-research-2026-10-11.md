@@ -1,8 +1,8 @@
-# 自进化 Skill 的反馈来源与 Yuxi 接入调研
+# 自进化 Skill 的反馈来源与 Pisuan 接入调研
 
-面向 Yuxi 维护者，回答四个问题：从什么证据学习、怎样把经验改成 Skill、怎样提交包含脚本的完整包、什么时候让新内容生效。阅读前提是了解 Agent 专属 Skill、Project Workdir 与 Turn/Run。本记录是架构调研，建议尚未构成实现决定。不修改业务或数据库，也不修改运行中的 Skill。
+面向 Pisuan 维护者，回答四个问题：从什么证据学习、怎样把经验改成 Skill、怎样提交包含脚本的完整包、什么时候让新内容生效。阅读前提是了解 Agent 专属 Skill、Project Workdir 与 Turn/Run。本记录是架构调研，建议尚未构成实现决定。不修改业务或数据库，也不修改运行中的 Skill。
 
-调研日期为 2026-10-11，Yuxi 源码基线为 `b642f0ab`。外部资料使用官方文档和公开源码，也使用原始论文。源码检查记作 `Inspected`，方案推断记作 `Inferred`，未执行的系统实验记作 `Not run`。文中 Hermes 指 Nous Research 的 Hermes Agent。“自进化落在 Skill”解释为更新操作指南及其脚本，也更新参考资料和模板，模型权重保持不变。
+调研日期为 2026-10-11，Pisuan 源码基线为 `b642f0ab`。外部资料使用官方文档和公开源码，也使用原始论文。源码检查记作 `Inspected`，方案推断记作 `Inferred`，未执行的系统实验记作 `Not run`。文中 Hermes 指 Nous Research 的 Hermes Agent。“自进化落在 Skill”解释为更新操作指南及其脚本，也更新参考资料和模板，模型权重保持不变。
 
 ## 推荐的最小闭环
 
@@ -30,26 +30,26 @@
 
 ## 外部方案有哪些可借鉴的部分
 
-| 方案 | 学习来源与更新对象 | 对 Yuxi 最有用的部分 | 效果证据的边界 |
+| 方案 | 学习来源与更新对象 | 对 Pisuan 最有用的部分 | 效果证据的边界 |
 | --- | --- | --- | --- |
 | Hermes Agent 主产品 | 对话、用户纠正、工具执行经验；更新 Skill 正文及辅助文件 | 任务结果交付后复盘、手动复盘入口、文件包维护 | 源码证明有更新机制，未证明每次修改都提高任务成功率 |
 | ACE | 执行反馈与反思；增量修改操作手册 | 小补丁合并，保留有效旧经验，减少整篇重写造成的遗忘 | 作者基准实验；反馈不可靠时也会污染经验 |
 | GEPA | 可重放任务、执行轨迹、分数与文字诊断；搜索候选文本参数 | 有稳定任务集后，用新旧对照挑选候选 | 依赖 evaluator、搜索预算和正确接线；不是即装即用的在线学习 |
 | Voyager | 自主课程、环境反馈、执行错误与检查；形成可执行代码技能 | 脚本先执行和修复，再进入复用库 | 原始实验在 Minecraft；业务环境的验收与副作用隔离需要另做 |
 
-ACE 的可借鉴点是局部更新过程，无需引入它的完整条目管理机制。GEPA 更适合第二阶段离线优化重复任务。Voyager 直接说明“技能可以是可执行程序”。标准 Agent Skills 也明确包含 `scripts/`、`references/` 和 `assets/`。把 Yuxi 的进化对象定义为完整文件包有现成依据。来源：[ACE 原始论文](https://arxiv.org/abs/2510.04618)、[GEPA 原始论文](https://arxiv.org/abs/2507.19457)、[GEPA 官方实现](https://github.com/gepa-ai/gepa)、[Voyager 原始项目](https://voyager.minedojo.org/)与 [Agent Skills 规范](https://agentskills.io/specification)。这里的适用性判断为 `Inferred`，没有在 Yuxi 上复现实验。
+ACE 的可借鉴点是局部更新过程，无需引入它的完整条目管理机制。GEPA 更适合第二阶段离线优化重复任务。Voyager 直接说明“技能可以是可执行程序”。标准 Agent Skills 也明确包含 `scripts/`、`references/` 和 `assets/`。把 Pisuan 的进化对象定义为完整文件包有现成依据。来源：[ACE 原始论文](https://arxiv.org/abs/2510.04618)、[GEPA 原始论文](https://arxiv.org/abs/2507.19457)、[GEPA 官方实现](https://github.com/gepa-ai/gepa)、[Voyager 原始项目](https://voyager.minedojo.org/)与 [Agent Skills 规范](https://agentskills.io/specification)。这里的适用性判断为 `Inferred`，没有在 Pisuan 上复现实验。
 
 Hermes 主产品源码固定核对到 `f86276d2ebcccf0530873c11e2965c3f1cbd5a31`。其后台 reviewer 读取已完成对话，从用户纠正和失败后修复中提炼经验，也从可复用方法中提炼。前台也能直接调用 `skill_manage`，用户可用 `/refine` 主动复盘。自动后台复盘要等最终回复交付，并且当时非中断、计数阈值已经满足，才启动。默认 Skill 阈值为 10 个工具循环迭代，可跨 turn 累积，memory 阈值为 10 个用户 turn，不能理解成每个回合必改一次。来源：[background_review.py](https://github.com/NousResearch/hermes-agent/blob/f86276d2ebcccf0530873c11e2965c3f1cbd5a31/agent/background_review.py)、[turn_finalizer.py](https://github.com/NousResearch/hermes-agent/blob/f86276d2ebcccf0530873c11e2965c3f1cbd5a31/agent/turn_finalizer.py) 和 [agent_init.py](https://github.com/NousResearch/hermes-agent/blob/f86276d2ebcccf0530873c11e2965c3f1cbd5a31/agent/agent_init.py)。
 
 Hermes 已支持 supporting files 的创建和补丁，也支持删除。这些操作包括 scripts。当前批处理实现有单 Skill 锁与失败回滚。启用 `skills.write_approval` 后可暂存修改并查看 diff，也可批准或拒绝。另有变更 ledger、内容 blob 和 curator rollback。因此，“只能改 Markdown”“没有审批和回滚”都不符合当前实现。来源：[skill_manager_tool.py](https://github.com/NousResearch/hermes-agent/blob/f86276d2ebcccf0530873c11e2965c3f1cbd5a31/tools/skill_manager_tool.py)、[skill_manager_batch.py](https://github.com/NousResearch/hermes-agent/blob/f86276d2ebcccf0530873c11e2965c3f1cbd5a31/tools/skill_manager_batch.py)、[Skills 文档](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills/)、[Curator 文档](https://hermes-agent.nousresearch.com/docs/user-guide/features/curator)与 [skill_ledger.py](https://github.com/NousResearch/hermes-agent/blob/f86276d2ebcccf0530873c11e2965c3f1cbd5a31/tools/skill_ledger.py)。
 
-Hermes 最值得注意的缺口是默认后台 reviewer 可以通过 Skill 管理工具写脚本，却默认没有 terminal 执行权限。更新链路没有强制的业务回归门禁。其提示词也鼓励频繁沉淀更新，尽管允许无内容可保存。普通变更的 ledger 记录失败不会阻止文件修改。这些源码事实意味着 Yuxi 需要额外提供候选验证和正常的 no-op 出口，也要提供与发布结果绑定的证据记录。不能把 Hermes 写入成功当成改进已验证。该结论来自上述 background review 与 ledger 源码，未通过运行 Hermes 验证实际发生率。
+Hermes 最值得注意的缺口是默认后台 reviewer 可以通过 Skill 管理工具写脚本，却默认没有 terminal 执行权限。更新链路没有强制的业务回归门禁。其提示词也鼓励频繁沉淀更新，尽管允许无内容可保存。普通变更的 ledger 记录失败不会阻止文件修改。这些源码事实意味着 Pisuan 需要额外提供候选验证和正常的 no-op 出口，也要提供与发布结果绑定的证据记录。不能把 Hermes 写入成功当成改进已验证。该结论来自上述 background review 与 ledger 源码，未通过运行 Hermes 验证实际发生率。
 
 另一个官方仓库 [hermes-agent-self-evolution](https://github.com/NousResearch/hermes-agent-self-evolution) 是独立实验项目。调研时 README 只将第一阶段 SKILL.md 优化标为已实现，工具代码和连续循环仍列在计划中。入口使用的 [fitness](https://github.com/NousResearch/hermes-agent-self-evolution/blob/main/evolution/core/fitness.py) 包含基于预期文字与输出词重合的评分。它不足以证明脚本业务效果。应分别评价主产品复盘与这个实验优化器，不把 roadmap 当成已交付能力。
 
-2026-07-31 提交的预印本《Rethinking Self-Evolving Agent Skills》提供了更谨慎的多轮证据。在 14 组模型与任务设置中，388 个候选只有 55 个形成字节不同且验证更优的新最佳。选中的 11 个进化版本都来自包含失败轨迹的条件，其中 9 个提高测试表现。它支持的方向包括保留失败信息，也包括验证筛选，并允许不更新，但不能推出所有业务里失败样本一定最好。该研究没有证明 Yuxi 的收益。来源：[论文摘要与版本日期](https://arxiv.org/abs/2608.02636)、[实验方法与局限](https://arxiv.org/html/2608.02636v1)。
+2026-07-31 提交的预印本《Rethinking Self-Evolving Agent Skills》提供了更谨慎的多轮证据。在 14 组模型与任务设置中，388 个候选只有 55 个形成字节不同且验证更优的新最佳。选中的 11 个进化版本都来自包含失败轨迹的条件，其中 9 个提高测试表现。它支持的方向包括保留失败信息，也包括验证筛选，并允许不更新，但不能推出所有业务里失败样本一定最好。该研究没有证明 Pisuan 的收益。来源：[论文摘要与版本日期](https://arxiv.org/abs/2608.02636)、[实验方法与局限](https://arxiv.org/html/2608.02636v1)。
 
-## Yuxi 已有的基础与实际缺口
+## Pisuan 已有的基础与实际缺口
 
 以下是源码检查结果，均为 `Inspected`，不代表本次运行了对应服务或测试。
 
@@ -66,9 +66,9 @@ Hermes 最值得注意的缺口是默认后台 reviewer 可以通过 Skill 管�
 | 用户反馈 | 聊天点赞/点踩只显示“反馈功能开发中”，没有反馈持久化链路 | 第一阶段可直接使用用户明确纠正的消息；结构化反馈需要另补 |
 | 轨迹 | Message/ToolCall、Turn/Run 和运行 manifest 已持久化 | 需要授权后的证据读取与关联入口，无需先建设另一套轨迹数据库 |
 
-绑定、授权与创建的源码 Owner 为 [models.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/models.py)、[bound.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/bound.py)、[shared.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/shared.py) 和 [Agent definitions](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/services/definitions.py)。包提交与历史见 [content.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/content.py)、[versions.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/versions.py) 和 [HTTP 契约](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/api/routers/extensions/skills.py)。
+绑定、授权与创建的源码 Owner 为 [models.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/models.py)、[bound.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/bound.py)、[shared.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/shared.py) 和 [Agent definitions](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/services/definitions.py)。包提交与历史见 [content.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/content.py)、[versions.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/versions.py) 和 [HTTP 契约](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/api/routers/extensions/skills.py)。
 
-运行与文件边界见 [runtime.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/runtime.py)、[authorization.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/middlewares/authorization.py)、[projection.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/projection.py)、[preparation.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/services/preparation.py) 和 [provisioner 只读挂载](https://github.com/xerrors/Yuxi/blob/main/docker/sandbox_provisioner/app.py)。个人安装见 [install_skill.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/tools/builtin/install_skill.py)，消息轨迹见 [messages.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/models/messages.py) 和 [message_recorder.py](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/services/message_recorder.py)，反馈状态见 [RefsComponent.vue](https://github.com/xerrors/Yuxi/blob/main/frontend/src/modules/session/ui/RefsComponent.vue) 与[移除消息反馈决定](../decisions/implemented/2026-09-30-remove-message-feedback.md)。
+运行与文件边界见 [runtime.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/runtime.py)、[authorization.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/middlewares/authorization.py)、[projection.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/projection.py)、[preparation.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/services/preparation.py) 和 [provisioner 只读挂载](https://github.com/xerrors/Yuxi/blob/main/docker/sandbox_provisioner/app.py)。个人安装见 [install_skill.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/tools/builtin/install_skill.py)，消息轨迹见 [messages.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/models/messages.py) 和 [message_recorder.py](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/services/message_recorder.py)，反馈状态见 [RefsComponent.vue](https://github.com/xerrors/Yuxi/blob/main/frontend/src/modules/session/ui/RefsComponent.vue) 与[移除消息反馈决定](../decisions/implemented/2026-09-30-remove-message-feedback.md)。
 
 需要区分两个“内置”：随产品发布的 `source_type=builtin` Skill 禁止直接修改文件；内置 Agent 自己绑定的专属 Skill 使用同一可编辑绑定机制。自进化的目标是后者或用户创建 Agent 的专属 Skill。已有完整包提交与运行取舍分别由[内容提交决定](../decisions/implemented/2026-10-05-skill-content-commit.md)和[专属 Skill 决定](../decisions/implemented/2026-10-03-agent-bound-skill.md)解释。
 

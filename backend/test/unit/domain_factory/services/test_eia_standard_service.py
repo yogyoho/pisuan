@@ -13,8 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from yuxi.modules.domain_factory.services import eia_standard_service
-from yuxi.modules.domain_factory.services.eia_standard_service import _norm_std, _validate_limit_rows, _validate_review
+from pisuan.modules.domain_factory.services import eia_standard_service
+from pisuan.modules.domain_factory.services.eia_standard_service import _norm_std, _validate_limit_rows, _validate_review
 
 
 def test_validate_review_accepts_confirm():

@@ -7,13 +7,13 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
-import yuxi.api.routers.extensions.skills as skill_router
-import yuxi.api.routers.knowledge.management as knowledge_router
+import pisuan.api.routers.extensions.skills as skill_router
+import pisuan.api.routers.knowledge.management as knowledge_router
 from test.integration.support.module_audit import isolated_audit_store, serve_http
-from yuxi.modules.extensions.skills.models import Skill
-from yuxi.modules.identity.models import User
-from yuxi.modules.knowledge.models import KnowledgeBase
-from yuxi.modules.knowledge.repositories.bases import KnowledgeBaseRepository
+from pisuan.modules.extensions.skills.models import Skill
+from pisuan.modules.identity.models import User
+from pisuan.modules.knowledge.models import KnowledgeBase
+from pisuan.modules.knowledge.repositories.bases import KnowledgeBaseRepository
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

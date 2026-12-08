@@ -2,7 +2,7 @@
 
 状态：archived
 类型：feature
-Owner：backend/yuxi/modules/workspace/paths.py
+Owner：backend/pisuan/modules/workspace/paths.py
 
 ## 问题
 

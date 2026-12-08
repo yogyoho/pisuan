@@ -7,7 +7,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "pg-idle-in-transaction-diagnose.sh"
 PASSWORD = "fixture-only-do-not-print"
-INTERNAL = f"postgresql+asyncpg://postgres:{PASSWORD}@postgres:5432/yuxi"
+INTERNAL = f"postgresql+asyncpg://postgres:{PASSWORD}@postgres:5432/pisuan"
 SINGLE_PROJECT = "db local postgres\napi local api\nworker local worker"
 
 # Docker 替身执行真实容器内检查代码，只替换容器环境、DNS 和 psql。
@@ -33,7 +33,7 @@ elif args[0] == "inspect":
 elif args[0] == "exec":
     cid, command, *values = args[1:]
     if command == "printenv":
-        print({"POSTGRES_USER": "postgres", "POSTGRES_DB": "yuxi"}[values[0]])
+        print({"POSTGRES_USER": "postgres", "POSTGRES_DB": "pisuan"}[values[0]])
     elif command == "python3":
         settings = json.loads(os.environ["APP_SETTINGS"]).get(cid)
         os.environ.pop("POSTGRES_URL", None)
@@ -135,7 +135,7 @@ class PgIdleDiagnoseTests(unittest.TestCase):
         settings_by_case = [
             (INTERNAL.replace("@postgres:", "@external.example:"), ["172.18.0.2"]),
             (INTERNAL.replace(":5432/", ":6543/"), ["172.18.0.2"]),
-            (INTERNAL.replace("/yuxi", "/otherdb"), ["172.18.0.2"]),
+            (INTERNAL.replace("/pisuan", "/otherdb"), ["172.18.0.2"]),
             (INTERNAL + "?host=external.example", ["172.18.0.2"]),
             (None, ["172.18.0.2"]),
             (INTERNAL, ["172.18.0.8"]),

@@ -1,12 +1,12 @@
-![语析 Yuxi 企业智能体平台](.github/media/hero.svg)
+![语析 Pisuan 企业智能体平台](.github/media/hero.svg)
 
-**Yuxi 是可私有部署的企业智能体基座。** 团队可以把内部资料、常用工具和工作方法配置成专用智能体，由管理员共享给相应的成员或部门。成员使用同一个智能体，各自按权限查资料、核对出处，也可以把调研或分析任务交给它，在项目工作区取回报告、图表和文件。
+**Pisuan 是可私有部署的企业智能体基座。** 团队可以把内部资料、常用工具和工作方法配置成专用智能体，由管理员共享给相应的成员或部门。成员使用同一个智能体，各自按权限查资料、核对出处，也可以把调研或分析任务交给它，在项目工作区取回报告、图表和文件。
 
 <a href=".github/media/community-qr.png"><img align="left" width="104" src=".github/media/community-qr.png" alt="扫码加入微信交流" /></a>
 
 **[看演示视频](https://www.bilibili.com/video/BV1erE26iEgv/) · [本地快速启动](#快速启动)** · [项目文档](https://xerrors.github.io/Yuxi/) · [English](README.en.md)
 
-<a href="https://trendshift.io/repositories/24335"><img src="https://trendshift.io/api/badge/repositories/24335" alt="Yuxi on Trendshift" width="170" /></a>
+<a href="https://trendshift.io/repositories/24335"><img src="https://trendshift.io/api/badge/repositories/24335" alt="Pisuan on Trendshift" width="170" /></a>
 
 <br clear="left" />
 
@@ -14,7 +14,7 @@
 
 *食品安全合规分析完成后，成员可以在对话中阅读结论，也可以打开右侧的 Markdown 报告和 HTML 合规矩阵。* [查看更多功能截图](#能力展示)
 
-## Yuxi 能做什么
+## Pisuan 能做什么
 
 - **用企业知识回答问题。** 把制度、产品手册或项目资料建成知识库。成员提问后，可以从引用回到原文核对依据。外部助手也能通过知识库 MCP 在授权范围内检索资料。
 - **把多步任务交付成文件。** 智能体可以将任务分给子智能体，调用工具，在隔离沙盒中执行命令。成员可以参与审批，在项目工作区预览、下载或继续使用生成的文件。
@@ -22,12 +22,12 @@
 
 ## 系统架构
 
-[![Yuxi 系统架构图](.github/media/architecture.svg)](.github/media/architecture.svg)
+[![Pisuan 系统架构图](.github/media/architecture.svg)](.github/media/architecture.svg)
 
 <details>
 <summary>展开精简版：业务应用与基座能力</summary>
 
-![Yuxi 企业智能体基座框架：业务应用、智能体构建与运行、企业知识服务、治理和资源接入](.github/media/business-architecture.svg)
+![Pisuan 企业智能体基座框架：业务应用、智能体构建与运行、企业知识服务、治理和资源接入](.github/media/business-architecture.svg)
 
 </details>
 
@@ -37,7 +37,7 @@
 
 ```bash
 git clone --branch v0.8.0 --depth 1 https://github.com/xerrors/Yuxi.git
-cd Yuxi
+cd Pisuan
 ./scripts/init.sh
 docker compose --profile container up --build -d
 ```
@@ -242,7 +242,7 @@ Windows PowerShell 用户将 `./scripts/init.sh` 换成 `.\scripts\init.ps1`。
 
 Yuxi 本体采用 MIT License，详见 [LICENSE](LICENSE)。Docker Compose 引入的第三方组件遵循各自的许可证；再分发和商业部署前，请按实际镜像版本核对上游许可和源码义务，相关边界见[生产部署指南](docs/advanced/deployment.md)。
 
-Yuxi 的实现和文档参考了以下优秀的开源项目：
+Pisuan 的实现和文档参考了以下优秀的开源项目：
 
 - [LightRAG](https://github.com/HKUDS/LightRAG)：早期图谱构建和检索思路；
 - [DeepAgents](https://github.com/langchain-ai/deepagents)：深度智能体框架；
@@ -253,7 +253,7 @@ Yuxi 的实现和文档参考了以下优秀的开源项目：
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=xerrors%2Fyuxi&type=date&legend=bottom-right">
+<a href="https://www.star-history.com/?repos=xerrors%2Fpisuan&type=date&legend=bottom-right">
  <picture>
    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=xerrors/yuxi&type=date&theme=dark&legend=top-left" />
    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=xerrors/yuxi&type=date&legend=top-left" />

@@ -22,7 +22,7 @@ def patch_visible_knowledge_bases(monkeypatch, world=None):
         selected = None if selection == "all" else set(selection or [])
         return [dict(kb) for kb in summaries if selected is None or kb["kb_id"] in selected]
 
-    monkeypatch.setattr("yuxi.modules.knowledge.services.access.visible_knowledge_bases", fake)
+    monkeypatch.setattr("pisuan.modules.knowledge.services.access.visible_knowledge_bases", fake)
     return calls
 
 

@@ -119,7 +119,7 @@ async originalPage => {
         await host.locator('.mention-item').filter({ hasText: '设备操作' }).waitFor()
         const overflow = await host.evaluate(node => node.scrollWidth > node.clientWidth || [...node.querySelectorAll('.input-box, .mention-popup, .tool-call-display')].some(item => item.scrollWidth > item.clientWidth + 1))
         if (overflow) throw new Error(`插件示例横向溢出：${dark}/${width}`)
-        const path = `/tmp/yuxi-plugin-mentions-${dark ? 'dark' : 'light'}-${width}.png`
+        const path = `/tmp/pisuan-plugin-mentions-${dark ? 'dark' : 'light'}-${width}.png`
         await host.screenshot({ path })
         evidence.push({ dark, width, screenshot: path, overflow: false })
       }

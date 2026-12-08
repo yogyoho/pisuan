@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/workspace/services/bindings.py
+Owner：backend/pisuan/modules/workspace/services/bindings.py
 
 ## 问题
 

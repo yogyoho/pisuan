@@ -1,6 +1,6 @@
 # 上下文压缩机制
 
-长对话和大段工具结果会占用模型上下文。Yuxi 使用一个压力阈值控制自动压缩。请求达到阈值后先确定性压缩大工具结果，重新计量后仍达到同一阈值才调用摘要模型。配置入口见[智能体配置](../agents/agents-config.md)，中间件顺序见[中间件](../agents/middleware.md)。
+长对话和大段工具结果会占用模型上下文。Pisuan 使用一个压力阈值控制自动压缩。请求达到阈值后先确定性压缩大工具结果，重新计量后仍达到同一阈值才调用摘要模型。配置入口见[智能体配置](../agents/agents-config.md)，中间件顺序见[中间件](../agents/middleware.md)。
 
 ## 先记住三件事
 
@@ -26,7 +26,7 @@ flowchart TD
     ModelSummary -- "成功" --> State["提交摘要 checkpoint 更新"]
 ```
 
-入口阈值没有达到时，Yuxi 直接调用主模型。请求达到阈值后，确定性压缩先执行；压缩后的请求低于同一阈值时不调用摘要模型。主模型返回 `ContextOverflowError` 时，系统把它视为强制摘要信号。
+入口阈值没有达到时，Pisuan 直接调用主模型。请求达到阈值后，确定性压缩先执行；压缩后的请求低于同一阈值时不调用摘要模型。主模型返回 `ContextOverflowError` 时，系统把它视为强制摘要信号。
 
 ## 确定性工具结果压缩
 
@@ -65,7 +65,7 @@ checkpoint 只拥有模型继续运行所需的压缩视图；PostgreSQL Message
 - `completed`：压缩处理后的主模型调用成功；
 - `failed`：压缩过程中出现未处理异常。
 
-执行器把它们映射为公开 SSE 的 `yuxi.session.turn.context_compression` 事件，压缩状态位于事件的 `compression` 字段。SSE 负责实时提示；可恢复的摘要状态从该 Thread 的 PostgreSQL checkpoint 读取，历史内容从 Workdir 文件读取。内部摘要模型带有 `TAG_NOSTREAM`，不会作为用户可见的助手消息流出。
+执行器把它们映射为公开 SSE 的 `pisuan.session.turn.context_compression` 事件，压缩状态位于事件的 `compression` 字段。SSE 负责实时提示；可恢复的摘要状态从该 Thread 的 PostgreSQL checkpoint 读取，历史内容从 Workdir 文件读取。内部摘要模型带有 `TAG_NOSTREAM`，不会作为用户可见的助手消息流出。
 
 状态面板使用下一轮模型输入的近似 token 与 `summary_threshold` 计算压力。达到阈值的 85% 时显示手动压缩建议；85% 只影响提示，不参与自动压缩。
 
@@ -108,13 +108,13 @@ Summary 触发使用近似 token 统计；主模型返回的 `usage_metadata` �
 
 ## 源码定位与验证
 
-- [Summary middleware](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/middlewares/summary.py)
-- [主动压缩 service](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/services/compression.py)
-- [Agent 执行器](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/services/execution.py)
-- [Agent state repository](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/repositories/state.py)
-- [Agent 配置](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/context.py)
-- [Chatbot graph](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/agent_backends/chatbot/graph.py)
-- [Token usage](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/middlewares/token_usage.py)
+- [Summary middleware](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/middlewares/summary.py)
+- [主动压缩 service](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/services/compression.py)
+- [Agent 执行器](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/services/execution.py)
+- [Agent state repository](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/repositories/state.py)
+- [Agent 配置](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/context.py)
+- [Chatbot graph](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/agent_backends/chatbot/graph.py)
+- [Token usage](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/middlewares/token_usage.py)
 - [Summary unit tests](https://github.com/xerrors/Yuxi/tree/main/backend/test/unit/middlewares)
 - [主动压缩 service tests](https://github.com/xerrors/Yuxi/blob/main/backend/test/unit/services/test_context_compression_service.py)
 - [真实模型 integration test](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/services/test_summary_middleware_real_model.py)

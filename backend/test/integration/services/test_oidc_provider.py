@@ -22,12 +22,12 @@ from redis.asyncio import Redis
 from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from yuxi.api.dependencies.auth import get_db
-from yuxi.api.routers.identity.provider import router
-from yuxi.modules.identity.models import Department, RevokedAccessToken, User
-from yuxi.modules.identity.security import AuthUtils
-from yuxi.modules.identity.services import provider
-from yuxi.shared.datetime import utc_now
+from pisuan.api.dependencies.auth import get_db
+from pisuan.api.routers.identity.provider import router
+from pisuan.modules.identity.models import Department, RevokedAccessToken, User
+from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.identity.services import provider
+from pisuan.shared.datetime import utc_now
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -54,8 +54,8 @@ async def scenario(monkeypatch, tmp_path):
         "PRIVATE_KEY_FILE": str(pem),
         "ISSUER": origin + "/api/auth/provider",
     }.items():
-        monkeypatch.setenv("YUXI_OIDC_PROVIDER_" + name, value)
-    monkeypatch.setenv("YUXI_PUBLIC_URL", origin)
+        monkeypatch.setenv("PISUAN_OIDC_PROVIDER_" + name, value)
+    monkeypatch.setenv("PISUAN_PUBLIC_URL", origin)
 
     async def get_redis():
         """协议用真实 Redis 的原子操作。"""
@@ -142,7 +142,7 @@ def token_form(scenario, code, verifier):
         "code_verifier": verifier,
         "redirect_uri": scenario["origin"] + "/client/callback",
         "client_id": "test-client",
-        "client_secret": os.environ["YUXI_OIDC_PROVIDER_CLIENT_SECRET"],
+        "client_secret": os.environ["PISUAN_OIDC_PROVIDER_CLIENT_SECRET"],
     }
 
 

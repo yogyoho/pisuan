@@ -8,9 +8,9 @@ import httpx
 import pytest
 from langchain.agents import create_agent
 from langgraph.stream.transformers import CustomTransformer
-from yuxi.modules.agents.runtime.middlewares.network_retry import NetworkRetryMiddleware
-from yuxi.modules.models.chat import load_chat_model
-from yuxi.modules.models.providers.cache import ModelInfo, model_cache
+from pisuan.modules.agents.runtime.middlewares.network_retry import NetworkRetryMiddleware
+from pisuan.modules.models.chat import load_chat_model
+from pisuan.modules.models.providers.cache import ModelInfo, model_cache
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio, pytest.mark.self_managed_resources]
 
@@ -105,7 +105,7 @@ async def test_real_http_timeout_retries_without_combining_attempts(monkeypatch,
         assert len(requests) == (1 if failure == "none" else 2), "SDK must not add hidden retries"
         assert len(custom) == (0 if failure == "none" else 1)
         if custom:
-            assert custom[0] == {"type": "yuxi.model_retry", "attempt": 1, "delay_seconds": 0.01}
+            assert custom[0] == {"type": "pisuan.model_retry", "attempt": 1, "delay_seconds": 0.01}
         if failure == "partial":
             failed_ids = {metadata["run_id"] for message, metadata in messages if message.get("delta", {}).get("text") == "discarded"}
             successful_ids = {metadata["run_id"] for message, metadata in messages if message.get("delta", {}).get("text") == "a"}

@@ -85,7 +85,7 @@ async page => {
       for (const width of [1440, 1024, 768]) {
         await page.setViewportSize({ width, height: 1000 })
         check(await page.locator('#avatar-entity-check').evaluate(node => node.scrollWidth === node.clientWidth), '头像区域横向溢出')
-        if (width !== 1024) await page.locator('#avatar-entity-check').screenshot({ path: `/tmp/yuxi-avatar-entities-${dark ? 'dark' : 'light'}-${width}.png` })
+        if (width !== 1024) await page.locator('#avatar-entity-check').screenshot({ path: `/tmp/pisuan-avatar-entities-${dark ? 'dark' : 'light'}-${width}.png` })
       }
     }
     await page.evaluate(() => { window.__avatarEntity.state.style = 'invalid' })

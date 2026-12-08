@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/services/turns.py
+Owner：backend/pisuan/modules/agents/services/turns.py
 
 ## 问题
 
@@ -33,7 +33,7 @@ Turn service 拥有取消完成判断，正常 runtime 清理和恢复扫描共�
 | 停止整树不被单会话恢复唤醒旧子任务 | 整树门禁或恢复范围错误 | cooperation | PostgreSQL integration、E2E | 扫描尚未开始时用户恢复，旧子任务仍 pending 且不能领取 | Passed |
 | 等待取消可断线恢复，停止状态仅属于目标轮次 | Run interrupted 无法表达取消、旧快照或异常覆盖已确认状态 | Turn HTTP / run stream | 真实 HTTP / PostgreSQL、前端 unit、浏览器协议 fixture | 等待取消快照、迟到等待事件、跨轮恢复及请求响应丢失 | Passed |
 
-相关集成命令 `docker compose exec -T api uv run --group test pytest test/integration/services/test_agent_stop_recovery.py test/integration/services/test_thread_priority_inputs.py test/integration/services/test_agent_input_concurrency.py test/integration/services/test_agent_run_lease.py test/integration/services/test_session_cooperation.py -q` 通过 117 项。整树暂停窗口和 checkpoint 清理缺锁分别先因旧子任务被领取、NOWAIT 未拒绝而失败，等待取消 HTTP 用例先因缺少停止事实失败。超时用例使用独占 Redis 队列、真实 YuxiWorker 和 PostgreSQL，以受控执行流替代模型及外部环境准备；取消、失败、等待取消与旧 steer 恢复由真实 HTTP / worker E2E 补充。
+相关集成命令 `docker compose exec -T api uv run --group test pytest test/integration/services/test_agent_stop_recovery.py test/integration/services/test_thread_priority_inputs.py test/integration/services/test_agent_input_concurrency.py test/integration/services/test_agent_run_lease.py test/integration/services/test_session_cooperation.py -q` 通过 117 项。整树暂停窗口和 checkpoint 清理缺锁分别先因旧子任务被领取、NOWAIT 未拒绝而失败，等待取消 HTTP 用例先因缺少停止事实失败。超时用例使用独占 Redis 队列、真实 PisuanWorker 和 PostgreSQL，以受控执行流替代模型及外部环境准备；取消、失败、等待取消与旧 steer 恢复由真实 HTTP / worker E2E 补充。
 
 生命周期 E2E selector `test/e2e/test_agent_lifecycle_e2e.py -k 'cancel_running_model or cancel_waiting_turn or model_rate_limit_failure' -q` 通过 4 项，`test/e2e/test_session_cooperation_e2e.py::test_full_tree_capacity_control_and_sibling_tools[True] -q` 通过 1 项。通过 `docker compose exec -T api uv run --group test python -` 的临时账号装配调用 pytest，模型重放地址设为 Compose API 的 8765 / 8766 端口；账号绑定当前测试管理员的部门并在测试后删除。原共享测试账号因历史项目目录重叠被清理器拒绝，没有删除或改写这些历史目录。
 

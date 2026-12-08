@@ -1,12 +1,12 @@
-![Yuxi enterprise agent platform](.github/media/hero.svg)
+![Pisuan enterprise agent platform](.github/media/hero.svg)
 
-**Yuxi is a self-hosted platform for building and running enterprise agents.** Teams can give an agent their internal documents, tools, and working instructions, then have an administrator share it with selected people or departments. Colleagues can use the same agent to look up sources they have permission to read or to produce reports, charts, and files in a project workspace.
+**Pisuan is a self-hosted platform for building and running enterprise agents.** Teams can give an agent their internal documents, tools, and working instructions, then have an administrator share it with selected people or departments. Colleagues can use the same agent to look up sources they have permission to read or to produce reports, charts, and files in a project workspace.
 
-<a href=".github/media/community-qr.png"><img align="left" width="104" src=".github/media/community-qr.png" alt="Scan to join the Yuxi WeChat community" /></a>
+<a href=".github/media/community-qr.png"><img align="left" width="104" src=".github/media/community-qr.png" alt="Scan to join the Pisuan WeChat community" /></a>
 
 **[Watch the demo (Chinese)](https://www.bilibili.com/video/BV1erE26iEgv/) · [Run locally](#quick-start)** · [Documentation](https://xerrors.github.io/Yuxi/) · [中文](README.md)
 
-<a href="https://trendshift.io/repositories/24335"><img src="https://trendshift.io/api/badge/repositories/24335" alt="Yuxi on Trendshift" width="170" /></a>
+<a href="https://trendshift.io/repositories/24335"><img src="https://trendshift.io/api/badge/repositories/24335" alt="Pisuan on Trendshift" width="170" /></a>
 
 <br clear="left" />
 
@@ -14,7 +14,7 @@
 
 *In this food safety compliance review, the team can read the findings in the conversation and open the Markdown report or HTML compliance matrix in the panel on the right.* [Explore the screenshot gallery](#feature-showcase)
 
-## What Yuxi Can Do
+## What Pisuan Can Do
 
 - **Answer questions using company knowledge.** Index policies, product manuals, or project documents. Readers can follow a citation back to the source to check an answer. External assistants can also query authorized sources through the read-only knowledge MCP service.
 - **Deliver files from multi-step tasks.** Agents can delegate to sub-agents, call tools, and run commands in an isolated sandbox. Team members can review approval requests and preview, download, or reuse the resulting files in the project workspace.
@@ -22,12 +22,12 @@
 
 ## System Architecture
 
-[![Yuxi system architecture, with labels in Chinese](.github/media/architecture.svg)](.github/media/architecture.svg)
+[![Pisuan system architecture, with labels in Chinese](.github/media/architecture.svg)](.github/media/architecture.svg)
 
 <details>
 <summary>Show the business and platform capability overview</summary>
 
-![Yuxi enterprise agent platform: business applications, agent configuration and execution, knowledge services, governance, and enterprise resources (Chinese labels)](.github/media/business-architecture.svg)
+![Pisuan enterprise agent platform: business applications, agent configuration and execution, knowledge services, governance, and enterprise resources (Chinese labels)](.github/media/business-architecture.svg)
 
 </details>
 
@@ -37,7 +37,7 @@ Install Docker with Compose v2 and get a [SiliconFlow API key](https://cloud.sil
 
 ```bash
 git clone --branch v0.8.0 --depth 1 https://github.com/xerrors/Yuxi.git
-cd Yuxi
+cd Pisuan
 ./scripts/init.sh
 docker compose --profile container up --build -d
 ```
@@ -128,7 +128,7 @@ Explore entities and their relationships in a knowledge graph, or use the knowle
 
 Sub-agents maintain separate conversation histories and exchange files through a shared project directory within a collaboration tree. Team members can inspect tool calls, answer questions, and review approval requests during a run. They can open generated files, such as an HTML brief, in the browser.
 
-**Yuxi multi-agent orchestration**
+**Pisuan multi-agent orchestration**
 
 ![Yuxi multi-agent orchestration](https://oss-img.xerrors.cn/github/image-20260825152252874.png)
 
@@ -165,7 +165,7 @@ Sub-agents maintain separate conversation histories and exchange files through a
 
 Open a generated brief, inspect its contents, and save the delivered file from the conversation.
 
-**Yuxi sandbox workspace and artifacts**
+**Pisuan sandbox workspace and artifacts**
 
 ![Workspace preview of a generated DeepAgents release brief](https://oss-img.xerrors.cn/github/image-20260825152123583.png)
 
@@ -236,7 +236,7 @@ Thanks to all contributors for supporting this project!
 
 ---
 
-Yuxi's implementation and documentation draw on the following excellent open-source projects:
+Pisuan's implementation and documentation draw on the following excellent open-source projects:
 
 - [LightRAG](https://github.com/HKUDS/LightRAG): Early graph construction and retrieval ideas.
 - [DeepAgents](https://github.com/langchain-ai/deepagents): Deep agent framework.
@@ -249,4 +249,4 @@ Yuxi's implementation and documentation draw on the following excellent open-sou
 
 Yuxi itself is licensed under the MIT License. See [LICENSE](LICENSE) for details. Third-party components included through Docker Compose retain their own licenses. Before redistribution or commercial deployment, check the upstream licenses and source-code obligations for the actual image versions you use; see the [production deployment guide](docs/advanced/deployment.md) for the relevant boundaries.
 
-[![Give Yuxi a Star](https://oss-img.xerrors.cn/github/yuxi-star-cta-c3ec1417.svg)](https://github.com/xerrors/Yuxi)
+[![Give Yuxi a Star](https://oss-img.xerrors.cn/github/pisuan-star-cta-c3ec1417.svg)](https://github.com/xerrors/Yuxi)

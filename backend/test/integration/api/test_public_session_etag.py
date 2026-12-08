@@ -19,13 +19,13 @@ async def test_session_page_revalidates_body_and_reflects_updates(test_client, s
         created = await test_client.post(
             sessions,
             headers={**headers, "Idempotency-Key": str(uuid4())},
-            json={"agent_id": "default-chatbot", "title": "条件读取测试", "yuxi": {}},
+            json={"agent_id": "default-chatbot", "title": "条件读取测试", "pisuan": {}},
         )
         assert created.status_code == 201, created.text
         session_id = created.json()["id"]
         # 初次置顶使此会话独占该临时账号的置顶首页。
         detail_url = f"{sessions}/{session_id}"
-        pinned = await test_client.post(detail_url, headers=headers, json={"yuxi": {"is_pinned": True}})
+        pinned = await test_client.post(detail_url, headers=headers, json={"pisuan": {"is_pinned": True}})
         assert pinned.status_code == 200, pinned.text
         initial = await test_client.get(pinned_page, headers=headers)
         assert initial.status_code == 200
@@ -48,11 +48,11 @@ async def test_session_page_revalidates_body_and_reflects_updates(test_client, s
         assert foreign.status_code == 200
         assert all(row["id"] != session_id for row in foreign.json()["data"])
 
-        changed = await test_client.post(detail_url, headers=headers, json={"yuxi": {"title": "条件读取更新"}})
+        changed = await test_client.post(detail_url, headers=headers, json={"pisuan": {"title": "条件读取更新"}})
         assert changed.status_code == 200, changed.text
         newest = await test_client.get(pinned_page, headers=conditional)
         assert newest.status_code == 200 and newest.headers["etag"] != etag
-        assert newest.json()["data"][0]["yuxi"]["title"] == "条件读取更新"
+        assert newest.json()["data"][0]["pisuan"]["title"] == "条件读取更新"
         current = await test_client.get(pinned_page, headers={**headers, "If-None-Match": newest.headers["etag"]})
         assert (current.status_code, current.content) == (304, b"")
     finally:

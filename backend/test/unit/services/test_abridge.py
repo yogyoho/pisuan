@@ -14,15 +14,15 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from yuxi.modules.agents.repositories.sandbox import RegisteredSandbox
-from yuxi.modules.agents.runtime.context import BaseContext
-from yuxi.modules.agents.scope import ActorScope
-from yuxi.modules.extensions.mcp.runtime import MCPUnavailableError
-from yuxi.modules.extensions.mcp.service import runtime_mcp_failure
-from yuxi.modules.extensions.plugins.abridge import browser_enrollment, client, managed_browser
-from yuxi.modules.extensions.plugins.abridge.options import AbridgeConnection, abridge_options
-from yuxi.shared.datetime import utc_now
-from yuxi.shared.errors import PermissionDeniedError, StateConflictError, UpstreamError
+from pisuan.modules.agents.repositories.sandbox import RegisteredSandbox
+from pisuan.modules.agents.runtime.context import BaseContext
+from pisuan.modules.agents.scope import ActorScope
+from pisuan.modules.extensions.mcp.runtime import MCPUnavailableError
+from pisuan.modules.extensions.mcp.service import runtime_mcp_failure
+from pisuan.modules.extensions.plugins.abridge import browser_enrollment, client, managed_browser
+from pisuan.modules.extensions.plugins.abridge.options import AbridgeConnection, abridge_options
+from pisuan.shared.datetime import utc_now
+from pisuan.shared.errors import PermissionDeniedError, StateConflictError, UpstreamError
 
 
 def test_options_expose_service_address_and_default_off_opt_in(monkeypatch):
@@ -53,7 +53,7 @@ def test_options_expose_service_address_and_default_off_opt_in(monkeypatch):
 )
 async def test_invalid_origin_is_rejected_before_outbound(monkeypatch, origin):
     """环境地址与数据库旧值均不能绕过实际出站边界。"""
-    from yuxi.modules.extensions.plugins.abridge.options import connection_settings
+    from pisuan.modules.extensions.plugins.abridge.options import connection_settings
 
     async def stored(self, db=None):
         """模拟数据库已保存的地址。"""
@@ -68,7 +68,7 @@ async def test_invalid_origin_is_rejected_before_outbound(monkeypatch, origin):
 @pytest.mark.asyncio
 async def test_connection_normalizes_root_slashes_and_checks_public_origin(monkeypatch):
     """合法根地址不会产生双斜杠，公开地址同样必须是 origin。"""
-    from yuxi.modules.extensions.plugins.abridge.options import connection_settings
+    from pisuan.modules.extensions.plugins.abridge.options import connection_settings
 
     async def stored(self, db=None):
         """提供含尾斜杠的服务根地址。"""
@@ -76,7 +76,7 @@ async def test_connection_normalizes_root_slashes_and_checks_public_origin(monke
 
     monkeypatch.setattr(type(abridge_options), "get", stored)
     monkeypatch.setenv("ABRIDGE_PUBLIC_ORIGIN", "https://bridge.example/")
-    monkeypatch.setenv("YUXI_OIDC_PROVIDER_ENABLED", "true")
+    monkeypatch.setenv("PISUAN_OIDC_PROVIDER_ENABLED", "true")
     settings = await connection_settings(db=object())
     assert settings.configured
     assert settings.service_origin + "/mcp" == "http://abridge:8765/mcp"
@@ -116,8 +116,8 @@ def test_init_writes_persistent_independent_key_and_preserves_secrets(tmp_path):
     env_file = tmp_path / "settings.env"
     key_file = tmp_path / "identity/provider.pem"
     env_file.write_text(
-        f"UNRELATED=keep\nYUXI_OIDC_PROVIDER_PRIVATE_KEY_FILE={key_file}\n"
-        "ABRIDGE_ADMIN_TOKEN=fixture#hash\nYUXI_OIDC_PROVIDER_CLIENT_SECRET=fixture with spaces\n"
+        f"UNRELATED=keep\nPISUAN_OIDC_PROVIDER_PRIVATE_KEY_FILE={key_file}\n"
+        "ABRIDGE_ADMIN_TOKEN=fixture#hash\nPISUAN_OIDC_PROVIDER_CLIENT_SECRET=fixture with spaces\n"
     )
     module.initialize(env_file, "http://localhost:35173", "http://localhost:18765")
     first_env, first_key = env_file.read_bytes(), key_file.read_bytes()
@@ -132,13 +132,13 @@ def test_init_writes_persistent_independent_key_and_preserves_secrets(tmp_path):
 
     values = dotenv_values(env_file, interpolate=False)
     assert values["ABRIDGE_ADMIN_TOKEN"] == "fixture#hash"
-    assert values["YUXI_OIDC_PROVIDER_CLIENT_SECRET"] == "fixture with spaces"
+    assert values["PISUAN_OIDC_PROVIDER_CLIENT_SECRET"] == "fixture with spaces"
 
 
 @pytest.mark.parametrize("last_seen", [None, 1730000000, 1730000000.125])
 def test_device_last_seen_preserves_numeric_timestamp(last_seen):
     """设备心跳时间支持整数和小数秒，不截断远端精度。"""
-    from yuxi.modules.extensions.plugins.abridge.service import DeviceList
+    from pisuan.modules.extensions.plugins.abridge.service import DeviceList
 
     device = {"id": "one", "name": "电脑", "kind": "computer", "status": "online", "last_seen": last_seen}
     result = DeviceList.model_validate({"devices": [device]}).model_dump()
@@ -148,7 +148,7 @@ def test_device_last_seen_preserves_numeric_timestamp(last_seen):
 @pytest.mark.parametrize("platform", [None, "macOS", "Windows 11", "Android 15", "Browser", "Linux"])
 def test_device_platform_is_preserved_for_display(platform):
     """平台来自远端设备，不因展示投影丢失或限制未知系统。"""
-    from yuxi.modules.extensions.plugins.abridge.service import DeviceList
+    from pisuan.modules.extensions.plugins.abridge.service import DeviceList
 
     device = {"id": "one", "name": "电脑", "kind": "computer", "status": "online", "platform": platform}
     result = DeviceList.model_validate({"devices": [device]}).model_dump()
@@ -160,7 +160,7 @@ def test_device_wire_values_are_not_coerced(field, value):
     """远端类型错误不得被转换成貌似有效的设备状态。"""
     from pydantic import ValidationError
 
-    from yuxi.modules.extensions.plugins.abridge.service import DeviceList
+    from pisuan.modules.extensions.plugins.abridge.service import DeviceList
 
     device = {"id": "one", "name": "电脑", "kind": "computer", "status": "offline", "paused": False}
     with pytest.raises(ValidationError):
@@ -201,7 +201,7 @@ async def test_incomplete_configuration_blocks_direct_connection_and_existing_au
 
 def test_managed_browser_http_requires_deployment_opt_in(monkeypatch):
     """只对部署明确配置的公开来源开启 HTTP。"""
-    from yuxi.modules.extensions.plugins.abridge.managed_browser import _managed_origin_allowed
+    from pisuan.modules.extensions.plugins.abridge.managed_browser import _managed_origin_allowed
 
     http_origin = AbridgeConnection("http://abridge:8765", "http://bridge.example", True)
     https_origin = AbridgeConnection("http://abridge:8765", "https://bridge.example", True)

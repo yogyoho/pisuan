@@ -207,12 +207,12 @@ export const normalizePreviewResponse = async (response, baseFile = {}) => {
     }
   }
 
-  const previewType = response.headers.get('x-yuxi-preview-type') || responsePreviewType
+  const previewType = response.headers.get('x-pisuan-preview-type') || responsePreviewType
   const blob = await response.blob()
 
   // Office 原文件只交给带扩展名的 File，不生成可脱离鉴权上下文的对象 URL。
   if (previewType === 'office') {
-    const headerName = response.headers.get('x-yuxi-preview-filename')
+    const headerName = response.headers.get('x-pisuan-preview-filename')
     const filename = headerName
       ? decodePreviewFilename(headerName)
       : (baseFile.filename || baseFile.name || baseFile.path || 'preview').split('/').pop()

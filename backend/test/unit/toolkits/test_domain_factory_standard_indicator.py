@@ -6,8 +6,8 @@
 
 import pytest
 
-import yuxi.modules.domain_factory.regulation_library.enrichment_service as enrichment_service
-from yuxi.modules.extensions.tools.domain_factory_tools import lookup_standard_indicator
+import pisuan.modules.domain_factory.regulation_library.enrichment_service as enrichment_service
+from pisuan.modules.extensions.tools.domain_factory_tools import lookup_standard_indicator
 
 pytestmark = pytest.mark.unit
 

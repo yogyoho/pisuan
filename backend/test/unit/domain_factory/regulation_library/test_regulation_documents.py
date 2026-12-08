@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from yuxi.modules.domain_factory.regulation_library.enrichment_service import _build_regulation_document_items, _suggest_doc_code
+from pisuan.modules.domain_factory.regulation_library.enrichment_service import _build_regulation_document_items, _suggest_doc_code
 
 
 def test_suggest_doc_code_prefers_tag_then_filename():

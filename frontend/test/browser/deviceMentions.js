@@ -11,7 +11,7 @@ async originalPage => {
       config_json: { context: { model: 'fixture:chat' } }, configurable_items: {}, metadata: {} }
     const thread = { id: 'device-thread', object: 'agent.session', status: 'completed',
       agent: { id: agent.agent_id }, created_at: 1793400000, metadata: {},
-      yuxi: { title: '设备引用演示', context: {}, config: {}, project_id: null, current_turn: null } }
+      pisuan: { title: '设备引用演示', context: {}, config: {}, project_id: null, current_turn: null } }
     const sessionPath = '/api/v1/agents/sessions'
     const eventPath = `${sessionPath}/${thread.id}/events`
     const devices = [
@@ -25,7 +25,7 @@ async originalPage => {
     let waitForDevices = holdDevices()
     const screenshots = []
     const screenshot = async name => {
-      const path = `/tmp/yuxi-device-mentions-${name}.png`
+      const path = `/tmp/pisuan-device-mentions-${name}.png`
       await page.screenshot({ path, animations: 'disabled' })
       screenshots.push(path)
     }
@@ -62,10 +62,10 @@ async originalPage => {
       else if (path.endsWith('/state')) json = { agent_state: {}, interrupt: null }
       else if (path.endsWith('/queue')) json = { inputs: [], status: 'ready', queue_paused: false }
       else if (path.endsWith('/cooperation')) json = { sessions: [], members: [], edges: [] }
-      else if (path.endsWith('/items')) json = { has_more: false, yuxi: { runs: [] }, data: submissions.map((event, index) => ({
+      else if (path.endsWith('/items')) json = { has_more: false, pisuan: { runs: [] }, data: submissions.map((event, index) => ({
         id: `device-message-${index}`, object: 'agent.session.item', type: 'message', role: 'user', status: 'completed',
         turn_id: 'device-turn', content: event.input[0].content,
-        yuxi: { message_id: `device-message-${index}`, created_at: '2026-11-24T00:00:00Z' }
+        pisuan: { message_id: `device-message-${index}`, created_at: '2026-11-24T00:00:00Z' }
       })) }
       else if (path === eventPath) {
         if (request.method() === 'GET') return route.fulfill({ contentType: 'text/event-stream', body: ': heartbeat\n\n' })
@@ -86,7 +86,7 @@ async originalPage => {
       const posted = page.waitForRequest(request => request.method() === 'POST' && request.url() === origin + eventPath)
       await send.click()
       const event = (await posted).postDataJSON().events[0]
-      check(event.type === 'agent.session.input.message' && event.yuxi.mode === 'follow_up', '设备引用改变了普通输入协议')
+      check(event.type === 'agent.session.input.message' && event.pisuan.mode === 'follow_up', '设备引用改变了普通输入协议')
       check(JSON.stringify(event.input) === JSON.stringify([{ role: 'user', content: [{ type: 'input_text', text: expected }] }]), '请求正文与选中的设备不一致')
       await page.waitForFunction(() => document.querySelector('.mention-editor')?.textContent === '')
     }

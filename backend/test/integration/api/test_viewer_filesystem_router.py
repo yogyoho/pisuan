@@ -10,13 +10,13 @@ import pytest
 
 from test.integration.api.helpers import create_default_agent_thread, get_thread_workdir_path
 from test.integration.support.module_audit import serve_http
-from yuxi.api.dependencies.auth import get_db, get_required_user
-from yuxi.api.main import app
-from yuxi.modules.workspace import filesystem
-from yuxi.modules.workspace.paths import user_workdir_host_dir
-from yuxi.modules.workspace.services import viewer
-from yuxi.modules.workspace.services.bindings import AuthorizedWorkdir
-from yuxi.modules.workspace.workdir import Workdir
+from pisuan.api.dependencies.auth import get_db, get_required_user
+from pisuan.api.main import app
+from pisuan.modules.workspace import filesystem
+from pisuan.modules.workspace.paths import user_workdir_host_dir
+from pisuan.modules.workspace.services import viewer
+from pisuan.modules.workspace.services.bindings import AuthorizedWorkdir
+from pisuan.modules.workspace.workdir import Workdir
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 
@@ -224,7 +224,7 @@ async def test_viewer_upload_blocks_project_symlink_escape(test_client, standard
     workdir_path = await get_thread_workdir_path(thread_id)
 
     project_root = f"/home/user/workspace/{workdir_path}"
-    outside_dir = tmp_path / f"yuxi-viewer-{uuid.uuid4().hex}"
+    outside_dir = tmp_path / f"pisuan-viewer-{uuid.uuid4().hex}"
     outside_dir.mkdir()
     parent_path = f"{project_root}/escape-dir"
     (user_workdir_host_dir(uid, workdir_path) / "escape-dir").symlink_to(outside_dir)
@@ -265,7 +265,7 @@ async def test_viewer_upload_does_not_replace_hidden_target_symlink(test_client,
     thread_id = await create_default_agent_thread(test_client, headers, title_prefix="viewer-filesystem-security")
     workdir_path = await get_thread_workdir_path(thread_id)
 
-    outside = tmp_path / f"yuxi-viewer-target-{uuid.uuid4().hex}.txt"
+    outside = tmp_path / f"pisuan-viewer-target-{uuid.uuid4().hex}.txt"
     outside.write_text("outside", encoding="utf-8")
     target = user_workdir_host_dir(uid, workdir_path) / "hidden.txt"
     target.symlink_to(outside)

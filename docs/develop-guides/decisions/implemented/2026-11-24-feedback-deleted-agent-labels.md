@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/agents/repositories/feedback.py
+Owner：backend/pisuan/modules/agents/repositories/feedback.py
 
 ## 问题
 

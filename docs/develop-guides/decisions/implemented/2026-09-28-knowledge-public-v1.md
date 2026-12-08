@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/api/routers/public_v1/knowledge.py
+Owner：backend/pisuan/api/routers/public_v1/knowledge.py
 
 ## 问题
 
@@ -12,7 +12,7 @@ external 查询仅在未版本化的 `/api/knowledge/databases/external*` 提供
 
 本记录的 external 双入口与兼容窗口决定由[移除重复的 Knowledge external API](2026-10-09-remove-knowledge-external-api.md)取代。当前仅提供 Public 工具接口；其余用户身份、资源可见性与沙盒下载边界继续适用。下文保留原决定的背景与代价。
 
-Public v1 注册现有五个 external 查询操作，路径为 `/api/v1/knowledge/databases/external*`；另注册六个与 Agent 工具同名的只读操作，路径为 `/api/v1/knowledge/tools/{name}`。查询逻辑归 `yuxi.services.knowledge.tools`，Agent toolkit 保留 LangGraph 上下文与输出适配，Public 路由只组装 HTTP 输入与响应。CLI external 调用使用新路径；前端 API 层提供相同的五个 external 调用，管理与上传调用仍使用原路径。旧 external 路径暂保留并标记弃用。
+Public v1 注册现有五个 external 查询操作，路径为 `/api/v1/knowledge/databases/external*`；另注册六个与 Agent 工具同名的只读操作，路径为 `/api/v1/knowledge/tools/{name}`。查询逻辑归 `pisuan.services.knowledge.tools`，Agent toolkit 保留 LangGraph 上下文与输出适配，Public 路由只组装 HTTP 输入与响应。CLI external 调用使用新路径；前端 API 层提供相同的五个 external 调用，管理与上传调用仍使用原路径。旧 external 路径暂保留并标记弃用。
 
 普通用户 JWT、full Key 和 knowledge Key 均可访问这些 Public 查询。`knowledge` Key 只可进入 external 查询子树和明确列出的六个工具路径；`auth_middleware.py` 拥有 API 面限制，service 以绑定用户查询可见知识库，Agent 会话还受其启用范围约束。Knowledge 不处理 `End-User-Id`。Agent 与外部 MCP 仅提供五个查询工具，不提供原件下载；范围由[工具边界收敛决策](./2026-10-23-knowledge-mcp-simplification.md)拥有。`models_business.py`、`manager.py` 与 `storage_migration.py` 拥有持久化约束，从当前 main 的 business Schema v9 一次升级到 v10。前端管理路由没有迁入 Public v1。
 

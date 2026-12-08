@@ -14,7 +14,7 @@ Owner：scripts/init.sh
 
 Linux/macOS 初始化入口支持目标环境文件、显式无人值守模式与仅准备配置。环境输入覆盖初始化拥有的字段，其他既有配置保留；缺失安全密钥生成，非空非法应用密钥在无人值守模式下明确失败。生产模式生成缺失的存储凭据，要求部署者提供 Cube 节点与实际共享路径。dotenv 写入保留美元符等字面值，拒绝换行。PowerShell 入口保持交互式流程。
 
-Compose 拥有拓扑与发布端口，共享存储初始化器使用无网络模式，目录准备与镜像权限由[权限决策](./2026-10-17-container-storage-permissions.md)拥有。镜像拉取 helper 在加速站失败后可观察地尝试原仓库，两处失败则返回失败；初始化同样退出。Dockerignore 排除环境文件、运行槽位、默认身份签名密钥目录 `.yuxi-identity/`、浏览器产物及构建缓存。[生产部署](../../../advanced/deployment.md)拥有配置、共享路径、目录权限、启动和验收顺序。
+Compose 拥有拓扑与发布端口，共享存储初始化器使用无网络模式，目录准备与镜像权限由[权限决策](./2026-10-17-container-storage-permissions.md)拥有。镜像拉取 helper 在加速站失败后可观察地尝试原仓库，两处失败则返回失败；初始化同样退出。Dockerignore 排除环境文件、运行槽位、默认身份签名密钥目录 `.pisuan-identity/`、浏览器产物及构建缓存。[生产部署](../../../advanced/deployment.md)拥有配置、共享路径、目录权限、启动和验收顺序。
 
 同机部署使用独立 project、环境文件、持久目录与 Cube 共享路径；复用节点控制面和模板不复用用户文件。Compose 项目名使用小写 production，实例身份可使用 Production。产品访问经过 Web 80，API 和存储维护端口只绑定回环地址。
 

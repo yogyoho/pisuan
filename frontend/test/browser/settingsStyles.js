@@ -6,7 +6,7 @@ async page => {
   const origin = page.url().split('/').slice(0, 3).join('/')
   const originalViewport = page.viewportSize()
   const originalTheme = await page.evaluate(() => localStorage.getItem('theme'))
-  const artifactDirectory = '/tmp/yuxi-settings-style-artifacts'
+  const artifactDirectory = '/tmp/pisuan-settings-style-artifacts'
   const screenshots = []
   const failures = []
   const writes = []

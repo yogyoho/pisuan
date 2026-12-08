@@ -12,22 +12,22 @@ import pytest_asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-import yuxi.modules.agents.services.run_lifecycle as lifecycle
-from yuxi.infrastructure.postgres.manager import PostgresManager
-from yuxi.migrations.schema import create_business_tables
-from yuxi.modules.agents.input_messages import build_chat_input_message, serialize_input_message
-from yuxi.modules.agents.models.definitions import Agent
-from yuxi.modules.agents.models.runs import AgentRun
-from yuxi.modules.agents.repositories.definitions import DEFAULT_SHARE_CONFIG
-from yuxi.modules.agents.repositories.input import AgentInputRepository
-from yuxi.modules.agents.repositories.input_receipt import AgentInputReceiptRepository
-from yuxi.modules.agents.repositories.runs import AgentRunRepository
-from yuxi.modules.agents.repositories.sessions import SessionRepository
-from yuxi.modules.agents.scope import ActorScope
-from yuxi.modules.agents.services import input_config, inputs, scheduler, threads, turns
-from yuxi.modules.system.models import ConfigOption
-from yuxi.modules.system.options import system_options
-from yuxi.modules.workspace.paths import user_workspace_dir
+import pisuan.modules.agents.services.run_lifecycle as lifecycle
+from pisuan.infrastructure.postgres.manager import PostgresManager
+from pisuan.migrations.schema import create_business_tables
+from pisuan.modules.agents.input_messages import build_chat_input_message, serialize_input_message
+from pisuan.modules.agents.models.definitions import Agent
+from pisuan.modules.agents.models.runs import AgentRun
+from pisuan.modules.agents.repositories.definitions import DEFAULT_SHARE_CONFIG
+from pisuan.modules.agents.repositories.input import AgentInputRepository
+from pisuan.modules.agents.repositories.input_receipt import AgentInputReceiptRepository
+from pisuan.modules.agents.repositories.runs import AgentRunRepository
+from pisuan.modules.agents.repositories.sessions import SessionRepository
+from pisuan.modules.agents.scope import ActorScope
+from pisuan.modules.agents.services import input_config, inputs, scheduler, threads, turns
+from pisuan.modules.system.models import ConfigOption
+from pisuan.modules.system.options import system_options
+from pisuan.modules.workspace.paths import user_workspace_dir
 
 SCOPE = ActorScope(uid="input-user", app_id=None)
 
@@ -128,7 +128,7 @@ async def send_input(sessions, content: str, mode: str = "steer") -> dict:
 
 def prepare_input_workdir(monkeypatch, tmp_path):
     """在独立数据根物化测试会话绑定的工作目录。"""
-    monkeypatch.setenv("YUXI_USER_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PISUAN_USER_DATA_DIR", str(tmp_path))
     (user_workspace_dir(SCOPE.uid) / "projects/input-project").mkdir(parents=True)
 
 

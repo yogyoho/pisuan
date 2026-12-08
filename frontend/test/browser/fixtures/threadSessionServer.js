@@ -11,7 +11,7 @@ const item = (id, text, status = 'completed') => ({
   id: `${id}-message`, object: 'agent.session.item', type: 'message', role: 'assistant', status,
   phase: status === 'completed' ? 'final_answer' : undefined,
   turn_id: `turn-${id}`, content: [{ type: 'output_text', text }],
-  yuxi: { message_id: `${id}-message`, run_id: `run-${id}`, created_at: '2026-11-17T01:00:00Z' }
+  pisuan: { message_id: `${id}-message`, run_id: `run-${id}`, created_at: '2026-11-17T01:00:00Z' }
 })
 const getThread = (id) => {
   if (!threads.has(id)) threads.set(id, { text: `${id} 历史`, status: 'in_progress' })
@@ -19,7 +19,7 @@ const getThread = (id) => {
 }
 const turn = (id) => {
   const state = getThread(id)
-  return { id: `turn-${id}`, status: state.status, yuxi: {
+  return { id: `turn-${id}`, status: state.status, pisuan: {
     current_run_id: `run-${id}`, result_run_id: state.status === 'completed' ? `run-${id}` : null,
     output: state.status === 'completed' ? [item(id, state.text)] : [],
     runs: [{ id: `run-${id}`, turn_id: `turn-${id}`, status: state.status === 'completed' ? 'completed' : 'running', artifacts: [] }]
@@ -36,7 +36,7 @@ const control = (body) => {
   if (body.release) { delayed.get(body.id)?.(); delayed.delete(body.id) }
   if (body.event) {
     const event = { event_id: `event-${++eventId}`, session_id: body.id, turn_id: `turn-${body.id}`,
-      yuxi: { run_id: `run-${body.id}` }, ...body.event }
+      pisuan: { run_id: `run-${body.id}` }, ...body.event }
     for (const response of streams.get(body.id) || []) response.write(`id: ${event.event_id}\ndata: ${JSON.stringify(event)}\n\n`)
   }
 }
@@ -84,20 +84,20 @@ const server = createServer(async (request, response) => {
         const number = newest - index
         return { id: String(number), object: 'agent.session.item', type: 'message', role: 'user', status: 'completed',
           turn_id: `history-turn-${number}`, content: [{ type: 'input_text', text: `历史段落 ${number}：` + '阅读位置应保留。'.repeat(20) }],
-          yuxi: { message_id: String(number), run_id: `history-run-${number}`, created_at: new Date(1791580000000 + number * 1000).toISOString() } }
+          pisuan: { message_id: String(number), run_id: `history-run-${number}`, created_at: new Date(1791580000000 + number * 1000).toISOString() } }
       })
       json({ data, last_id: data.at(-1)?.id, has_more: newest > limit,
-        yuxi: { runs: data.map(row => ({ id: row.yuxi.run_id, turn_id: row.turn_id, status: 'completed', artifacts: [] })) } })
+        pisuan: { runs: data.map(row => ({ id: row.pisuan.run_id, turn_id: row.turn_id, status: 'completed', artifacts: [] })) } })
       return
     }
     json({ data: [item(id, snapshot.text, snapshot.status === 'completed' ? 'completed' : 'in_progress')],
-      last_id: `${id}-message`, has_more: false, yuxi: { runs: turn(id).yuxi.runs } })
+      last_id: `${id}-message`, has_more: false, pisuan: { runs: turn(id).pisuan.runs } })
   } else if (suffix.startsWith('/turns/')) json(turn(id))
   else if (suffix === '/queue') json({ inputs: [], status: 'ready' })
   else if (suffix === '/state') json({ agent_state: {}, interrupt: null })
   else if (suffix === '/feedback') json({ items: [] })
   else if (!suffix) json({ id, object: 'agent.session', status: state.status, agent: { id: 'unavailable-agent' },
-    yuxi: { title: id, current_turn: state.rows ? null : { id: `turn-${id}`, status: state.status } } })
+    pisuan: { title: id, current_turn: state.rows ? null : { id: `turn-${id}`, status: state.status } } })
   else json({ detail: '未声明协议' }, 404)
 })
 server.listen(5186, '127.0.0.1', () => console.log('Thread reading protocol server: 5186'))

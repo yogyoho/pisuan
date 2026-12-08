@@ -1,6 +1,6 @@
 # Codex 子会话审批调研
 
-供 Yuxi 会话协作维护者设计人工审批入口使用。范围是子会话工具执行审批的提出、用户提示、决策归属及清理；不评估自动审批策略，也不引入通用任务暂停机制。阅读前提是了解 Thread、Turn、Run 与协作树。
+供 Pisuan 会话协作维护者设计人工审批入口使用。范围是子会话工具执行审批的提出、用户提示、决策归属及清理；不评估自动审批策略，也不引入通用任务暂停机制。阅读前提是了解 Thread、Turn、Run 与协作树。
 
 ## 证据范围
 
@@ -30,13 +30,13 @@ spawn 先根据父线程有效配置建立子配置、应用角色配置，再�
 
 模型主动调用的 `request_user_input` 在核验版本只允许 root thread。MCP 工具审批若启用 `ToolCallMcpElicitation`，使用原线程 elicitation；未启用时采用 `request_user_input` 的路径，非 root 会被明确拒绝，并要求向父智能体报告阻塞。在 `approval_policy = "never"` 下，需要审批的 MCP 动作也会被拒绝。[主动问答限制](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/core/src/tools/handlers/request_user_input.rs#L67-L71)、[MCP 审批分支](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/core/src/mcp_tool_call.rs#L1601-L1704)
 
-上述例外说明不同人工交互入口存在能力差异；它不构成 Yuxi 禁止已有子会话问答能力的依据。Yuxi 设计应以自身已授权的人工交互契约为准。
+上述例外说明不同人工交互入口存在能力差异；它不构成 Pisuan 禁止已有子会话问答能力的依据。Pisuan 设计应以自身已授权的人工交互契约为准。
 
 ## 请求解决、取消与视图关闭
 
 App Server 用 `serverRequest/resolved {threadId, requestId}` 表示请求已回答或清理。中断 Turn 时，待审批请求被清理，core 回调销毁按 Abort 处理。TUI 根据解决事件与 Turn 终态移除待审批入口，避免切换视图后重现失效请求。[协议清理说明](https://learn.chatgpt.com/docs/app-server#toolrequestuserinput)、[请求回调清理](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/app-server/src/outgoing_message.rs#L213-L230)、[审批回调语义](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/core/src/session/mod.rs#L2747-L2753)
 
-TUI 关闭审批浮层会提交 Cancel 或 Deny，并清空该浮层队列；这与普通切换线程不同。没有订阅者且空闲的线程卸载时，服务端取消该线程尚未解决的回调。桌面 App 标签页关闭是否触发执行取消未核验，Yuxi 不应据此推断“关闭子会话标签等于拒绝审批”。[浮层取消](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/tui/src/bottom_pane/approval_overlay.rs#L503-L539)、[线程卸载清理](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/app-server/src/request_processors/thread_lifecycle.rs#L428-L444)
+TUI 关闭审批浮层会提交 Cancel 或 Deny，并清空该浮层队列；这与普通切换线程不同。没有订阅者且空闲的线程卸载时，服务端取消该线程尚未解决的回调。桌面 App 标签页关闭是否触发执行取消未核验，Pisuan 不应据此推断“关闭子会话标签等于拒绝审批”。[浮层取消](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/tui/src/bottom_pane/approval_overlay.rs#L503-L539)、[线程卸载清理](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/app-server/src/request_processors/thread_lifecycle.rs#L428-L444)
 
 ## 核验结果与边界
 
@@ -48,9 +48,9 @@ TUI 关闭审批浮层会提交 Cancel 或 Deny，并清空该浮层队列；这
 - [`spawn_agent_reapplies_runtime_sandbox_after_role_config`](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/core/src/tools/handlers/multi_agents_tests.rs#L2297-L2424)
 - [`multi_agent_v2_request_user_input_rejects_subagent_threads`](https://github.com/openai/codex/blob/822e58cc3d666166c7446c5b1ea2e52f5d09594c/codex-rs/core/src/tools/handlers/request_user_input_tests.rs#L28-L83)
 
-`Not run`：未构建或执行 Codex 测试，未在桌面 App 人工触发子会话审批；本记录提供实现证据和设计参考，不声称桌面 App 当前二进制或 Yuxi 新行为已通过验证。
+`Not run`：未构建或执行 Codex 测试，未在桌面 App 人工触发子会话审批；本记录提供实现证据和设计参考，不声称桌面 App 当前二进制或 Pisuan 新行为已通过验证。
 
-## Yuxi 现状与建议
+## Pisuan 现状与建议
 
 当前实现符合[统一 Session 协作决策](../decisions/implemented/2026-10-03-session-cooperation.md)的独立执行约束。以下为源码核对与拟议设计，尚未实现。
 
@@ -80,4 +80,4 @@ TUI 关闭审批浮层会提交 Cancel 或 Deny，并清空该浮层队列；这
 - 根入口与源子页重复提交、另一浏览器先处理、取消后提交及延迟快照均不能复活旧审批。关闭标签与页面刷新保留尚待处理的请求，读取失败提供恢复入口。
 - 不同用户、APP、协作树的请求不得混入或被跨作用域处理。同一等待点批次不能错配 `call_id` 或缺少部分决策。
 
-Yuxi 链路为 `Inspected`；上述交互、通知扩展和验收均为 `Not run`。本轮只新增调研记录，保留已有源码改动，不执行真实用户审批或停止任务。
+Pisuan 链路为 `Inspected`；上述交互、通知扩展和验收均为 `Not run`。本轮只新增调研记录，保留已有源码改动，不执行真实用户审批或停止任务。

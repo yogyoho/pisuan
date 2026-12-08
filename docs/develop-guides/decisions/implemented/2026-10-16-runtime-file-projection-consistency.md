@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/modules/workspace/runtime_files.py
+Owner：backend/pisuan/modules/workspace/runtime_files.py
 
 ## 问题
 
@@ -14,7 +14,7 @@ Owner：backend/yuxi/modules/workspace/runtime_files.py
 
 `RuntimeFiles` 统一持久 runtime 路径的读取和有界文件导出：Workspace 复用 owning filesystem，Skills 从当前用户投影逐层 no-follow 读取。Agent artifact service 在原有 Thread、APP、用户及当前 Skill 授权检查后调用该边界；Skill 行锁覆盖文件导出，缺失投影明确失败，不回读平台来源，也不唤醒 VM。删除 artifact service 的独立来源文件复制路径。
 
-[部署示例](../../../advanced/sandbox-operations.md#原生执行节点)使用 `/data/shared/yuxi` 下的两项现有节点根。VM 只挂载用户 Workspace 与只读授权投影；存储结构、环境变量、公开协议和用户 VM 生命周期保持现有契约。chat-widgets 只说明实际沙盒路径、当前工作目录与展示动作。
+[部署示例](../../../advanced/sandbox-operations.md#原生执行节点)使用 `/data/shared/pisuan` 下的两项现有节点根。VM 只挂载用户 Workspace 与只读授权投影；存储结构、环境变量、公开协议和用户 VM 生命周期保持现有契约。chat-widgets 只说明实际沙盒路径、当前工作目录与展示动作。
 
 本决定更新[图片展示决定](./2026-10-12-widget-sandbox-images.md)中的文件读取约定；Image/ImageGroup 协议与交付物登记职责仍由原决定拥有。
 

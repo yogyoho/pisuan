@@ -1,5 +1,5 @@
-recursive-include yuxi/modules/system/static *.txt *.yaml
-recursive-include yuxi/modules/extensions/skills *.md
-graft yuxi/modules/extensions/skills/builtin
-graft yuxi/modules/extensions/plugins/*/skills
+recursive-include pisuan/modules/system/static *.txt *.yaml
+recursive-include pisuan/modules/extensions/skills *.md
+graft pisuan/modules/extensions/skills/builtin
+graft pisuan/modules/extensions/plugins/*/skills
 global-exclude *.py[cod]

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.identity.services.users as svc
+import pisuan.modules.identity.services.users as svc
 
 
 def _row(uid: str):

@@ -11,15 +11,15 @@ from test.integration.services.agent_input_fixtures import (
     create_input_schema as _create_schema,
     drop_input_schema as _drop_schema,
 )
-from yuxi.modules.agents.models.inputs import AgentInput, AgentInputReceipt
-from yuxi.modules.agents.models.messages import Message
-from yuxi.modules.agents.input_messages import build_chat_input_message, serialize_input_message
-from yuxi.modules.agents.models.sessions import Session
-from yuxi.modules.agents.models.turns import AgentTurn
-from yuxi.modules.agents.repositories.input import AgentInputRepository
-from yuxi.modules.agents.repositories.input_receipt import AgentInputReceiptRepository
-from yuxi.modules.agents.repositories.runs import AgentRunRepository
-from yuxi.modules.agents.repositories.turn import AgentTurnRepository
+from pisuan.modules.agents.models.inputs import AgentInput, AgentInputReceipt
+from pisuan.modules.agents.models.messages import Message
+from pisuan.modules.agents.input_messages import build_chat_input_message, serialize_input_message
+from pisuan.modules.agents.models.sessions import Session
+from pisuan.modules.agents.models.turns import AgentTurn
+from pisuan.modules.agents.repositories.input import AgentInputRepository
+from pisuan.modules.agents.repositories.input_receipt import AgentInputReceiptRepository
+from pisuan.modules.agents.repositories.runs import AgentRunRepository
+from pisuan.modules.agents.repositories.turn import AgentTurnRepository
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 

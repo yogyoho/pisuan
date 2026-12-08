@@ -11,17 +11,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from test.integration.support.postgres_schema import create_isolated_manager, drop_isolated_schema
 
-from yuxi.api.errors import domain_error_handler
-from yuxi.api.routers.knowledge import management
-from yuxi.infrastructure.postgres.manager import pg_manager
-from yuxi.migrations.schema import create_knowledge_tables
-from yuxi.modules.knowledge import runtime
-from yuxi.modules.knowledge.chunking.presets import ChunkConfigError
-from yuxi.modules.knowledge.implementations.milvus import MilvusKB
-from yuxi.modules.knowledge.manager import KnowledgeBaseManager
-from yuxi.modules.knowledge.models import KnowledgeBase, KnowledgeFile
-from yuxi.modules.knowledge.services import documents
-from yuxi.shared.errors import DomainError
+from pisuan.api.errors import domain_error_handler
+from pisuan.api.routers.knowledge import management
+from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.migrations.schema import create_knowledge_tables
+from pisuan.modules.knowledge import runtime
+from pisuan.modules.knowledge.chunking.presets import ChunkConfigError
+from pisuan.modules.knowledge.implementations.milvus import MilvusKB
+from pisuan.modules.knowledge.manager import KnowledgeBaseManager
+from pisuan.modules.knowledge.models import KnowledgeBase, KnowledgeFile
+from pisuan.modules.knowledge.services import documents
+from pisuan.shared.errors import DomainError
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 BASE = "/api/knowledge/knowledge-bases/kb-local"

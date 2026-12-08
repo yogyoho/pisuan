@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/runtime/sandbox/provider.py
+Owner：backend/pisuan/modules/agents/runtime/sandbox/provider.py
 
 ## 问题
 
@@ -16,7 +16,7 @@ Owner：backend/yuxi/modules/agents/runtime/sandbox/provider.py
 
 Cube 的 Compose 变量从 `${...:?}` 改为默认空值，以便同一份 Compose 选择两种后端；缺失节点变量仍由 `app-init` 的 `validate_sandbox_configuration()` 在 api/worker 启动前拒绝，不会静默使用 localhost。
 
-Container 模式由 `yuxi/sandbox_runner` 提供独立 HTTP 服务，只有它挂载 Docker/Podman socket 和宿主数据目录。API/worker 通过 Bearer token 调用 `POST /v1/runs/{run_id}/exec`、`POST .../exec/{command_id}/cancel`、`DELETE /v1/runs/{run_id}`、`GET /v1/runs` 和 `GET /v1/stats`。容器只由 exec 内部懒创建。`GET /healthz` 公开只读就绪状态；其余接口未认证返回 401。
+Container 模式由 `pisuan/sandbox_runner` 提供独立 HTTP 服务，只有它挂载 Docker/Podman socket 和宿主数据目录。API/worker 通过 Bearer token 调用 `POST /v1/runs/{run_id}/exec`、`POST .../exec/{command_id}/cancel`、`DELETE /v1/runs/{run_id}`、`GET /v1/runs` 和 `GET /v1/stats`。容器只由 exec 内部懒创建。`GET /healthz` 公开只读就绪状态；其余接口未认证返回 401。
 
 容器按 Run 懒创建，确定性名称与 label 绑定部署 scope、`uid`、`run_id`、attempt owner 和 Workdir。Run 内复用，终态、取消、失败、lease 失效和 retry cleanup 删除；所有终态（包括 yielded）由统一的 `complete_run_runtime_cleanup` 保持持久清理责任，worker `maintain` 按 label 与 `agent_runs` 对账，最大存活时间只由 runner 兜底。清理及配置责任由[运行环境收敛决策](2026-10-23-sandbox-runtime-convergence.md)拥有。创建和删除幂等；标签不匹配返回 409。部署 scope、命令身份保留与对账快照的取舍见[清理边界决策](2026-10-23-container-sandbox-cleanup-boundaries.md)。
 
@@ -63,9 +63,9 @@ Container 模式由 `yuxi/sandbox_runner` 提供独立 HTTP 服务，只有它�
 - 手工 `docker inspect`：`ReadonlyRootfs=true`、`CapDrop=["ALL"]`、`SecurityOpt=["no-new-privileges"]`、`NetworkMode=none`、`PidsLimit=256`、`Memory=1GiB`、`NanoCpus=1e9`、`Init=true`，mounts 只有 Workdir 与只读 Skills。
 - 配置责任的当前验证见[运行环境收敛决策](2026-10-23-sandbox-runtime-convergence.md)；业务侧连接校验与 runner 侧镜像校验分别拥有失败边界。
 - 容器化 runner 的 stdin：runner 只挂载 `/sandbox-data`，本地 stdin 写入 `/sandbox-data/...`，Docker 使用反查的宿主 Source 挂载 Workdir；命令回读到完整输入，临时文件被删除。
-- 容器化 runner：用 `yuxi-api:container-test` 以 `user=0:0` 挂载真实 Docker socket 与 `/sandbox-data`，`/healthz` 成功反查宿主路径；执行命令写入的宿主文件可回读，inspect 显示正确 Workdir/只读 Skills 挂载。
+- 容器化 runner：用 `pisuan-api:container-test` 以 `user=0:0` 挂载真实 Docker socket 与 `/sandbox-data`，`/healthz` 成功反查宿主路径；执行命令写入的宿主文件可回读，inspect 显示正确 Workdir/只读 Skills 挂载。
 - runner 重启：杀掉并重启 runner 后，原容器仍被 `GET /v1/runs` 发现，后续 `exec` 成功，`DELETE` 删除容器。
 - 40 个并发 exec 期间 `/healthz` 在 18 ms 内返回；`/v1/health` 缺 token 返回 401，错误 token 返回认证失败。
 - 真实 PostgreSQL 对账：对不存在的 Run 创建容器后执行 `ContainerSandboxProvider.maintain`，容器被删除；`SandboxRepository.run_owner` 回读真实已完成 Run 的 uid/status。
-- 完整 API/worker + PostgreSQL E2E：在隔离的 container Compose 栈（独立项目名、端口、`/tmp` 状态目录）上初始化真实管理员，注册确定性 OpenAI replay，通过 Session→Input→Run→Turn 让真实 worker 调用 `execute`。两个连续 Run 的 Turn/Run 均为 completed，`runtime_cleanup_pending=false`；Docker 观察到两个不同的 `yuxi-sandbox-<run_id>` 容器，均为 `1000:1000`、只读根、network none、cap-drop ALL、no-new-privileges，只挂载各自 Workdir 和只读 Skills；终态后两个容器都被删除。宿主文件内容为 `container-e2e-ok`、SHA-256 `aa2cac8bf7a9519b9b3f9189584d5589497a4867bb9c1e50a2968933d7ff70b2`；公开 Viewer API 回读同一内容。`sandbox_commands=0`、`user_sandboxes=0`；`/api/user/sandbox` 返回 `backend=container,state=not_created,busy=false`，VM 统计为 0/0。
+- 完整 API/worker + PostgreSQL E2E：在隔离的 container Compose 栈（独立项目名、端口、`/tmp` 状态目录）上初始化真实管理员，注册确定性 OpenAI replay，通过 Session→Input→Run→Turn 让真实 worker 调用 `execute`。两个连续 Run 的 Turn/Run 均为 completed，`runtime_cleanup_pending=false`；Docker 观察到两个不同的 `pisuan-sandbox-<run_id>` 容器，均为 `1000:1000`、只读根、network none、cap-drop ALL、no-new-privileges，只挂载各自 Workdir 和只读 Skills；终态后两个容器都被删除。宿主文件内容为 `container-e2e-ok`、SHA-256 `aa2cac8bf7a9519b9b3f9189584d5589497a4867bb9c1e50a2968933d7ff70b2`；公开 Viewer API 回读同一内容。`sandbox_commands=0`、`user_sandboxes=0`；`/api/user/sandbox` 返回 `backend=container,state=not_created,busy=false`，VM 统计为 0/0。
 - 可重复的 tracked E2E：`CONTAINER_E2E=1 TEST_BASE_URL=... E2E_USERNAME=... E2E_PASSWORD=... CONTAINER_E2E_REPLAY_URL_TEMPLATE='http://host.docker.internal:{port}/v1' pytest test/e2e/test_container_agent_execution_e2e.py -q`：1 passed（真实 API、worker、runner、PostgreSQL 和 Viewer 回读）。

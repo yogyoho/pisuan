@@ -461,7 +461,7 @@ const {
 )
 const threadWorkdirUnavailable = computed(() => sessionAgentStatus.value === 'workdir-unavailable')
 /** 归档会话只读：后端会拒绝新输入，前端同步禁用而不是让发送失败。 */
-const threadArchived = computed(() => currentThread.value?.yuxi?.archived === true)
+const threadArchived = computed(() => currentThread.value?.pisuan?.archived === true)
 
 const agentExecutionAvailable = computed(
   () =>
@@ -536,7 +536,7 @@ const handleModelSelect = (spec) => {
 const currentToolApprovalMode = computed(() =>
   resolveToolApprovalMode({
     hasThread: Boolean(currentChatId.value),
-    threadMode: currentThread.value?.yuxi.tool_approval_mode,
+    threadMode: currentThread.value?.pisuan.tool_approval_mode,
     savedMode: savedToolApprovalMode.value
   })
 )
@@ -1203,7 +1203,7 @@ const buildExportPayload = () => {
   }
 
   const payload = {
-    chatTitle: currentThread.value?.yuxi.title || '新对话',
+    chatTitle: currentThread.value?.pisuan.title || '新对话',
     agentName: currentAgentName.value || currentAgent.value?.name || '智能助手',
     agentDescription: agentDescription || currentAgent.value?.description || '',
     messages: runGroups.value ? JSON.parse(JSON.stringify(runGroups.value)) : [],
@@ -1274,7 +1274,7 @@ watch(
 
 watch(currentChatId, (threadId, oldThreadId) => {
   if (threadId === oldThreadId) return
-  const archived = peekThreadState(oldThreadId)?.detail?.yuxi.archived === true
+  const archived = peekThreadState(oldThreadId)?.detail?.pisuan.archived === true
   userInput.value = threadDraftSession.switchThread(threadId, archived ? '' : userInput.value)
   if (!threadId) {
     ensureActiveThread.reset()

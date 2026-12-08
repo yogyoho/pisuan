@@ -87,21 +87,21 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
   const applyThreadDetail = (threadId, detail, state = peekThreadState(threadId)) => {
     if (detail?.id !== threadId) return false
     if (!state?.detail) return publishThreadDetail(threadId, detail, state, ++detailVersion)
-    const { title, is_pinned, archived, tool_approval_mode } = detail.yuxi
+    const { title, is_pinned, archived, tool_approval_mode } = detail.pisuan
     return publishThreadDetail(threadId, {
       ...state.detail,
       agent: detail.agent,
-      yuxi: { ...state.detail.yuxi, title, is_pinned, archived, tool_approval_mode }
+      pisuan: { ...state.detail.pisuan, title, is_pinned, archived, tool_approval_mode }
     }, state, ++detailVersion)
   }
 
   /** 已查看回执只更新未读标记，旧详情读取仍能发布其他字段。 */
   const applyThreadViewed = (threadId, detail, state) => {
     if (!state?.detail || !isCurrentThreadState(threadId, state) || detail?.id !== threadId) return
-    const { unread } = detail.yuxi
+    const { unread } = detail.pisuan
     state.viewedVersion = ++detailVersion
-    state.detail = { ...state.detail, yuxi: { ...state.detail.yuxi, unread } }
-    chatThreads.updateThreadSummary(threadId, { yuxi: { unread } })
+    state.detail = { ...state.detail, pisuan: { ...state.detail.pisuan, unread } }
+    chatThreads.updateThreadSummary(threadId, { pisuan: { unread } })
   }
 
   /** 详情与侧栏共享授权结果；侧栏只刷新已加载条目的摘要。 */
@@ -109,13 +109,13 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
     const version = ++detailVersion
     const runVersion = state.runStateVersion
     const detail = await agentApi.getPublicThread(threadId)
-    // yuxi 元数据在运行态缓存里可能尚未就绪（运行中会话的中间态对象），读取需容错。
-    const unread = state.viewedVersion > version ? state.detail.yuxi?.unread : detail.yuxi?.unread
-    if (publishThreadDetail(threadId, { ...detail, yuxi: { ...detail.yuxi, unread } }, state, version)) {
-      const { title, is_pinned, archived } = detail.yuxi
+    // pisuan 元数据在运行态缓存里可能尚未就绪（运行中会话的中间态对象），读取需容错。
+    const unread = state.viewedVersion > version ? state.detail.pisuan?.unread : detail.pisuan?.unread
+    if (publishThreadDetail(threadId, { ...detail, pisuan: { ...detail.pisuan, unread } }, state, version)) {
+      const { title, is_pinned, archived } = detail.pisuan
       chatThreads.updateThreadSummary(threadId, {
         ...(state.runStateVersion === runVersion ? { status: detail.status } : {}),
-        yuxi: { title, unread, is_pinned, archived }
+        pisuan: { title, unread, is_pinned, archived }
       })
     }
     return detail
@@ -170,15 +170,15 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
   /** 保留单轮接口已确认的协作终态，供当前和历史消息读取。 */
   const rememberSettledCooperationTurn = (state, turn) => {
     if (state.settledCooperationTurns.has(turn.id)) return
-    if (!isSettled(turn.status) || !turn.yuxi.runs?.some(isCooperationWaitRun)) return
+    if (!isSettled(turn.status) || !turn.pisuan.runs?.some(isCooperationWaitRun)) return
     state.settledCooperationTurns.set(turn.id, {
-      id: turn.id, status: turn.status, current_run_id: turn.yuxi.current_run_id
+      id: turn.id, status: turn.status, current_run_id: turn.pisuan.current_run_id
     })
   }
 
   /** 旧协作等待段保留原 Run 状态，按明确 Turn 回读历史终态。 */
   const readHistoricalCooperationTurns = (threadId, state, runs) => {
-    const currentTurnId = state.detail?.yuxi.current_turn?.id
+    const currentTurnId = state.detail?.pisuan.current_turn?.id
     if (!currentTurnId) return
 
     let resumedRunIds
@@ -206,7 +206,7 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
     do {
       page = await readPage(threadId, after, turnId)
       if (!isCurrentThreadState(threadId, state)) return
-      merge.items(page.data, page.yuxi.runs)
+      merge.items(page.data, page.pisuan.runs)
       after = page.last_id
     } while (page.has_more)
   }
@@ -224,7 +224,7 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
     do {
       page = await readPage(threadId, after)
       if (!isCurrentThreadState(threadId, state)) return
-      merge.items(page.data, page.yuxi.runs)
+      merge.items(page.data, page.pisuan.runs)
       windowHead ??= page.data[0]?.id
       reachedWindow ||= page.data.some((item) => item.id === previousHead)
       if (settled) oldestTurnItem = page.data.findLast((item) => item.turn_id === settled.id)?.id ?? oldestTurnItem
@@ -250,7 +250,7 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
     const merge = createHistoryMerge(threadId, state)
     const version = state.runStateVersion
     const detail = readThreadDetail(threadId, state)
-    const current = opening ? (await detail).yuxi.current_turn : null
+    const current = opening ? (await detail).pisuan.current_turn : null
     if (!isCurrentThreadState(threadId, state)) return
     const settled = isSettled(current?.status) ? current : null
     const [session, window] = await Promise.all([detail, readThreadWindow(threadId, state, merge, { settled })])
@@ -259,15 +259,15 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
       await readTurnHistory(threadId, state, merge, settled.id, window.oldestTurnItem)
       if (!isCurrentThreadState(threadId, state)) return
     }
-    const turnId = session.yuxi.current_turn?.id
+    const turnId = session.pisuan.current_turn?.id
     const turn = turnId && await agentApi.getThreadTurn(threadId, turnId)
     if (!isCurrentThreadState(threadId, state)) return
     if (turn) {
-      merge.items(turn.yuxi.output, turn.yuxi.runs)
+      merge.items(turn.pisuan.output, turn.pisuan.runs)
       rememberSettledCooperationTurn(state, turn)
     }
     finishThreadWindow(threadId, state, window)
-    if (!state.isStreaming && state.runStateVersion === version) state.turnStatus = session.yuxi.current_turn?.status || null
+    if (!state.isStreaming && state.runStateVersion === version) state.turnStatus = session.pisuan.current_turn?.status || null
     merge.finish(!opening || Boolean(settled))
     if (opening) return { current, settled: settled ? turn : null }
   }, opening ? undefined : 'latest')
@@ -297,7 +297,7 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
     if (!isCurrentThreadState(threadId, state)) return
     const turn = await agentApi.getThreadTurn(threadId, turnId)
     if (!isCurrentThreadState(threadId, state)) return
-    merge.items(turn.yuxi.output, turn.yuxi.runs)
+    merge.items(turn.pisuan.output, turn.pisuan.runs)
     rememberSettledCooperationTurn(state, turn)
     merge.finish(true)
     return turn
@@ -347,7 +347,7 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
           const turns = peekThreadState(threadId)?.settledCooperationTurns
           const turnId = event.turn_id
           if (turns && !turns.has(turnId)) {
-            turns.set(turnId, { id: turnId, status: 'cancelled', current_run_id: event.yuxi.run_id })
+            turns.set(turnId, { id: turnId, status: 'cancelled', current_run_id: event.pisuan.run_id })
           }
         }
         chatThreads.updateThreadSummary(threadId, {
@@ -375,7 +375,7 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
           waiting?.status !== 'requires_action'
         )
           return
-        state.pendingInterrupt = pendingInterruptFromWaitpoint(waiting.yuxi.waitpoint, threadId)
+        state.pendingInterrupt = pendingInterruptFromWaitpoint(waiting.pisuan.waitpoint, threadId)
       })().catch((error) => console.warn('Failed to restore Turn waitpoint:', error))
       void resumeQueuedInputs(threadId)
     },
@@ -419,7 +419,7 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
       // 摘要只复用实际恢复的状态；读取历史后轮次可能已推进。
       const onRestored = (turn) => {
         if (!isCurrentThreadState(threadId, state)) return
-        const execution = turn?.yuxi
+        const execution = turn?.pisuan
         if (execution?.waitpoint || execution?.cancellation_pending) return
         const running = ['in_progress', 'queued'].includes(turn?.status)
         const { current_run_id: runId, result_run_id: resultId } = execution || {}
@@ -433,10 +433,10 @@ export const useSessionRuntimeStore = defineStore('sessionRuntime', () => {
       if (!isCurrentThreadState(threadId, state) || state.runStateVersion !== version) return false
       if (!initialHistory) {
         // 摘要可能来自旧执行，已经读取的终态以当前持久详情为准。
-        if (!state.currentTurnId && !state.isStreaming && sameExecution(lastSettled, session.yuxi.current_turn)) return false
+        if (!state.currentTurnId && !state.isStreaming && sameExecution(lastSettled, session.pisuan.current_turn)) return false
         return stream.resumeActiveRunForThread(threadId, { refreshHistory: fresh, session, onRestored })
       }
-      if (!sameExecution(initialHistory.current, session.yuxi.current_turn)) {
+      if (!sameExecution(initialHistory.current, session.pisuan.current_turn)) {
         // 新轮次的用户输入只在历史页提供正文，再按最新详情恢复订阅。
         await refreshThreadHistory(threadId)
         if (!isCurrentThreadState(threadId, state) || state.runStateVersion !== version) return false

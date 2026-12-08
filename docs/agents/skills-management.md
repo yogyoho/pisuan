@@ -26,7 +26,7 @@ Skill 是一个可复用的操作说明包，通常包含一个 `SKILL.md`、提
 
 ## 对话组件 Skill
 
-内置 `chat-widgets` 用于图片、图文卡片、柱状图、折线图和简短表单。内置“智能助手”预设预加载 `chat-widgets`，从首轮获得完整说明。用户无需指定 Skill 或编写 JSON。其他未配置预加载的 Chatbot 通过 Skill 描述发现用途并按需读取正文。组件 Skill 遵循已选且可访问的资源范围。Skill 的组件字段和完整 JSON 示例由 [SKILL.md](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/builtin/chat-widgets/SKILL.md) 维护。
+内置 `chat-widgets` 用于图片、图文卡片、柱状图、折线图和简短表单。内置“智能助手”预设预加载 `chat-widgets`，从首轮获得完整说明。用户无需指定 Skill 或编写 JSON。其他未配置预加载的 Chatbot 通过 Skill 描述发现用途并按需读取正文。组件 Skill 遵循已选且可访问的资源范围。Skill 的组件字段和完整 JSON 示例由 [SKILL.md](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/builtin/chat-widgets/SKILL.md) 维护。
 
 普通会话可以直接说“帮我直观比较这几类阅读时间”“展示这几张图片”“把这张图与说明并排展示”或“让我填写出行日期和偏好，提交后再安排行程”。纯图片展示优先使用单图或横向图片组；需要配合说明、参数或比较时，图片可以与 Card、Row、Col 组合。图文卡片使用已提供或已查询的真实图片地址，尚未读取画面时沿用用户描述。
 
@@ -84,7 +84,7 @@ Skill 不接受 `tool_dependencies`、`mcp_dependencies`、`skill_dependencies` 
 ```bash
 install -d -m 700 ./migration
 docker compose --env-file .env.prod -f docker-compose.prod.yml --profile container run --rm --no-deps \
-  -v "$PWD/migration:/migration" api uv run --no-sync --no-dev python -m yuxi.migrations.agent_plugins \
+  -v "$PWD/migration:/migration" api uv run --no-sync --no-dev python -m pisuan.migrations.agent_plugins \
   export /migration/agent-plugins --legacy-builtin deepwiki-official
 ```
 
@@ -93,7 +93,7 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml --profile contain
 核对计划中的 Agent、会话及 Skill，重点检查能力范围：
 
 - 选择了旧知识库连接或有权使用并已选择旧知识库 Skill 时，转换后的配置可启用 `knowledge-base`。`mcps: "all"` 保留对普通连接的动态选择。连接行、管理员启停状态和工具策略保留。
-- 自定义 Skill 的运行依赖随部署插件交付。核对导出的 `deployed/*.json`，将声明放入目标仓库的 `backend/yuxi/modules/extensions/plugins/deployed/`（目录缺失时创建），重建目标 API 镜像供迁移和服务共同使用。只有通用工具依赖的 Skill，以及内置 `image-gen`、`deep-research`，保留为普通 Skill。
+- 自定义 Skill 的运行依赖随部署插件交付。核对导出的 `deployed/*.json`，将声明放入目标仓库的 `backend/pisuan/modules/extensions/plugins/deployed/`（目录缺失时创建），重建目标 API 镜像供迁移和服务共同使用。只有通用工具依赖的 Skill，以及内置 `image-gen`、`deep-research`，保留为普通 Skill。
 - 在 0.8.0 中，激活或预加载共享 Skill 可以额外授予它声明的通用工具。0.8.1 丢弃这项隐式授权，保留 Agent 和会话原有的 `tools` 选择。审阅计划中的 `tool_dependencies`，特别是原来使用 `tools: []` 或显式列表的配置；仍需使用的工具由维护者在 Agent 配置中显式选择，并新建会话验证。已有会话继续使用其冻结的工具选择。
 - 转换一个原先单独选中的连接时，若新插件含额外连接、配套 Skill、工具或调用钩子，迁移会报告冲突。例：旧部署自定义了 aBridge。先在旧配置中移除该连接（全选改为其余连接的显式列表），升级后再按需启用整包。自定义 Skill 引用了插件专属连接时，同样需要先处理旧声明。可见性、依赖缺失或配置冲突修正后，重新导出到新目录并审阅。
 - 目标版本随代码分发的 Skill 与旧库中的上传包或远程包同名时（例如 `abridge`），导出和应用均会报告冲突。先在旧版备份已安装包和授权，使用另一标识重新安装、更新引用并核对内容和访问权限，再移除冲突标识并重新导出。
@@ -103,7 +103,7 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml --profile contain
 
 ```bash
 docker compose --env-file .env.prod -f docker-compose.prod.yml --profile container run --rm --no-deps \
-  -v "$PWD/migration:/migration" api uv run --no-sync --no-dev python -m yuxi.migrations.agent_plugins \
+  -v "$PWD/migration:/migration" api uv run --no-sync --no-dev python -m pisuan.migrations.agent_plugins \
   apply /migration/agent-plugins
 ```
 
@@ -164,7 +164,7 @@ GitHub 的 `owner/repo` 简写会被转换为 HTTPS 地址。临时 HOME 隔离�
 
 ### 新增内置 Skill
 
-在 `backend/yuxi/modules/extensions/skills/builtin/<slug>/` 新增目录，至少包含 `SKILL.md`。启动同步按目录名排序发现直接子目录，忽略下划线或点开头的目录。无需修改 Python 注册清单。
+在 `backend/pisuan/modules/extensions/skills/builtin/<slug>/` 新增目录，至少包含 `SKILL.md`。启动同步按目录名排序发现直接子目录，忽略下划线或点开头的目录。无需修改 Python 注册清单。
 
 `SKILL.md` frontmatter 唯一拥有名称、描述和版本。`slug` 必须与目录名一致，省略时使用 `name`；`version` 省略时为 `1.0.0`，建议使用引号包裹版本字符串。运行能力由插件声明，不能放入 Skill frontmatter。缺少根文件或元数据不合法时，启动同步明确失败。
 
@@ -231,6 +231,6 @@ Skill 的选择影响说明目录和预加载。共享投影按用户授权集�
 
 ## 源码定位与验证
 
-[Skill 访问契约](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/access.py)拥有权限与带锁读取，[内容编辑](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/edit.py)拥有修订校验与不可变包发布，[安装草稿](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/install_draft.py)拥有安装确认前的暂存。[内置同步](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/builtin/sync.py)由 `app-init` 调用；[运行时解析](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/extensions/skills/runtime.py)和[Skills middleware](https://github.com/xerrors/Yuxi/blob/main/backend/yuxi/modules/agents/runtime/middlewares/skills.py)分别拥有资源快照与模型可见性。
+[Skill 访问契约](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/access.py)拥有权限与带锁读取，[内容编辑](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/edit.py)拥有修订校验与不可变包发布，[安装草稿](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/install_draft.py)拥有安装确认前的暂存。[内置同步](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/builtin/sync.py)由 `app-init` 调用；[运行时解析](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/runtime.py)和[Skills middleware](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/runtime/middlewares/skills.py)分别拥有资源快照与模型可见性。
 
 [编辑 HTTP 测试](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/api/test_shared_skill_edit_router.py)覆盖修订冲突和保存结果，[投影集成测试](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/services/test_user_skill_projection.py)核对授权后的实际文件，[远程安装测试](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/sandbox/test_remote_skill_install.py)检查 CLI 全局安装后的个人文件和运行时发现。源码和固定测试不能证明第三方 Skill 的当前内容安全，安装前仍需审查目标包。

@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/yuxi/modules/agents/runtime/agent_backends/chatbot/prompt.py
+Owner：backend/pisuan/modules/agents/runtime/agent_backends/chatbot/prompt.py
 
 ## 问题
 
@@ -34,7 +34,7 @@ Owner：backend/yuxi/modules/agents/runtime/agent_backends/chatbot/prompt.py
 - 更新后稳定常识真实对话完成且 0 个工具调用。
 - 网页事实真实对话在原提示词下找到了官方文档，但进行了 4 次 `web_search` 和 4 次结果 `grep`。据此把常见单一事实查询改成最多一次搜索；更新提示词后的真实对话只调用 1 次 `web_search`、读取 1 次结果、未调用 Playwright，最终提供官方 Playwright 链接并按一句话作答。
 - Python Playwright 基线对话在 example.com 读取标题并截图。截图 `browser_screenshot.png` 经真实 `read_file` 读取；聊天最终消息使用 Image Widget，页面 DOM 中图片 `naturalWidth=1280`、`naturalHeight=823`，无 `present_artifacts` 调用。该证据不覆盖上游 CLI 的操作。
-- 对话 A 写入并读回 `yuxi_profile_probe=profile-20261016-A7C9`；重启 API/Worker 后，对话 B 读到同值。数据库回读两次运行均成功，Sandbox `generation=2` 未变化。这里只测了跨对话 profile，不执行真实账号登录。
+- 对话 A 写入并读回 `pisuan_profile_probe=profile-20261016-A7C9`；重启 API/Worker 后，对话 B 读到同值。数据库回读两次运行均成功，Sandbox `generation=2` 未变化。这里只测了跨对话 profile，不执行真实账号登录。
 - 提示词测试检查已安装浏览器 Skill 的选择与未安装提示；内置发现测试确认 shipping Skills 不含自定义 browser。
 - 真实 Skills 页面回读确认运行环境不再列出内置 browser；推荐分组可按两个子 Skill 的名称搜索，分别解析正确的官方仓库。固定 HTTP 响应验证双来源确认、空选择禁用、取消选中项不解析及来源 503 错误状态；未执行真实远程安装。浅/深色与 1440、1024、768、375px 下卡片内容没有溢出，已检查推荐区截图。
 - 后端相关测试 16 passed；全量 unit 2653 passed、61 skipped；前端 lint、625 项 unit 与 build 通过；工程信任检查的 66 项 unittest 与文档构建通过。

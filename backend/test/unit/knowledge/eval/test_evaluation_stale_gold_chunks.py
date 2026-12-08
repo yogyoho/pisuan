@@ -3,10 +3,10 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from yuxi.modules.knowledge.evaluation import evaluator as evaluator_module
-from yuxi.modules.knowledge.evaluation import service as service_module
-from yuxi.modules.knowledge.evaluation.metrics import EvaluationMetricsCalculator
-from yuxi.modules.knowledge.evaluation.service import EvaluationService
+from pisuan.modules.knowledge.evaluation import evaluator as evaluator_module
+from pisuan.modules.knowledge.evaluation import service as service_module
+from pisuan.modules.knowledge.evaluation.metrics import EvaluationMetricsCalculator
+from pisuan.modules.knowledge.evaluation.service import EvaluationService
 
 
 class FakeContext:

@@ -12,18 +12,18 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tools import tool
 from pydantic import Field
 
-from yuxi.modules.agents.runtime.middlewares import plugins
-from yuxi.modules.agents.runtime.middlewares.authorization import AgentExecutionRevoked
-from yuxi.modules.agents.runtime.middlewares.tool_error_guard import ToolErrorGuardMiddleware
-from yuxi.modules.extensions.plugins.abridge.plugin import AbridgePlugin
-from yuxi.modules.extensions.plugins.registry import get_plugin, get_plugin_skill_directories
-from yuxi.shared.errors import PermissionDeniedError
+from pisuan.modules.agents.runtime.middlewares import plugins
+from pisuan.modules.agents.runtime.middlewares.authorization import AgentExecutionRevoked
+from pisuan.modules.agents.runtime.middlewares.tool_error_guard import ToolErrorGuardMiddleware
+from pisuan.modules.extensions.plugins.abridge.plugin import AbridgePlugin
+from pisuan.modules.extensions.plugins.registry import get_plugin, get_plugin_skill_directories
+from pisuan.shared.errors import PermissionDeniedError
 
 
 @pytest.fixture
 def context():
     """提供已授权插件入口与配套说明的运行快照。"""
-    entry = Path(__file__).parents[3] / "yuxi/modules/extensions/plugins/abridge/skills/abridge/SKILL.md"
+    entry = Path(__file__).parents[3] / "pisuan/modules/extensions/plugins/abridge/skills/abridge/SKILL.md"
     return SimpleNamespace(
         uid="caller",
         plugins=["abridge"],

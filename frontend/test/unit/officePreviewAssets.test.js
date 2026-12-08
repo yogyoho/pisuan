@@ -21,7 +21,7 @@ const walk = async (directory) => {
 }
 
 test('Office 预览资源由构建产物同源提供，且不进入入口包', async () => {
-  const outDir = join(tmpdir(), `yuxi-office-assets-${Date.now()}`)
+  const outDir = join(tmpdir(), `pisuan-office-assets-${Date.now()}`)
   try {
     await build({
       root: frontendRoot,

@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import yuxi.modules.workspace.services.files as svc
-from yuxi.shared.errors import InvalidOperationError
+import pisuan.modules.workspace.services.files as svc
+from pisuan.shared.errors import InvalidOperationError
 
 
 @pytest.mark.asyncio

@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import update
 from test.live_api_cleanup import make_test_session_title
 
-from yuxi.infrastructure.minio import ObjectSizeLimitError, get_minio_client
-from yuxi.modules.knowledge.models import KnowledgeFile
-from yuxi.shared.files import MAX_FILE_PREVIEW_BYTES
+from pisuan.infrastructure.minio import ObjectSizeLimitError, get_minio_client
+from pisuan.modules.knowledge.models import KnowledgeFile
+from pisuan.shared.files import MAX_FILE_PREVIEW_BYTES
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
 

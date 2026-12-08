@@ -18,10 +18,10 @@
         <div class="header__left">
           <slot name="header-left"></slot>
           <div
-            v-if="currentThread?.yuxi.title && currentThread.yuxi.title !== '新的对话'"
+            v-if="currentThread?.pisuan.title && currentThread.pisuan.title !== '新的对话'"
             class="session-title"
           >
-            {{ currentThread.yuxi.title }}
+            {{ currentThread.pisuan.title }}
           </div>
         </div>
         <div class="header__right">

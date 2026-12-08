@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/yuxi/modules/knowledge/mcp/server.py
+Owner：backend/pisuan/modules/knowledge/mcp/server.py
 
 ## 问题
 
@@ -16,9 +16,9 @@ Agent 侧五个知识查询工具的名称、参数和结果形状与 MCP 保持
 
 外部 API Key 与内部委托使用相同五个只读工具。`list_kbs` 可附带文档能力，供资源选择器和来源标注使用。不提供 Agent 原件下载工具，原有管理文件下载接口保留。内部 HTTP 客户端不跟随重定向，不读取环境代理，避免委托凭据离开平台连接。
 
-`YUXI_KNOWLEDGE_ENABLED` 默认开启。关闭时，API 集中装配层不初始化知识库执行器、不注册 Knowledge MCP 及管理路由；worker 不领取或补发知识任务，保留 PostgreSQL pending 意图和投影清理意图。Compose 关闭覆盖把 Milvus、etcd 和 Neo4j 副本数设为零，不删除持久挂载；原代码、Schema、配置和数据保留。普通聊天继续，内置 Skill 文件保留，知识工具不进入可用目录，会话知识选择保留。不存在本地调用 fallback。
+`PISUAN_KNOWLEDGE_ENABLED` 默认开启。关闭时，API 集中装配层不初始化知识库执行器、不注册 Knowledge MCP 及管理路由；worker 不领取或补发知识任务，保留 PostgreSQL pending 意图和投影清理意图。Compose 关闭覆盖把 Milvus、etcd 和 Neo4j 副本数设为零，不删除持久挂载；原代码、Schema、配置和数据保留。普通聊天继续，内置 Skill 文件保留，知识工具不进入可用目录，会话知识选择保留。不存在本地调用 fallback。
 
-启用 Knowledge 时，API 与 worker 在普通安全初始化之前校验显式共享的 `JWT_SECRET_KEY` 和 `YUXI_INSTANCE_ID`。worker 在任何恢复、补发和消费之前初始化已有知识库执行器，并建立真实 Neo4j 会话。后端未就绪使进程启动失败，由现有 Compose 重启策略恢复，pending 任务不被提前领取；worker 关闭释放共享图连接。关闭模式跳过这些 Knowledge 前提。
+启用 Knowledge 时，API 与 worker 在普通安全初始化之前校验显式共享的 `JWT_SECRET_KEY` 和 `PISUAN_INSTANCE_ID`。worker 在任何恢复、补发和消费之前初始化已有知识库执行器，并建立真实 Neo4j 会话。后端未就绪使进程启动失败，由现有 Compose 重启策略恢复，pending 任务不被提前领取；worker 关闭释放共享图连接。关闭模式跳过这些 Knowledge 前提。
 
 Knowledge MCP 模块拥有专属身份签验、SDK Auth、协议服务端与产品读取，通用 identity 提供用户及密钥基础能力；权限由 Knowledge access/service 拥有；通用 MCP 负责标准工具发现和管理员执行策略；bootstrap、worker 与 Compose 拥有启动顺序和启停。本决定部分取代[内置知识库 MCP](./2026-10-15-knowledge-mcp.md)的仅 API Key 与始终挂载条款，并对[资源选择](./2026-09-27-explicit-resource-selection.md)增加知识库在 MCP 执行交集的例外。外部客户端说明与错误指导继续由[模型调用体验](./2026-10-15-knowledge-mcp-client-experience.md)拥有。
 

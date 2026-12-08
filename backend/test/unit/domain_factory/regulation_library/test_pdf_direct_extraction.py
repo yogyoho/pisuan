@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock
 import pypdf
 from PIL import Image
 
-from yuxi.modules.background_jobs.registry import get_job_definition
-from yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction import (
+from pisuan.modules.background_jobs.registry import get_job_definition
+from pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction import (
     DirectTableCandidate,
     extract_clause_candidates,
     extract_table_candidates,
@@ -129,7 +129,7 @@ a）人工合成材料厚度应不小于1.5mm。
 
 def test_pdf_direct_extract_task_is_registered():
     definition = get_job_definition("regulation_pdf_direct_extract")
-    assert definition.module == "yuxi.modules.domain_factory.regulation_library.pdf_direct_worker"
+    assert definition.module == "pisuan.modules.domain_factory.regulation_library.pdf_direct_worker"
     assert definition.function == "run_pdf_direct_extract"
     # 上游 0.8 没有独立的取消钩子：取消路径复用失败钩子（见 test_pdf_direct_worker_candidates.py）
     assert definition.failure_function == "fail_pdf_direct_extract"
@@ -137,14 +137,14 @@ def test_pdf_direct_extract_task_is_registered():
 
 async def test_resolve_engine_id_uses_system_default_ocr_engine(monkeypatch):
     """直连抽取不得硬编码引擎：未指定时须读「系统设置 - OCR 配置」的默认值。"""
-    import yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
+    import pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
 
     class _FakeOptions:
         async def get(self, db=None):
             return {"default_ocr_engine": "rapid_ocr"}
 
     # _resolve_engine_id 在函数内 from ... import，故替换模块属性即可生效
-    monkeypatch.setattr("yuxi.modules.system.options.system_options", _FakeOptions())
+    monkeypatch.setattr("pisuan.modules.system.options.system_options", _FakeOptions())
     assert await ext._resolve_engine_id(None) == "rapid_ocr"
     # 显式指定时以调用方为准，便于排障与重跑指定引擎
     assert await ext._resolve_engine_id("paddleocr_pp_structure_v3") == "paddleocr_pp_structure_v3"
@@ -153,13 +153,13 @@ async def test_resolve_engine_id_uses_system_default_ocr_engine(monkeypatch):
 async def test_resolve_engine_id_rejects_unknown_engine(monkeypatch):
     import pytest
 
-    import yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
+    import pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
 
     class _FakeOptions:
         async def get(self, db=None):
             return {"default_ocr_engine": "rapid_ocr"}
 
-    monkeypatch.setattr("yuxi.modules.system.options.system_options", _FakeOptions())
+    monkeypatch.setattr("pisuan.modules.system.options.system_options", _FakeOptions())
     with pytest.raises(ValueError, match="不支持的 OCR 引擎"):
         await ext._resolve_engine_id("no_such_engine")
 
@@ -191,8 +191,8 @@ async def test_page_image_goes_through_document_parse_layer(monkeypatch, tmp_pat
 
     0.7 线直接调用解析器的单图方法；上游 0.8 的引擎契约只有文件级的 process_file。
     """
-    import yuxi.infrastructure.document_parsing.parser as parser_mod
-    import yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
+    import pisuan.infrastructure.document_parsing.parser as parser_mod
+    import pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
 
     calls = []
     monkeypatch.setattr(parser_mod, "parse", _fake_document_parse(calls))
@@ -209,9 +209,9 @@ async def test_page_image_goes_through_document_parse_layer(monkeypatch, tmp_pat
 
 async def test_page_ocr_only_renders_requested_pages_and_resolves_options_once(monkeypatch, tmp_path):
     """只对候选页做 OCR：每页一张 2 倍缩放的页图交给解析层，引擎配置只解析一次。"""
-    import yuxi.infrastructure.document_parsing.parser as parser_mod
-    import yuxi.modules.documents.service as documents_service
-    import yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
+    import pisuan.infrastructure.document_parsing.parser as parser_mod
+    import pisuan.modules.documents.service as documents_service
+    import pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
 
     pdf_path = tmp_path / "source.pdf"
     _write_blank_pdf(pdf_path, 3)
@@ -237,9 +237,9 @@ async def test_page_ocr_only_renders_requested_pages_and_resolves_options_once(m
 
 async def test_prescan_runs_rapid_ocr_on_every_page(monkeypatch, tmp_path):
     """没有文本层的扫描件：RapidOCR 逐页预筛，页数与 PDF 一致。"""
-    import yuxi.infrastructure.document_parsing.parser as parser_mod
-    import yuxi.modules.documents.service as documents_service
-    import yuxi.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
+    import pisuan.infrastructure.document_parsing.parser as parser_mod
+    import pisuan.modules.documents.service as documents_service
+    import pisuan.modules.domain_factory.regulation_library.pdf_direct_extraction as ext
 
     pdf_path = tmp_path / "scanned.pdf"
     _write_blank_pdf(pdf_path, 4)

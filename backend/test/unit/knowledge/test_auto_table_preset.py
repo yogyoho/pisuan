@@ -1,5 +1,5 @@
 # auto_select_table_preset 单测：表格占比阈值、显式预设跳过、幂等标记。
-from yuxi.modules.knowledge.chunking.dispatcher import auto_select_table_preset
+from pisuan.modules.knowledge.chunking.dispatcher import auto_select_table_preset
 
 
 def md_with_tables(n: int) -> str:

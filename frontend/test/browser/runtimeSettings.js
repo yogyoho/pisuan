@@ -105,8 +105,8 @@ async page => {
     const ratio = await meter.evaluate(el => el.querySelector('.sandbox-disk-fill').getBoundingClientRect().width / el.getBoundingClientRect().width * 100)
     check(Math.abs(ratio - percentage) < 0.2, '可见填充宽度与容量比值一致')
     await checkCards(1440)
-    await panel.screenshot({ path: '/tmp/yuxi-runtime-settings-light.png' })
-    await page.locator('.settings-modal:visible').screenshot({ path: '/tmp/yuxi-runtime-settings-modal.png' })
+    await panel.screenshot({ path: '/tmp/pisuan-runtime-settings-light.png' })
+    await page.locator('.settings-modal:visible').screenshot({ path: '/tmp/pisuan-runtime-settings-modal.png' })
     await panel.getByRole('button', { name: '环境变量使用说明' }).focus()
     await page.getByRole('tooltip').waitFor()
     const help = panel.getByRole('button', { name: '环境变量使用说明' })
@@ -121,11 +121,11 @@ async page => {
     check(await panel.getByText(/已匹配|验证时间|管理账户级环境变量/).count() === 0, '成功不应产生重复说明、匹配文案或时间行')
     check(await panel.locator('.env-verification').count() === 0, '成功不应保留额外结果区域')
     await page.getByRole('tooltip').waitFor({ state: 'hidden' })
-    await panel.screenshot({ path: '/tmp/yuxi-runtime-settings-verified.png' })
+    await panel.screenshot({ path: '/tmp/pisuan-runtime-settings-verified.png' })
     mismatch = true
     await panel.getByRole('button', { name: '验证配置' }).click()
     await panel.getByText('不一致', { exact: true }).waitFor()
-    await panel.screenshot({ path: '/tmp/yuxi-runtime-settings-mismatch.png' })
+    await panel.screenshot({ path: '/tmp/pisuan-runtime-settings-mismatch.png' })
     await panel.getByRole('button', { name: '添加变量', exact: true }).click()
     await panel.getByRole('textbox', { name: '变量名', exact: true }).fill('EXAMPLE_TOKEN')
     await panel.getByLabel('EXAMPLE_TOKEN的值', { exact: true }).fill('second-synthetic-value')
@@ -150,14 +150,14 @@ async page => {
         await page.setViewportSize({ width, height: 900 })
         await checkCards(width)
         await checkMenu()
-        await panel.screenshot({ path: `/tmp/yuxi-runtime-settings-${theme}-${width}.png` })
+        await panel.screenshot({ path: `/tmp/pisuan-runtime-settings-${theme}-${width}.png` })
       }
     }
     holdEnv = true
     await panel.getByRole('button', { name: '刷新环境变量' }).click()
     await panel.locator('.ant-spin-spinning .ant-spin-dot').waitFor()
     check(await panel.getByRole('button', { name: '验证配置' }).isDisabled(), '加载期间禁止验证')
-    await panel.screenshot({ path: '/tmp/yuxi-runtime-settings-loading.png' })
+    await panel.screenshot({ path: '/tmp/pisuan-runtime-settings-loading.png' })
     holdEnv = false; releaseEnv()
     await panel.locator('.ant-spin-spinning .ant-spin-dot').waitFor({ state: 'hidden' })
     status = { backend: 'container', state: 'not_created', busy: false, active_runs: [], active_operations: 0 }
@@ -171,7 +171,7 @@ async page => {
     unavailable = true
     await panel.getByRole('button', { name: '刷新环境状态' }).click()
     await panel.getByText('执行节点暂不可用', { exact: true }).waitFor()
-    await panel.screenshot({ path: '/tmp/yuxi-runtime-settings-empty-error.png' })
+    await panel.screenshot({ path: '/tmp/pisuan-runtime-settings-empty-error.png' })
     check(unknownRequests.length === 0, `未声明请求：${JSON.stringify(unknownRequests)}`)
     return { status: 'passed', widths: [1440, 1024, 768], cases: ['real settings modal', 'right aligned dropdown', 'Escape focus', 'horizontal cards', 'long keys', 'light/dark', 'conceal/reveal', 'add/save/read/delete', 'match/mismatch', 'draft invalidation', 'loading', 'empty', 'error', 'ephemeral'] }
   } finally {

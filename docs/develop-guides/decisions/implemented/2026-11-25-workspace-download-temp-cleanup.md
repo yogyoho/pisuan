@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/yuxi/api/responses/files.py
+Owner：backend/pisuan/api/responses/files.py
 
 ## 问题
 
