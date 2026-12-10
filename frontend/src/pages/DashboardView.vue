@@ -156,7 +156,8 @@ defineExpose({ loading })
   min-width: 0;
 }
 .dashboard-grid :deep(.ant-card-head-title) {
-  font-size: 15px !important;
+  font-size: var(--type-card-size) !important;
+  font-weight: var(--type-weight-semibold);
 }
 .dashboard-grid :deep(.ant-card-head) {
   min-height: 52px !important;
@@ -172,10 +173,12 @@ defineExpose({ loading })
   display: none;
 }
 .dashboard-grid :deep(.dashboard-card-metric-grid .dashboard-metric-label) {
-  font-size: 11px;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 .dashboard-grid :deep(.dashboard-card-metric-grid .dashboard-metric-value) {
-  font-size: 22px;
+  font-size: var(--type-page-size);
+  font-weight: var(--type-weight-semibold);
 }
 @media (max-width: 1200px) {
   .dashboard-grid {

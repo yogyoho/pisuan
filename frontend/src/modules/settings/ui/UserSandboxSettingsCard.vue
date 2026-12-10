@@ -351,7 +351,7 @@ defineExpose({ refresh })
 }
 .sandbox-heading .settings-section-title {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--type-section-size);
 }
 .sandbox-header .settings-header-actions {
   margin-left: auto;

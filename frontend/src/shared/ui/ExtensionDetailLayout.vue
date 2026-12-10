@@ -320,7 +320,7 @@ const emit = defineEmits(['update:activeKey'])
 :deep(.extension-detail-section-heading h3) {
   margin: 0 0 4px;
   color: var(--color-text);
-  font-size: 15px;
+  font-size: var(--type-section-size);
   font-weight: var(--type-weight-semibold);
   line-height: var(--type-leading-tight);
 }

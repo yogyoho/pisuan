@@ -1184,8 +1184,8 @@ onBeforeUnmount(() => {
 
 .tr-section-no {
   color: var(--main-color);
-  font-size: 25px;
-  font-weight: 600;
+  font-size: var(--type-page-size);
+  font-weight: var(--type-weight-semibold);
   line-height: 1;
   letter-spacing: -0.04em;
 }
@@ -1914,7 +1914,7 @@ onBeforeUnmount(() => {
   margin-bottom: 8px;
 
   .tr-sec-no {
-    font-size: 18px;
+    font-size: var(--type-section-size);
   }
 
   b {
@@ -2446,7 +2446,7 @@ onBeforeUnmount(() => {
     border-bottom: 1px solid var(--gray-100);
 
     .tr-section-no {
-      font-size: 20px;
+      font-size: var(--type-section-size);
     }
 
     .tr-section-title {

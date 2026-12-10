@@ -165,7 +165,7 @@
               </td>
               <td>
                 <template v-if="effScale(record) != null">
-                  <span class="mono" style="font-size: 12px" :title="candidatesTitle(record)">{{
+                  <span class="mono" style="font-size: var(--type-meta-size)" :title="candidatesTitle(record)">{{
                     effScale(record)
                   }}</span>
                   <span
@@ -587,7 +587,7 @@ onMounted(fetchList)
 }
 
 .rep-rid {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--gray-400);
   margin-top: 2px;
@@ -617,8 +617,8 @@ onMounted(fetchList)
   background: var(--gray-50);
 
   .name {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
   }
 
   .pill-stage,

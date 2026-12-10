@@ -84,7 +84,7 @@
                   flex-wrap: wrap;
                 "
               >
-                <span style="font-size: 12px; color: var(--color-text-tertiary)">写入槽位：</span>
+                <span style="font-size: var(--type-meta-size); color: var(--color-text-tertiary)">写入槽位：</span>
                 <span v-for="s in activeFormula.slots" :key="s" class="slot-chip">{{
                   slotTag(s)
                 }}</span>
@@ -418,7 +418,7 @@ onMounted(fetchFormulas)
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--color-text-tertiary);
-    font-family: 'JetBrains Mono', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
   }
 }

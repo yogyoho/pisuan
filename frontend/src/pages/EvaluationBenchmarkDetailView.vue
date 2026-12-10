@@ -681,24 +681,24 @@ onUnmounted(() => {
   min-width: 150px;
   max-width: min(360px, 38vw);
   padding: 0;
-  color: var(--gray-900);
-  font-size: 14px;
+  color: var(--color-text);
+  font-size: var(--type-card-size);
 }
 
 :deep(.benchmark-run-select.ant-select:not(.ant-select-disabled) .ant-select-selector) {
   padding: 0 24px 0 0;
   border: 0;
   box-shadow: none;
-  color: var(--gray-900);
-  font-weight: 600;
+  color: var(--color-text);
+  font-weight: var(--type-weight-semibold);
 }
 
 :deep(.benchmark-run-select .ant-select-selection-item) {
   max-width: 100%;
   overflow: hidden;
   padding-inline-end: 0;
-  color: var(--gray-900);
-  font-weight: 600 !important;
+  color: var(--color-text);
+  font-weight: var(--type-weight-semibold) !important;
   text-overflow: ellipsis;
 }
 
@@ -734,16 +734,17 @@ onUnmounted(() => {
 
   strong {
     overflow: hidden;
-    color: var(--gray-900);
-    font-size: 15px;
+    color: var(--color-text);
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   span {
     overflow: hidden;
-    color: var(--gray-500);
-    font-size: 12px;
+    color: var(--color-text-tertiary);
+    font-size: var(--type-meta-size);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -764,14 +765,15 @@ onUnmounted(() => {
   }
 
   small {
-    color: var(--gray-500);
-    font-size: 10px;
+    color: var(--color-text-tertiary);
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-weight-medium);
   }
 
   strong {
-    color: var(--gray-900);
-    font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, monospace);
-    font-size: 13px;
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    font-size: var(--type-dense-size);
     font-variant-numeric: tabular-nums;
   }
 }
@@ -801,8 +803,9 @@ onUnmounted(() => {
 }
 
 .benchmark-filter-note {
-  color: var(--gray-400);
-  font-size: 11px;
+  color: var(--color-text-disabled);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-regular);
   white-space: nowrap;
 }
 
@@ -841,16 +844,16 @@ onUnmounted(() => {
   :deep(.ant-table-thead > tr > th) {
     padding: 8px 10px;
     background: var(--gray-50);
-    color: var(--gray-700);
-    font-size: 12px;
-    font-weight: 600;
+    color: var(--color-text-secondary);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-medium);
   }
 
   :deep(.ant-table-tbody > tr > td) {
     padding: 8px 10px;
-    color: var(--gray-700);
-    font-size: 12px;
-    line-height: 1.5;
+    color: var(--color-text);
+    font-size: var(--type-dense-size);
+    line-height: var(--type-leading-snug);
     vertical-align: top;
   }
 
@@ -864,8 +867,8 @@ onUnmounted(() => {
 }
 
 .benchmark-index {
-  color: var(--gray-500);
-  font-family: var(--mono-font, ui-monospace, monospace);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -877,22 +880,22 @@ onUnmounted(() => {
 }
 
 .benchmark-cell-primary {
-  color: var(--gray-900);
-  font-size: 13px;
+  color: var(--color-text);
+  font-size: var(--type-dense-size);
 }
 
 .benchmark-cell-secondary {
-  color: var(--gray-600);
+  color: var(--color-text-secondary);
 }
 
 .benchmark-cell-code {
-  color: var(--gray-600);
-  font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 11px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
 }
 
 .benchmark-cell-empty {
-  color: var(--gray-400);
+  color: var(--color-text-disabled);
 }
 
 :deep(.benchmark-table-nowrap .ant-table-cell) {
@@ -932,8 +935,9 @@ onUnmounted(() => {
 
 .benchmark-run-meta {
   min-width: 0;
-  color: var(--gray-500);
-  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-regular);
   white-space: nowrap;
 }
 
@@ -977,14 +981,15 @@ onUnmounted(() => {
   }
 
   small {
-    color: var(--gray-500);
-    font-size: 10px;
+    color: var(--color-text-tertiary);
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-weight-medium);
   }
 
   strong {
-    color: var(--gray-800);
-    font-family: var(--mono-font, ui-monospace, monospace);
-    font-size: 11px;
+    color: var(--color-text-secondary);
+    font-family: var(--font-mono);
+    font-size: var(--type-meta-size);
   }
 }
 

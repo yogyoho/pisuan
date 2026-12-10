@@ -121,8 +121,9 @@ onMounted(async () => {
     padding: 0;
 
     .ant-result-title {
-      font-size: 20px;
-      color: var(--gray-800);
+      font-size: var(--type-header-size);
+      font-weight: var(--type-weight-semibold);
+      color: var(--color-text);
     }
 
     .ant-result-subtitle {

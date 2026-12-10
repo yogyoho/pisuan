@@ -90,7 +90,7 @@ const query = computed(() => {
     line-height: 1.5;
     color: var(--gray-700);
     white-space: pre-wrap;
-    font-family: monospace;
+    font-family: var(--font-mono);
   }
 
   .no-results {

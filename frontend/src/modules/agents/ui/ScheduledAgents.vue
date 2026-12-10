@@ -526,14 +526,14 @@ defineExpose({ beforeLeave: flushAutoSave, loading, saving })
   }
 
   strong {
-    color: var(--gray-900);
-    font-size: 13px;
-    font-weight: 550;
+    color: var(--color-text);
+    font-size: var(--type-dense-size);
+    font-weight: var(--type-weight-medium);
   }
 
   small {
-    color: var(--gray-400);
-    font-size: 12px;
+    color: var(--color-text-disabled);
+    font-size: var(--type-meta-size);
     font-variant-numeric: tabular-nums;
   }
 }

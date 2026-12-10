@@ -102,7 +102,7 @@ const formatNumber = (num) => {
         font-size: 1rem;
         font-weight: 600;
         color: var(--main-color);
-        font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+        font-family: var(--font-mono);
         word-break: break-all;
       }
     }

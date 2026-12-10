@@ -323,7 +323,7 @@ function renderCallStatsChart() {
           total += param.value
           const truncatedName = truncateLegend(param.seriesName)
           const isHovered = param.seriesName === hoveredSeriesName
-          const itemStyle = isHovered ? 'font-weight:700;color:var(--gray-900)' : ''
+          const itemStyle = isHovered ? 'font-weight:600;color:var(--color-text)' : ''
           result += `<span style="display:inline-block;margin-right:5px;border-radius:10px;width:10px;height:10px;background-color:${param.color}"></span>`
           result += `<span style="${itemStyle}">${truncatedName}: ${formatValueForDisplay(param.value)}</span><br/>`
         })
@@ -335,7 +335,7 @@ function renderCallStatsChart() {
           sessions: '会话趋势'
         }
         const formattedTotal = formatValueForDisplay(total)
-        return `<div style="font-weight:bold;margin-bottom:5px">${labelMap[callDataType.value]}</div>${result}${isConversation.value ? '' : `<strong>${missingNote ? '已报合计' : '总计'}: ${formattedTotal}</strong>`}`
+        return `<div style="font-weight:600;margin-bottom:5px">${labelMap[callDataType.value]}</div>${result}${isConversation.value ? '' : `<strong>${missingNote ? '已报合计' : '总计'}: ${formattedTotal}</strong>`}`
       }
     },
     legend: {

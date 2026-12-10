@@ -233,10 +233,10 @@ const copyNodeJson = async () => {
 
 <style scoped lang="less">
 .json-node-row {
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--gray-900);
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-leading-relaxed);
+  color: var(--color-text);
   word-break: break-all;
 }
 

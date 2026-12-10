@@ -82,9 +82,9 @@
 }
 
 .dashboard-card .ant-card-head-title {
-  font-size: 18px !important;
-  font-weight: 600 !important;
-  color: var(--gray-1000) !important;
+  font-size: var(--type-card-size) !important;
+  font-weight: var(--type-weight-semibold) !important;
+  color: var(--color-text) !important;
 }
 
 .dashboard-card .ant-card-body {

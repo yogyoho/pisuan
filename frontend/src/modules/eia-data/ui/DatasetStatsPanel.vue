@@ -747,14 +747,15 @@ onBeforeUnmount(cleanup)
   }
 
   .metric-label {
-    font-size: 12px;
-    color: var(--gray-500);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-medium);
+    color: var(--color-text-tertiary);
   }
 
   .metric-value {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--gray-800);
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
+    color: var(--color-text);
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
 
@@ -950,8 +951,8 @@ onBeforeUnmount(cleanup)
   }
 
   b {
-    font-size: 13px;
-    font-weight: 700;
+    font-size: var(--type-dense-size);
+    font-weight: var(--type-weight-semibold);
     color: var(--main-600);
     font-variant-numeric: tabular-nums;
 
@@ -1040,15 +1041,15 @@ onBeforeUnmount(cleanup)
 }
 
 .quality-count {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--gray-800);
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
+  color: var(--color-text);
   font-variant-numeric: tabular-nums;
 
   small {
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--gray-500);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-regular);
+    color: var(--color-text-tertiary);
   }
 }
 
@@ -1199,7 +1200,7 @@ onBeforeUnmount(cleanup)
 }
 
 .ds-mono {
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 </style>

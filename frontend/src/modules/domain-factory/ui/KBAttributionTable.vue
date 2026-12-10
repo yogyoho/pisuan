@@ -250,7 +250,7 @@ defineExpose({ refresh: fetchList })
 }
 
 .mono {
-  font-family: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 

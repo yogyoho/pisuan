@@ -403,9 +403,9 @@ const tokenUsageSupplementRows = computed(() => {
 
 .token-usage-card-percent {
   display: block;
-  color: var(--gray-900);
-  font-size: 18px;
-  font-weight: 600;
+  color: var(--color-text);
+  font-size: var(--type-page-size);
+  font-weight: var(--type-weight-semibold);
   font-variant-numeric: proportional-nums;
   line-height: 1.1;
 }

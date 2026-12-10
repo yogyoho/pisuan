@@ -138,7 +138,7 @@ async function copy(text) {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--gray-800);
-  font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 

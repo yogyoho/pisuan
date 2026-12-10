@@ -216,8 +216,8 @@ defineExpose({ refresh: fetchBoard })
   color: var(--color-text-secondary);
 
   b {
-    font-weight: 700;
-    color: var(--gray-800);
+    font-weight: var(--type-weight-semibold);
+    color: var(--color-text);
   }
 }
 
@@ -282,9 +282,9 @@ defineExpose({ refresh: fetchBoard })
   border-radius: 3px;
   background: var(--gray-100);
   color: var(--color-text-tertiary);
-  font-size: 10px;
+  font-size: var(--type-caption-size);
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--type-weight-medium);
 }
 </style>
 

@@ -322,7 +322,7 @@ onMounted(fetchAll)
   border-top: 1px solid var(--hairline);
   background: transparent;
   color: var(--color-text);
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.8;
   padding: 14px 16px;

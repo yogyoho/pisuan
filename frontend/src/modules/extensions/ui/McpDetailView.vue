@@ -566,7 +566,7 @@ onMounted(() => {
               font-weight: 500;
               font-size: 13px;
               color: var(--gray-900);
-              font-family: 'Monaco', 'Consolas', monospace;
+              font-family: var(--font-mono);
             }
             .param-required {
               font-size: 11px;
@@ -581,7 +581,7 @@ onMounted(() => {
               background: var(--gray-100);
               padding: 1px 6px;
               border-radius: 3px;
-              font-family: 'Monaco', 'Consolas', monospace;
+              font-family: var(--font-mono);
             }
           }
 

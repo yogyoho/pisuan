@@ -643,8 +643,8 @@ const handleClear = () => {
   border-radius: 4px;
   color: var(--gray-600);
   background: var(--gray-100);
-  font-size: 10px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .model-signal-icon {

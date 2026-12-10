@@ -722,7 +722,7 @@ onUnmounted(() => {
   outline: none;
   background: transparent;
   color: var(--gray-1000);
-  font-size: 18px;
+  font-size: var(--type-section-size);
   line-height: 24px;
 
   &::placeholder {

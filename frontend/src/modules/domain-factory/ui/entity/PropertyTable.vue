@@ -281,7 +281,7 @@ const handleSaveProperty = () => {
         placeholder="选择要并入的目标属性"
         :options="mergeTargetOptions"
       />
-      <p style="margin-top: 12px; font-size: 12px; color: #999">
+      <p class="merge-hint">
         合并后源属性被删除，其引用自动改写到目标属性，原属性名沉淀为目标的同义词。
       </p>
     </a-modal>
@@ -499,6 +499,13 @@ const handleSaveProperty = () => {
 }
 
 .muted {
-  color: var(--gray-400);
+  color: var(--color-text-disabled);
+}
+
+.merge-hint {
+  margin-top: 12px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-leading-relaxed);
 }
 </style>

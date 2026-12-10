@@ -653,8 +653,8 @@ onUnmounted(() => {
 }
 
 .back-home-btn {
-  color: var(--gray-600);
-  font-size: 14px;
+  color: var(--color-text-secondary);
+  font-size: var(--type-card-size);
   padding: 0 8px;
 
   &:hover,
@@ -703,16 +703,16 @@ onUnmounted(() => {
     max-width: 520px;
 
     .brand-title {
-      font-size: 52px;
-      font-weight: 700;
+      font-size: var(--type-display-size);
+      font-weight: var(--type-weight-semibold);
       margin-bottom: 20px;
       text-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
       letter-spacing: -0.5px;
     }
 
     .brand-subtitle {
-      font-size: 24px;
-      font-weight: 500;
+      font-size: 15px;
+      font-weight: var(--type-weight-regular);
       margin-bottom: 24px;
       opacity: 0.92;
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.28);
@@ -720,8 +720,8 @@ onUnmounted(() => {
     }
 
     .brand-description {
-      font-size: 18px;
-      line-height: 1.6;
+      font-size: var(--type-card-size);
+      line-height: var(--type-leading-relaxed);
       margin: 0;
       opacity: 0.82;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
@@ -733,10 +733,10 @@ onUnmounted(() => {
 
     p {
       margin: 0;
-      font-size: 14px;
+      font-size: var(--type-meta-size);
       color: rgba(255, 255, 255, 0.7);
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-      font-weight: 400;
+      font-weight: var(--type-weight-regular);
     }
   }
 }
@@ -773,26 +773,26 @@ onUnmounted(() => {
 
 .login-title {
   margin: 0;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 0.08em;
-  color: var(--gray-600);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
 }
 
 .login-brand {
   margin: 0;
-  font-size: 30px;
-  font-weight: 600;
+  font-size: var(--type-display-size);
+  font-weight: var(--type-weight-semibold);
   color: var(--main-color);
   line-height: 1.25;
 }
 
 .login-subtitle {
   margin: 0;
-  font-size: 16px;
-  color: var(--gray-600);
-  line-height: 1.6;
+  font-size: var(--type-card-size);
+  color: var(--color-text-secondary);
+  line-height: var(--type-leading-relaxed);
 }
 
 .login-content {
@@ -825,7 +825,8 @@ onUnmounted(() => {
   }
 
   :deep(.ant-btn) {
-    font-size: 16px;
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-medium);
     padding: 0.5rem;
     height: auto;
   }
@@ -839,8 +840,8 @@ onUnmounted(() => {
 
   h2 {
     margin-bottom: 16px;
-    font-size: 22px;
-    font-weight: 600;
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
     color: var(--main-color);
     text-align: left;
   }
@@ -853,7 +854,7 @@ onUnmounted(() => {
   border: 1px solid rgba(220, 38, 38, 0.25);
   border-radius: 8px;
   color: var(--stats-error-color);
-  font-size: 14px;
+  font-size: var(--type-card-size);
 }
 
 .third-party-login {
@@ -887,8 +888,8 @@ onUnmounted(() => {
       padding: 0 12px;
       background-color: var(--gray-0);
       position: relative;
-      color: var(--gray-600);
-      font-size: 14px;
+      color: var(--color-text-secondary);
+      font-size: var(--type-dense-size);
     }
   }
 
@@ -905,7 +906,8 @@ onUnmounted(() => {
       justify-content: center;
       gap: 8px;
       height: 44px;
-      font-size: 16px;
+      font-size: var(--type-card-size);
+      font-weight: var(--type-weight-medium);
       border-color: var(--gray-300);
       color: var(--gray-700);
 
@@ -960,13 +962,13 @@ onUnmounted(() => {
       flex: 1;
 
       .alert-title {
-        font-weight: 600;
-        font-size: 16px;
+        font-weight: var(--type-weight-semibold);
+        font-size: var(--type-section-size);
         margin-bottom: 2px;
       }
 
       .alert-message {
-        font-size: 14px;
+        font-size: var(--type-dense-size);
         opacity: 0.9;
       }
     }
@@ -989,9 +991,9 @@ onUnmounted(() => {
 }
 
 .agreement-row {
-  font-size: 13px;
-  color: var(--gray-600);
-  line-height: 1.6;
+  font-size: var(--type-dense-size);
+  color: var(--color-text-secondary);
+  line-height: var(--type-leading-relaxed);
 
   :deep(.ant-checkbox-wrapper) {
     display: inline-flex;

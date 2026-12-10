@@ -183,7 +183,7 @@ onMounted(loadOption)
   border-radius: 6px;
   background: var(--gray-50);
   color: var(--gray-700);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   line-height: 18px;
 }

@@ -276,7 +276,7 @@ watch(
 }
 .env-key,
 .font-mono {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 .env-key {

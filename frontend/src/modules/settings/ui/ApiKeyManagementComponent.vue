@@ -516,7 +516,7 @@ onMounted(() => {
 
 .apikey-management {
   .code-badge {
-    font-family: 'JetBrains Mono', 'Fira Code', 'Menlo', monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     color: var(--gray-700);
     background: var(--gray-50);
@@ -550,7 +550,7 @@ onMounted(() => {
 
     .secret-value {
       flex: 1;
-      font-family: 'Monaco', 'Consolas', monospace;
+      font-family: var(--font-mono);
       font-size: 13px;
       background: var(--gray-100);
       border: 1px solid var(--gray-200);

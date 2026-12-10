@@ -992,7 +992,7 @@ onUnmounted(() => {
         font-size: 12px;
         color: var(--gray-600);
         line-height: 14px;
-        font-family: 'JetBrains Mono', 'Fira Code', 'Menlo', monospace;
+        font-family: var(--font-mono);
         width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1086,7 +1086,7 @@ onUnmounted(() => {
   .phone-text {
     font-size: 12px;
     color: var(--gray-700);
-    font-family: 'JetBrains Mono', 'Fira Code', 'Menlo', monospace;
+    font-family: var(--font-mono);
   }
 
   .pagination-section {

@@ -43,7 +43,7 @@ defineProps({
     background: var(--gray-50);
     padding: 10px;
     border-radius: 4px;
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-family: var(--font-mono);
   }
 }
 </style>

@@ -450,7 +450,7 @@ const parsedData = computed(() => {
     border-radius: 8px;
     margin-bottom: 10px;
     font-size: 12px;
-    font-family: monospace;
+    font-family: var(--font-mono);
     max-height: 200px;
     overflow-y: auto;
   }

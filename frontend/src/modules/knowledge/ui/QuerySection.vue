@@ -626,7 +626,7 @@ defineExpose({
 
     pre {
       margin: 0;
-      font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+      font-family: var(--font-mono);
       font-size: 12px;
       line-height: 1.5;
       color: var(--gray-1000);

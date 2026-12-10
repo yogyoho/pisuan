@@ -1990,8 +1990,8 @@ onMounted(async () => {
   }
 
   .name {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
   }
 }
 
@@ -2006,7 +2006,7 @@ onMounted(async () => {
     gap: 10px;
     padding: 8px 0;
     border-bottom: 1px solid var(--gray-100);
-    font-size: 12.5px;
+    font-size: var(--type-dense-size);
 
     &:last-child {
       border-bottom: none;
@@ -2021,7 +2021,7 @@ onMounted(async () => {
   .record-history-meta {
     margin-left: auto;
     color: var(--color-text-tertiary);
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
   }
 }
 
@@ -2080,26 +2080,26 @@ onMounted(async () => {
 .extract-status-card { margin-bottom: 14px; }
 .extract-table { min-width: 780px; }
 .group-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
-.group-head .g-name { font-weight: 600; font-size: 13.5px; }
+.group-head .g-name { font-weight: var(--type-weight-semibold); font-size: var(--type-dense-size); }
 .role-chip {
-  font-size: 11.5px; font-family: ui-monospace, Consolas, monospace;
-  background: rgba(91, 91, 214, 0.08); border: 1px solid rgba(91, 91, 214, 0.25);
-  border-radius: 4px; padding: 0 6px; color: #4645c8;
+  font-size: var(--type-meta-size); font-family: var(--font-mono);
+  background: var(--main-50); border: 1px solid var(--main-200);
+  border-radius: 4px; padding: 0 6px; color: var(--main-700);
 }
-.group-head .g-n { color: #9aa0b4; font-size: 12px; font-variant-numeric: tabular-nums; }
+.group-head .g-n { color: var(--color-text-tertiary); font-size: var(--type-meta-size); font-variant-numeric: tabular-nums; }
 .group-empty {
-  border: 1px dashed rgba(22, 22, 51, 0.18); border-radius: 8px;
-  padding: 12px 16px; color: #6d7286; font-size: 13px;
-  background: rgba(0, 0, 0, 0.02);
+  border: 1px dashed var(--gray-200); border-radius: 8px;
+  padding: 12px 16px; color: var(--color-text-secondary); font-size: var(--type-dense-size);
+  background: var(--gray-25);
 }
 .tax-table tbody tr { cursor: pointer; }
-.tax-table tbody tr.lv1-row td { background: rgba(91, 91, 214, 0.05); }
-.tax-table tbody tr.lv1-row td:first-child { border-left: 3px solid #5b5bd6; }
-.tax-table .lv-code { font-weight: 600; }
+.tax-table tbody tr.lv1-row td { background: var(--main-50); }
+.tax-table tbody tr.lv1-row td:first-child { border-left: 3px solid var(--main-600); }
+.tax-table .lv-code { font-weight: var(--type-weight-semibold); }
 
-.tax-table .lv-name { font-weight: 550; }
+.tax-table .lv-name { font-weight: var(--type-weight-medium); }
 .meaning-cell {
-  color: #6d7286;
+  color: var(--color-text-secondary);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -2142,14 +2142,14 @@ onMounted(async () => {
 .detail-body.ewp { margin: 0; padding: 0; }
 .pdf-pane { flex: 0 0 46%; min-width: 430px; display: flex; flex-direction: column; }
 .pdf-pane-head {
-  font-size: 12.5px; color: #6d7286; font-weight: 600;
+  font-size: var(--type-dense-size); color: var(--color-text-secondary); font-weight: var(--type-weight-semibold);
   margin-bottom: 6px; letter-spacing: 0.02em;
 }
-.pdf-frame { width: 100%; height: auto; min-height: 0; flex: 1; border: 1px solid rgba(22, 22, 51, 0.18); border-radius: 8px; background: #525659; }
+.pdf-frame { width: 100%; height: auto; min-height: 0; flex: 1; border: 1px solid var(--gray-200); border-radius: 8px; background: #525659; }
 .pdf-placeholder {
   height: auto; min-height: 0; flex: 1; display: flex; align-items: center; justify-content: center;
-  border: 1px dashed rgba(22, 22, 51, 0.18); border-radius: 8px;
-  color: #6d7286; font-size: 13px;
+  border: 1px dashed var(--gray-200); border-radius: 8px;
+  color: var(--color-text-secondary); font-size: var(--type-dense-size);
 }
 .pdf-placeholder.pdf-error { color: #b42318; }
 .detail-main {
@@ -2312,8 +2312,8 @@ onMounted(async () => {
   color: var(--color-text-secondary);
 
   b {
-    font-size: 20px;
-    font-weight: 650;
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
     color: var(--color-text);
     font-variant-numeric: tabular-nums;
   }
@@ -2564,7 +2564,7 @@ onMounted(async () => {
   b {
     margin: 0 2px;
     color: var(--main-600);
-    font-size: 15px;
+    font-size: var(--type-section-size);
   }
 }
 
@@ -2701,7 +2701,7 @@ onMounted(async () => {
   :deep(table) {
     min-width: 720px;
     border-collapse: collapse;
-    font-size: 12.5px;
+    font-size: var(--type-dense-size);
   }
 
   :deep(th),

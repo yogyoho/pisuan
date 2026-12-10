@@ -1364,8 +1364,8 @@ onMounted(() => {
   background: var(--gray-50);
 
   .caliber-name {
-    font-size: 15px;
-    font-weight: 600;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
   }
 }
 

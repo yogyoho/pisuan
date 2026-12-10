@@ -61,7 +61,7 @@ const handleDownloadJson = () => {
     padding: 16px;
     max-height: 600px;
     overflow: auto;
-    font-family: 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     line-height: 1.6;
     white-space: pre-wrap;

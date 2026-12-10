@@ -1627,7 +1627,7 @@ defineExpose({
 .model-id {
   font-size: 11px;
   color: var(--gray-500);
-  font-family: monospace;
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1826,8 +1826,8 @@ defineExpose({
   border-radius: 3px;
   background: var(--color-warning-50);
   color: var(--color-warning-700);
-  font-size: 10px;
-  font-weight: 500;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .remote-context {
@@ -1840,7 +1840,7 @@ defineExpose({
   width: 100px;
   font-size: 11px;
   color: var(--gray-600);
-  font-family: monospace;
+  font-family: var(--font-mono);
 
   &.placeholder {
     color: var(--gray-400);
@@ -1962,7 +1962,7 @@ defineExpose({
   }
 
   code {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     color: var(--gray-800);
   }

@@ -588,8 +588,9 @@ onMounted(async () => {
 
   .match-id {
     flex: none;
-    font-size: 10px;
-    color: var(--gray-400);
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-weight-medium);
+    color: var(--color-text-disabled);
     font-variant-numeric: tabular-nums;
   }
 

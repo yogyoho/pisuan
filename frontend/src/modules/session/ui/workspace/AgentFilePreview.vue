@@ -960,7 +960,7 @@ watch([() => props.filePath, () => props.file?.previewType, () => props.file?.co
   resize: none;
   background: var(--gray-0);
   color: var(--gray-1000);
-  font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.5;
 
@@ -982,7 +982,7 @@ watch([() => props.filePath, () => props.file?.previewType, () => props.file?.co
 
 .file-content pre,
 .file-content-pre {
-  font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.5;
   margin: 0;

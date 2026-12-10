@@ -104,7 +104,7 @@ const onExport = async () => {
   padding: 10px 12px;
   background: var(--gray-50);
   border-radius: 6px;
-  font-family: 'JetBrains Mono', Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;

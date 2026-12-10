@@ -373,7 +373,7 @@ onUnmounted(() => {
   background: transparent;
   color: var(--color-text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--type-dense-size);
 }
 
 .project-search input::placeholder {
@@ -458,7 +458,7 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--type-dense-size);
   font-weight: 400;
 }
 
@@ -485,7 +485,7 @@ onUnmounted(() => {
   background: var(--gray-0);
   color: var(--color-text);
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: var(--type-dense-size);
   text-align: left;
   transition:
     background-color 0.15s ease,
@@ -609,7 +609,7 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--type-dense-size);
 }
 
 .history-option-icon {

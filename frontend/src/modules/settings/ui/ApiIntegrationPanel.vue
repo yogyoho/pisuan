@@ -183,14 +183,15 @@ defineExpose({ loading, load })
 }
 
 .metric-label {
-  color: var(--gray-600);
-  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .metric-value {
-  color: var(--gray-1000);
-  font-size: 20px;
-  font-weight: 600;
+  color: var(--color-text);
+  font-size: var(--type-page-size);
+  font-weight: var(--type-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 

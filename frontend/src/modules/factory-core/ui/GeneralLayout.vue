@@ -259,8 +259,8 @@ watch(sideCollapsed, (v) => localStorage.setItem(SIDE_COLLAPSED_KEY, v ? '1' : '
   align-items: center;
   gap: 6px;
   padding: 0 8px 6px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   color: var(--color-text-tertiary);
 
   .g-tag {
@@ -269,7 +269,7 @@ watch(sideCollapsed, (v) => localStorage.setItem(SIDE_COLLAPSED_KEY, v ? '1' : '
     background: var(--main-50);
     color: var(--main-600);
     font-size: 10px;
-    font-weight: 600;
+    font-weight: var(--type-weight-medium);
   }
 }
 

@@ -417,7 +417,7 @@ const hasResult = computed(() => {
 
         pre {
           margin: 0;
-          font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+          font-family: var(--font-mono);
         }
       }
     }

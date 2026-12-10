@@ -1240,7 +1240,7 @@ onUnmounted(() => {
   min-width: 0;
   overflow: hidden;
   color: var(--gray-800);
-  font-family: var(--mono-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

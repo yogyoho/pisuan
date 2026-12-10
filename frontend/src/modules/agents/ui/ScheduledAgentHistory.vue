@@ -274,14 +274,14 @@ function runRecordLabel(run) {
   }
 
   strong {
-    color: var(--gray-800);
-    font-size: 12px;
-    font-weight: 550;
+    color: var(--color-text-secondary);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-medium);
   }
 
   small {
-    color: var(--gray-400);
-    font-size: 11px;
+    color: var(--color-text-disabled);
+    font-size: var(--type-caption-size);
   }
 }
 
