@@ -13,7 +13,7 @@ from pisuan.modules.agents.repositories.runs import AgentRunRepository
 from pisuan.modules.agents.repositories.sessions import SessionRepository
 from pisuan.modules.agents.repositories.turn import AgentTurnRepository
 from pisuan.modules.agents.services.cooperation import tree_snapshot
-from pisuan.modules.agents.services.execution import build_pending_interrupt_payload, extract_agent_state
+from pisuan.modules.agents.state_projection import build_pending_interrupt_payload, extract_agent_state
 from pisuan.modules.identity.models import User
 from pisuan.shared.errors import ResourceNotFoundError
 

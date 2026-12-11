@@ -13,9 +13,8 @@ from pisuan.infrastructure.observability.logging import logger
 from pisuan.infrastructure.postgres.manager import pg_manager
 from pisuan.modules.agents.repositories.model_audit import ModelMessageAuditRepository
 from pisuan.modules.agents.repositories.tool_audit import ToolMessageAuditRepository
-from pisuan.modules.agents.runtime.base import json_safe
 from pisuan.modules.agents.runtime.callbacks.session_model_metrics import SessionModelMetrics
-from pisuan.modules.agents.tool_results import TOOL_FAILURE_MESSAGE, normalize_tool_result, unwrap_tool_result
+from pisuan.modules.agents.tool_results import TOOL_FAILURE_MESSAGE, json_safe, normalize_tool_result, unwrap_tool_result
 
 
 @dataclass(slots=True)

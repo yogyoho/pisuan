@@ -3,12 +3,12 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from pisuan.modules.agents.repositories.scheduled_tasks import delete_user_schedules
 from pisuan.modules.identity.models import User
 from pisuan.modules.identity.repositories.departments import DepartmentRepository
 from pisuan.modules.identity.repositories.users import UserRepository
 from pisuan.modules.identity.security import AuthUtils
 from pisuan.modules.identity.services.usernames import generate_unique_uid, is_valid_phone_number, validate_username
+from pisuan.modules.schedules.repository import delete_user_schedules
 from pisuan.shared.errors import InvalidInputError, InvalidOperationError, PermissionDeniedError, ResourceNotFoundError, StateConflictError
 
 

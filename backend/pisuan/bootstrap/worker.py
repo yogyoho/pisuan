@@ -24,11 +24,11 @@ from pisuan.modules.agents.services.leases import (
     reconcile_expired_run_leases,
     reconcile_pending_runtime_cleanups,
 )
-from pisuan.modules.agents.services.scheduled_tasks import claim_and_dispatch_due_jobs, recover_scheduled_dispatches
 from pisuan.modules.agents.services.scheduler import recover_pending_dispatches
 from pisuan.modules.identity.provider import require_provider_config
 from pisuan.modules.identity.security import AuthUtils
 from pisuan.modules.knowledge.mcp.auth import require_knowledge_delegation_config
+from pisuan.modules.schedules.service import claim_and_dispatch_due_jobs, recover_scheduled_dispatches
 from pisuan.modules.workspace.services.quota import get_workspace_quota_bytes, scan_workspace_usage
 from pisuan.workers.background_jobs import reconcile_and_publish_jobs
 

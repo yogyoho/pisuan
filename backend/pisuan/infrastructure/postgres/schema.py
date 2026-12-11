@@ -11,7 +11,7 @@ if TYPE_CHECKING:
 
     from pisuan.infrastructure.postgres.manager import PostgresManager
 
-BUSINESS_SCHEMA_VERSION = 10
+BUSINESS_SCHEMA_VERSION = 12
 KNOWLEDGE_SCHEMA_VERSION = 2
 SCHEMA_VERSION_TABLE = "pisuan_schema_migrations"
 

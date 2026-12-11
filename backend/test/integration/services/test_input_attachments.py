@@ -25,7 +25,7 @@ from pisuan.modules.agents.services.run_lifecycle import settle_run
 from pisuan.modules.workspace.filesystem import Workspace
 from pisuan.modules.workspace.models import Project
 from pisuan.modules.workspace.paths import create_managed_workdir, user_workspace_dir
-from pisuan.modules.workspace.repositories.projects import ProjectRepository
+from pisuan.modules.workspace.services.projects import delete_project_view
 from pisuan.modules.workspace.workdir import Workdir
 from pisuan.shared.datetime import utc_now
 from pisuan.shared.errors import DomainError, InvalidInputError, StateConflictError
@@ -338,8 +338,9 @@ async def test_failed_preparation_blocks_dispatch_and_cancel_keeps_submission(fi
                 await threads.archive_thread(db=db, scope=SCOPE, thread_id="input-thread")
             else:
                 project = await db.get(Project, "input-project")
-                await ProjectRepository(db).delete_project_and_archive_threads(project, deleted_at=utc_now())
-                await db.commit()
+                project.selection_status = "selectable"
+                await db.flush()
+                await delete_project_view(uid=SCOPE.uid, project_id=project.id, db=db)
     monkeypatch.setattr(attachments, "_write_workdir_file", original_write)
     if archive_via:
         await scheduler.recover_pending_dispatches()

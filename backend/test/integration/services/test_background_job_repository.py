@@ -5,26 +5,29 @@ from __future__ import annotations
 import asyncio
 import os
 import uuid
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from pisuan.modules.knowledge.evaluation.service import EvaluationService, finish_dataset_generation_job
+import pisuan.modules.background_jobs.repository as job_repository_module
 import pisuan.modules.knowledge.repositories.evaluation as evaluation_repository_module
 import pisuan.modules.knowledge.repositories.files as knowledge_file_repository_module
-import pisuan.modules.background_jobs.repository as job_repository_module
-from pisuan.modules.knowledge.repositories.evaluation import EvaluationRepository
-from pisuan.modules.knowledge.repositories.files import KnowledgeFileRepository
-from pisuan.modules.background_jobs.repository import BackgroundJobRepository
-from pisuan.workers.background_jobs import finalize_job_failure, publish_pending_jobs
-from pisuan.modules.background_jobs.service import JobTracker
-from pisuan.workers.background_job_context import BackgroundJobContext
 from pisuan.infrastructure.postgres.manager import PostgresManager
 from pisuan.modules.background_jobs.models import BackgroundJobRecord
+from pisuan.modules.background_jobs.registry import JOB_DEFINITIONS, get_job_definition
+from pisuan.modules.background_jobs.repository import BackgroundJobRepository
+from pisuan.modules.background_jobs.service import JobTracker
+from pisuan.modules.knowledge.evaluation.service import EvaluationService, finish_dataset_generation_job
 from pisuan.modules.knowledge.models import EvaluationDataset, EvaluationRun, KnowledgeBase, KnowledgeFile
+from pisuan.modules.knowledge.repositories.evaluation import EvaluationRepository
+from pisuan.modules.knowledge.repositories.files import KnowledgeFileRepository
 from pisuan.shared.datetime import utc_now
+from pisuan.workers import background_jobs as job_worker
+from pisuan.workers.background_job_context import BackgroundJobContext
+from pisuan.workers.background_jobs import finalize_job_failure, publish_pending_jobs
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
@@ -86,6 +89,33 @@ def _job_data(*, dedupe_key: str | None = None) -> dict:
         "created_at": now,
         "updated_at": now,
     }
+
+
+async def test_knowledge_job_stays_pending_when_its_handler_moves(background_job_schema, monkeypatch):
+    """部署开关依赖登记的能力，Handler 移出知识包也不能被领取或补发。"""
+    repo = BackgroundJobRepository()
+    job_id = uuid.uuid4().hex
+    await repo.create(job_id, _job_data())
+    definition = get_job_definition("knowledge_parse")
+    monkeypatch.setitem(JOB_DEFINITIONS, definition.job_type, replace(definition, module="pisuan.modules.background_jobs.registry"))
+
+    publications = []
+
+    async def publish(published_id: str) -> None:
+        """在队列边界记录发布对象，保留真实数据库判定与领取。"""
+        publications.append(published_id)
+
+    monkeypatch.setattr(job_worker, "publish_job", publish)
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "false")
+    await job_worker.process_background_job({}, job_id)
+    assert await job_worker.publish_pending_jobs() == []
+    pending = await repo.get_by_id(job_id)
+    assert (pending.status, pending.attempt_count, pending.worker_id) == ("pending", 0, None)
+    assert publications == []
+
+    monkeypatch.setenv("PISUAN_KNOWLEDGE_ENABLED", "true")
+    assert await job_worker.publish_pending_jobs() == [job_id]
+    assert publications == [job_id]
 
 
 async def _seed_knowledge_base(session, kb_id: str) -> None:

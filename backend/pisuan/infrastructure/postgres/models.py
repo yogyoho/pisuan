@@ -16,7 +16,7 @@ MODEL_MODULES = (
     "pisuan.modules.agents.models.session_commands",
     "pisuan.modules.agents.models.messages",
     "pisuan.modules.agents.models.feedback",
-    "pisuan.modules.agents.models.scheduled_tasks",
+    "pisuan.modules.schedules.models",
     "pisuan.modules.workspace.models",
     "pisuan.modules.identity.models",
     "pisuan.modules.extensions.skills.models",
