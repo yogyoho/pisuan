@@ -33,6 +33,7 @@ from pisuan.modules.domain_factory.services.eia_meta_service import get_eia_meta
 from pisuan.modules.domain_factory.services.eia_paradigm_service import get_eia_paradigm_service
 from pisuan.modules.domain_factory.services.eia_stage_service import get_eia_stage_service
 from pisuan.modules.domain_factory.services.eia_standard_service import get_eia_standard_service
+from pisuan.modules.domain_factory.services.workbench_service import get_workbench_service
 from pisuan.modules.identity.models import User
 
 domain_factory = APIRouter(prefix="/domain-factory", tags=["Domain Factory"])
@@ -563,6 +564,19 @@ async def get_contexts(
 # =============================================================================
 # Task Center Integration - 任务中心整合
 # =============================================================================
+
+
+@domain_factory.get("/workbench/projects")
+async def list_workbench_projects(
+    limit: int = Query(100, ge=1, le=200),
+    current_user: User = Depends(get_required_user),
+) -> dict[str, Any]:
+    """返回当前用户可发现的报告项目与工作台上下文摘要。"""
+    try:
+        return await get_workbench_service().list_projects(uid=str(current_user.uid), limit=limit)
+    except Exception as e:
+        logger.error(f"Failed to list workbench projects: {e}\n{traceback.format_exc()}")
+        raise HTTPException(status_code=500, detail=f"获取工作台项目失败: {str(e)}")
 
 
 @domain_factory.get("/tasks-center")

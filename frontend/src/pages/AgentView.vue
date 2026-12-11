@@ -5,6 +5,8 @@
       class="agent-session-workspace"
       :initial-project-id="draftProjectId"
       :is-new-session="!threadId"
+      :initial-panel="panel"
+      :initial-file="file"
       @thread-change="handleThreadChange"
     >
       <template #input-actions-left="{ hasActiveThread, isCreatingThread, agentId: sessionAgentId }">
@@ -32,7 +34,9 @@ const props = defineProps({
   memberSessionId: { type: String, default: '' },
   threadId: { type: String, default: '' },
   agentId: { type: String, default: '' },
-  projectId: { type: String, default: '' }
+  projectId: { type: String, default: '' },
+  panel: { type: String, default: '' },
+  file: { type: String, default: '' }
 })
 const emit = defineEmits(['session-created'])
 const router = useRouter()

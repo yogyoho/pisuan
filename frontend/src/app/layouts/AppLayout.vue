@@ -7,6 +7,7 @@ import {
   LibraryBig,
   HardDrive,
   Layers,
+  LayoutDashboard,
   PanelLeft,
   PanelLeftOpen,
   MessageCircle,
@@ -211,6 +212,13 @@ const primaryNavItem = computed(() => {
 
 const secondaryNavItems = computed(() => {
   const items = []
+
+  items.push({
+    name: '工作台',
+    path: '/workbench',
+    icon: LayoutDashboard,
+    activeIcon: LayoutDashboard
+  })
 
   items.push({
     name: '助理',

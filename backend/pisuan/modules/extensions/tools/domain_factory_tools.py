@@ -39,6 +39,14 @@ from pisuan.modules.workspace.workdir import Workdir
 _tracking_tasks: set = set()
 
 
+class CreateReportInput(BaseModel):
+    thread_id: str
+    title: str
+    domain: str
+    report_type: str
+    kb_id: str
+
+
 class ChapterOutlineInput(BaseModel):
     domain: str
     report_type: str
@@ -561,9 +569,17 @@ domain/report_type 必须使用数据字典中的 code（用 list_report_types �
     tags=["报告"],
     display_name="创建报告",
     description=CREATE_REPORT_DESCRIPTION,
+    args_schema=CreateReportInput,
 )
-async def create_report(thread_id: str, title: str, domain: str, report_type: str, kb_id: str) -> dict:
-    """为一篇报告创建持久化记录，返回 report_id。"""
+async def create_report(
+    thread_id: str,
+    title: str,
+    domain: str,
+    report_type: str,
+    kb_id: str,
+    runtime: ToolRuntime = None,
+) -> dict:
+    """为一篇报告创建持久化记录并绑定当前用户，返回 report_id。"""
     domain = GENERAL_DOMAIN_CODE  # 去领域化：形参保留兼容写手 prompts，语义恒通用域
     report_type = _normalize_report_type(report_type)
     repo = DomainFactoryRepository()
@@ -573,7 +589,7 @@ async def create_report(thread_id: str, title: str, domain: str, report_type: st
         domain_code=domain,
         report_type_code=report_type,
         kb_id=kb_id,
-        created_by=None,
+        created_by=runtime_context_value(runtime, "uid"),
     )
 
 

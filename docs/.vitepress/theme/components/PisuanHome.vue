@@ -4,12 +4,12 @@ import { withBase } from 'vitepress'
 
 const GITHUB = 'https://github.com/xerrors/Yuxi'
 const DEMO = 'https://www.bilibili.com/video/BV1erE26iEgv/'
-const OSS_ASSET_BASE = 'https://xerrors.oss-cn-shanghai.aliyuncs.com/github/pisuan/docs/home'
-const MASCOT_IMAGE = `${OSS_ASSET_BASE}/pisuan-mascot-cutout.png`
+const OSS_ASSET_BASE = 'https://xerrors.oss-cn-shanghai.aliyuncs.com/github/yuxi/docs/home'
+const MASCOT_IMAGE = `${OSS_ASSET_BASE}/yuxi-mascot-cutout.png`
 
 const docPaths = [
   {
-    title: '第一次部署 Pisuan',
+    title: '第一次部署 Yuxi',
     desc: '准备 Docker 与模型 API，选择沙盒，启动服务并完成首次登录。',
     link: '/intro/quick-start.html',
     action: '打开快速开始',
@@ -494,15 +494,15 @@ onBeforeUnmount(() => {
           <div class="yx-lockup">
             <img
               class="yx-lockup__light"
-              :src="withBase('/home/pisuan-lockup-on-light.svg')"
-              alt="Pisuan"
+              :src="withBase('/home/yuxi-lockup-on-light.svg')"
+              alt="Yuxi"
               width="240"
               height="79"
             >
             <img
               class="yx-lockup__dark"
-              :src="withBase('/home/pisuan-lockup-on-dark.svg')"
-              alt="Pisuan"
+              :src="withBase('/home/yuxi-lockup-on-dark.svg')"
+              alt="Yuxi"
               width="240"
               height="79"
             >
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="yx-hero__visual">
-          <figure class="pixel-mascot" role="img" aria-label="Pisuan 在循环流动的文档、知识图谱、记忆与交付信号中持续工作">
+          <figure class="pixel-mascot" role="img" aria-label="Yuxi 在循环流动的文档、知识图谱、记忆与交付信号中持续工作">
             <canvas ref="canvasRef" class="pixel-mascot__canvas" aria-hidden="true"></canvas>
             <img
               class="pixel-mascot__character"
@@ -663,7 +663,7 @@ onBeforeUnmount(() => {
         <div class="yx-shell">
           <header v-reveal class="yx-heading">
             <h2>一条完整的知识智能体链路</h2>
-            <p>Pisuan 把知识、执行、交付和团队治理放在同一套可部署边界内。</p>
+            <p>Yuxi 把知识、执行、交付和团队治理放在同一套可部署边界内。</p>
           </header>
 
           <ol class="yx-workflow">
@@ -677,7 +677,7 @@ onBeforeUnmount(() => {
             <div class="yx-capabilities__intro">
               <span>可私有部署</span>
               <h3>数据、模型与权限由你的团队掌握</h3>
-              <a :href="withBase('/intro/project-overview.html')">认识 Pisuan <span aria-hidden="true">→</span></a>
+              <a :href="withBase('/intro/project-overview.html')">认识 Yuxi <span aria-hidden="true">→</span></a>
             </div>
             <dl>
               <div v-for="group in capabilityGroups" :key="group.label">
@@ -711,7 +711,7 @@ onBeforeUnmount(() => {
             <pre><code><span># 获取 0.8.0 源码</span>
 git clone --branch v0.8.0 --depth 1 \
   https://github.com/xerrors/Yuxi.git
-cd Pisuan
+cd Yuxi
 
 <span># 初始化配置</span>
 ./scripts/init.sh
@@ -738,7 +738,7 @@ docker compose --profile container up --build -d</code></pre>
           >
             <img
               src="https://contrib.rocks/image?repo=xerrors/Yuxi&max=60&columns=12"
-              alt="Pisuan 贡献者头像墙"
+              alt="Yuxi 贡献者头像墙"
               width="812"
               height="268"
               loading="lazy"
@@ -749,7 +749,7 @@ docker compose --profile container up --build -d</code></pre>
           <div v-reveal class="yx-community__footer">
             <div>
             <h2>继续探索，也欢迎一起构建</h2>
-            <p>查看演示、提交 Issue，或从贡献指南开始参与 Pisuan。</p>
+            <p>查看演示、提交 Issue，或从贡献指南开始参与 Yuxi。</p>
             </div>
             <div class="yx-community__actions">
               <a class="yx-button yx-button--primary" :href="DEMO" target="_blank" rel="noreferrer">观看演示</a>
