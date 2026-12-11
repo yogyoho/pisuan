@@ -137,8 +137,6 @@ assert set(agent_backends.AGENT_BACKENDS) == {'ChatbotAgent'}
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize("backend_id", ["ChatbotAgent"])
 def test_shipping_plugins_own_runtime_dependencies():
     """内置能力由插件声明，Skill 只保留说明。"""
     from yuxi.modules.extensions.plugins.registry import get_plugin, get_plugins
