@@ -132,6 +132,7 @@ JOB_DEFINITIONS.update(
                 "pisuan.modules.domain_factory.services.domain_factory_service",
                 "run_domain_factory_etl",
                 failure_function="fail_domain_factory_etl",
+            requires_knowledge=False,
             ),
             JobDefinition(
                 "domain_factory_ingest",
@@ -140,15 +141,17 @@ JOB_DEFINITIONS.update(
                 # 成功钩子读 handler 返回值，把「正常返回但入库失败」改判为 failed（见 jobs.TaskHookOutcome）
                 success_function="finish_domain_factory_ingest",
                 failure_function="fail_domain_factory_ingest",
+            requires_knowledge=False,
             ),
             JobDefinition(
                 "domain_factory_reingest",
                 "pisuan.modules.domain_factory.services.domain_factory_service",
                 "run_domain_factory_reingest",
                 failure_function="fail_domain_factory_ingest",
+            requires_knowledge=False,
             ),
-            JobDefinition("eia_corpus_push", "pisuan.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_push"),
-            JobDefinition("eia_corpus_process", "pisuan.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_process"),
+            JobDefinition("eia_corpus_push", "pisuan.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_push", requires_knowledge=False),
+            JobDefinition("eia_corpus_process", "pisuan.modules.domain_factory.services.eia_corpus_task_service", "run_eia_corpus_process", requires_knowledge=False),
             # 法规库（标准规范库加工）。0.7 线的 regulation_enrich / regulation_pdf_direct_extract 另有取消钩子
             # （cancel_*）；上游 0.8 的取消路径复用失败钩子，取消收敛已并入各自的 fail_*（按作业记录上的
             # 取消标记分流，见 enrichment_worker.fail_regulation_enrich）。
@@ -157,6 +160,7 @@ JOB_DEFINITIONS.update(
                 "pisuan.modules.domain_factory.regulation_library.enrichment_worker",
                 "run_regulation_enrich",
                 failure_function="fail_regulation_enrich",
+            requires_knowledge=False,
             ),
             JobDefinition(
                 "limits_materialize",
@@ -169,6 +173,7 @@ JOB_DEFINITIONS.update(
                 "pisuan.modules.domain_factory.regulation_library.pdf_direct_worker",
                 "run_pdf_direct_extract",
                 failure_function="fail_pdf_direct_extract",
+            requires_knowledge=False,
             ),
         )
     }
