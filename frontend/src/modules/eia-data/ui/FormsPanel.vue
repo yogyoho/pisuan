@@ -349,13 +349,13 @@ onMounted(fetchAll)
     flex: none;
     font-size: 11px;
     color: var(--color-text-tertiary);
-    font-family: 'JetBrains Mono', Consolas, monospace;
+    font-family: var(--font-mono);
     padding-top: 2px;
   }
 
   .tx {
     flex: 1;
-    font-family: 'JetBrains Mono', Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     color: var(--color-text);
     line-height: 1.6;
@@ -371,7 +371,7 @@ onMounted(fetchAll)
 
   .st {
     font-size: 11px;
-    font-family: 'JetBrains Mono', Consolas, monospace;
+    font-family: var(--font-mono);
     color: var(--color-text-secondary);
     background: var(--gray-100);
     border-radius: 4px;

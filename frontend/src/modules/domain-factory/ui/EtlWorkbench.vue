@@ -1223,17 +1223,17 @@ watch(
           <div class="validation-header">
             <span
               v-if="validationReport.passed"
-              style="color: var(--color-success-500); font-weight: 600"
+              style="color: var(--color-success-500); font-weight: var(--type-weight-semibold)"
               >校验通过</span
             >
-            <span v-else style="color: var(--color-error-500); font-weight: 600">校验未通过</span>
+            <span v-else style="color: var(--color-error-500); font-weight: var(--type-weight-semibold)">校验未通过</span>
             <span class="validation-summary">
               {{ validationReport.summary.total_errors }} 错误 ·
               {{ validationReport.summary.total_warnings }} 警告 ·
               {{ validationReport.summary.total_paragraphs }} 段
               <span
                 v-if="validationReport.summary.checked_at"
-                style="color: var(--gray-400); margin-left: 6px"
+                style="color: var(--color-text-disabled); margin-left: 6px"
               >
                 {{ new Date(validationReport.summary.checked_at).toLocaleTimeString() }}
               </span>
@@ -1273,7 +1273,7 @@ watch(
             <a-card size="small" class="fixed-height-card chapter-nav-card">
               <template #title>
                 <div v-if="!chapterNavCollapsed" class="chapter-nav-title">
-                  <span style="font-size: 13px">章节导航</span>
+                  <span style="font-size: var(--type-dense-size)">章节导航</span>
                 </div>
               </template>
               <template #extra>
@@ -1309,7 +1309,7 @@ watch(
                   v-if="chapterFilterKey"
                   type="link"
                   size="small"
-                  style="margin-top: 8px; font-size: 11px"
+                  style="margin-top: 8px; font-size: var(--type-caption-size)"
                   @click="chapterFilterKey = null"
                   >清除筛选</a-button
                 >
@@ -1321,7 +1321,7 @@ watch(
           <a-col :span="chapterTree.length ? (chapterNavCollapsed ? 11 : 8) : 12">
             <a-card size="small" class="paragraph-viewer-card">
               <template #title
-                ><span style="font-size: 13px"
+                ><span style="font-size: var(--type-dense-size)"
                   >段落列表 ({{ filteredParagraphs.length }})</span
                 ></template
               >
@@ -1409,7 +1409,7 @@ watch(
             >
               <template #title>
                 <a-space :size="8" align="center">
-                  <span style="font-size: 13px">结构化详情</span>
+                  <span style="font-size: var(--type-dense-size)">结构化详情</span>
                   <a-tag
                     v-if="
                       selectedParagraph?.classify_type &&
@@ -1478,7 +1478,7 @@ watch(
                 <a-textarea
                   v-model:value="jsonEditValue"
                   :auto-size="{ minRows: 8, maxRows: 24 }"
-                  style="font-family: monospace; font-size: 12px"
+                  style="font-family: var(--font-mono); font-size: var(--type-meta-size)"
                 />
               </div>
 
@@ -1848,7 +1848,7 @@ watch(
                   <div class="param-subsection">
                     <div class="detail-label" style="margin-bottom: 4px">
                       泛化模板
-                      <span style="font-weight: normal; color: var(--gray-400); font-size: 11px"
+                      <span style="font-weight: var(--type-weight-regular); color: var(--color-text-disabled); font-size: var(--type-caption-size)"
                         >（选中文字可新建 Slot）</span
                       >
                     </div>
@@ -1930,7 +1930,7 @@ watch(
                 <!-- 双产物（spec-W1 P1-0）：摘要 + 关键要点；置于泛化模板门外，legacy narrative 旧摘要仍可渲染 -->
                 <div v-if="selectedParagraph.template?.summary" class="detail-field">
                   <span class="detail-label">摘要</span>
-                  <div class="detail-value" style="color: var(--gray-800); font-weight: 500">
+                  <div class="detail-value" style="color: var(--color-text); font-weight: var(--type-weight-medium)">
                     {{ selectedParagraph.template.summary }}
                   </div>
                 </div>
@@ -1941,7 +1941,7 @@ watch(
                 >
                   <span class="detail-label" style="margin-bottom: 4px">关键要点</span>
                   <ul
-                    style="margin: 0; padding-left: 16px; font-size: 12px; color: var(--gray-700)"
+                    style="margin: 0; padding-left: 16px; font-size: var(--type-meta-size); color: var(--color-text-secondary)"
                   >
                     <li v-for="point in selectedParagraph.template.key_points" :key="point">
                       {{ point }}
@@ -2020,7 +2020,7 @@ watch(
               </a-select>
               <div
                 v-if="!newSlotForm.suggestions.length"
-                style="font-size: 11px; color: var(--gray-400); margin-top: 4px"
+                style="font-size: var(--type-caption-size); color: var(--color-text-disabled); margin-top: 4px"
               >
                 无匹配的实体属性推荐，可留空
               </div>
@@ -2150,14 +2150,14 @@ watch(
                         <a-button
                           type="link"
                           size="small"
-                          style="font-size: 13px"
+                          style="font-size: var(--type-dense-size)"
                           @click="openEntityEditModal(record)"
                           >编辑</a-button
                         >
                         <a-button
                           type="link"
                           size="small"
-                          style="font-size: 13px"
+                          style="font-size: var(--type-dense-size)"
                           @click="saveEntityDirectly(record)"
                           >确认保存</a-button
                         >
@@ -2488,9 +2488,9 @@ watch(
 
   h3 {
     margin: 0;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--gray-800);
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
+    color: var(--color-text);
   }
 
   .empty-desc {
@@ -2666,8 +2666,9 @@ watch(
 }
 
 .classify-count {
-  font-size: 10px;
-  color: var(--gray-400);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
+  color: var(--color-text-disabled);
   margin-left: 2px;
 }
 
@@ -2740,7 +2741,8 @@ watch(
       flex: 1;
     }
     .vi-tag {
-      font-size: 10px;
+      font-size: var(--type-caption-size);
+      font-weight: var(--type-weight-medium);
       background: var(--orange-50);
       padding: 0 4px;
       border-radius: 2px;
@@ -2915,29 +2917,30 @@ watch(
     align-items: center;
     margin-bottom: 4px;
     .para-section-tag {
-      font-weight: 400;
-      font-size: 10px;
+      font-weight: var(--type-weight-medium);
+      font-size: var(--type-caption-size);
     }
     .para-subtype-tag {
-      font-size: 10px;
+      font-size: var(--type-caption-size);
+      font-weight: var(--type-weight-medium);
       padding: 0 4px;
       line-height: 18px;
       height: 18px;
     }
   }
   .para-confidence {
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-weight-medium);
     font-variant-numeric: tabular-nums;
   }
   .para-reviewed-badge {
     color: var(--color-success-500);
-    font-weight: 700;
-    font-size: 13px;
+    font-weight: var(--type-weight-semibold);
+    font-size: var(--type-dense-size);
   }
   .para-content {
-    color: var(--gray-700);
-    font-size: 13px;
+    color: var(--color-text-secondary);
+    font-size: var(--type-dense-size);
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;
@@ -3031,7 +3034,7 @@ watch(
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
   margin-top: 4px;
 }
 
@@ -3099,8 +3102,8 @@ watch(
     font-size: 11px;
   }
   .ts-col-vocab {
-    color: var(--gray-400);
-    font-size: 10px;
+    color: var(--color-text-disabled);
+    font-size: var(--type-caption-size);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -3133,7 +3136,7 @@ watch(
   background: var(--gray-50);
   border-radius: 4px;
   .formula-var-symbol {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-weight: 600;
     color: var(--gray-700);
     min-width: 30px;
@@ -3263,17 +3266,17 @@ watch(
     white-space: nowrap;
   }
   .para-item-slots {
-    font-size: 10px;
-    color: var(--gray-500);
+    font-size: var(--type-caption-size);
+    color: var(--color-text-tertiary);
   }
   .para-item-score {
-    font-size: 11px;
-    font-weight: 600;
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-weight-medium);
   }
   .para-reviewed-badge {
     color: var(--color-success-500);
-    font-weight: 700;
-    font-size: 13px;
+    font-weight: var(--type-weight-semibold);
+    font-size: var(--type-dense-size);
   }
 }
 
@@ -3343,7 +3346,7 @@ watch(
     margin-bottom: 6px;
   }
   .slot-edit-name {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-weight: 600;
     font-size: 13px;
     color: var(--gray-700);
@@ -3399,13 +3402,14 @@ watch(
 .stat-card {
   text-align: center;
   .stat-value {
-    font-size: 28px;
-    font-weight: 700;
-    color: var(--gray-800);
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
+    color: var(--color-text);
   }
   .stat-label {
-    font-size: 12px;
-    color: var(--gray-500);
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-medium);
+    color: var(--color-text-tertiary);
     margin-top: 4px;
   }
 }
@@ -3470,7 +3474,7 @@ mark {
   border-radius: 6px;
   font-size: 12px;
   line-height: 1.5;
-  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-family: var(--font-mono);
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;

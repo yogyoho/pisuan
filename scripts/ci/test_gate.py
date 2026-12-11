@@ -27,6 +27,10 @@ class CIGateTests(unittest.TestCase):
                 ["backend/test/unit/test_example.py"],
                 {"trust", "backend", "ruff", "service"},
             ),
+            (
+                ["backend/pisuan/modules/extensions/skills/builtin/chat-widgets/SKILL.md"],
+                {"trust", "backend", "ruff", "frontend", "service", "system"},
+            ),
             (["frontend/pnpm-lock.yaml"], {"trust", "frontend", "dependencies"}),
             (
                 ["backend/uv.lock"],

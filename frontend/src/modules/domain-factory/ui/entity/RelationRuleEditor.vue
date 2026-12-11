@@ -224,7 +224,7 @@ const handleSaveRule = () => {
         background: var(--gray-100);
         border-radius: 4px;
         margin-top: 4px;
-        font-family: 'Courier New', monospace;
+        font-family: var(--font-mono);
       }
     }
   }

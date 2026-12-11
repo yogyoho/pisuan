@@ -169,7 +169,11 @@ curl --fail "$BASE_URL/api/v1/agents/files" \
 
 删除成功会移除附件记录和文件，历史不保留占位；Input 的原始 `attachment_file_ids` 不变，不承诺已删除文件可回放。取消只取消执行，不释放附件为草稿，也不隔离它在共享工作目录中的工具可见性。
 
-读取 artifact URL 时，可用 `?preview=true` 获取预览响应。DOCX、PPTX、XLS 和 XLSX 返回原始文件字节、对应的 `Content-Type` 以及 `X-Pisuan-Preview-Type: office`。此前直接把 DOCX、PPTX 预览交给 PDF 阅读器的客户端，需要按响应头切换到 Office 渲染或保存原件。原生 PDF 仍返回 `application/pdf`。预览原件上限为 30 MiB。超限时响应为 `supported: false` 的 JSON，可用 `?download=true` 下载不超过 1 GiB 的原件。
+读取 artifact URL 时，可用 `?preview=true` 获取预览响应。DOCX、PPTX、XLS 和 XLSX 返回原始文件字节、对应的 `Content-Type` 以及 `X-Pisuan-Preview-Type: office`。此前直接把 DOCX、PPTX 预览交给 PDF 阅读器的客户端，需要按响应头切换到 Office 渲染或保存原件。原生 PDF 仍返回 `application/pdf`。
+
+音视频预览返回原始文件字节、对应的 `Content-Type` 和值为 `audio` 或 `video` 的 `X-Pisuan-Preview-Type`。响应标记为附件，客户端在获授权读取字节后可交由本地播放器解码。
+
+预览原件上限为 30 MiB。超限时响应为 `supported: false` 的 JSON，可用 `?download=true` 下载不超过 1 GiB 的原件。
 
 产品手动 OCR 预解析与图片缩略图处理分别使用 JWT 私有 `/api/agent/files/{file_id}/parse`、`/api/agent/images`，所有 API Key 都不能调用。Public 上传与发送不需要预解析、解析引擎或对象路径。配置了 `ocr_parse_file` 的 Agent 仍可按需解析 Workdir 文件，详见[运行时文件机制](../mechanisms/agent-runtime.md)。旧 Public 临时上传、confirm、parse 和 images 入口已移除。
 
@@ -202,7 +206,7 @@ Turn 等待用户回答或审批时普通消息被拒绝，协作等待时 follo
 {"events":[{"type":"pisuan.session.input.resume","turn_id":"<turn-id>","waitpoint_id":"<waitpoint-id>","response":{"type":"answer","answers":[{"question_id":"<question-id>","answer":"确认"}]}}]}
 ```
 
-官方取消事件为 `agent.session.input.cancel`，可用 `pisuan.turn_id`、`pisuan.expected_run_id` 固定目标。省略目标时，事务内选择当前 Turn；幂等重试仍取消首次选定的 Turn。取消使当前 Turn 收敛，有 pending 输入时暂停保留的队列，空队列不设置暂停。执行和必要清理完成后直接结束取消，等待点先清理 checkpoint。`pisuan.session.input.continue` 在清理完成后显式解除暂停并领取原优先队头。用户向暂停会话发送新的消息时，解除目标队列暂停并优先单独执行这条消息，之后恢复旧队列；附件未就绪时旧队列继续等待，旧 steer 不与恢复消息合批。幂等重放不再次恢复队列。`pisuan.session.input.cancel_input` 只移除指定的待处理 Input，不冒充尚未创建的 Turn。归档拒绝活跃 Turn 或待处理 Input；归档后的详情与历史仍可读。
+官方取消事件为 `agent.session.input.cancel`，可用 `pisuan.turn_id`、`pisuan.expected_run_id` 固定目标。省略目标时，事务内选择当前 Turn；幂等重试仍取消首次选定的 Turn。取消使当前 Turn 收敛，有 pending 输入时暂停保留的队列，空队列不设置暂停。当前 Run 收尾后结束取消，人工等待点先清理 checkpoint。已经提交的沙盒命令由 Runner 继续处理，按编号停止命令见[对话后台命令](../mechanisms/sandbox.md#对话后台命令)。`pisuan.session.input.continue` 在清理完成后显式解除暂停并领取原优先队头。用户向暂停会话发送新的消息时，解除目标队列暂停并优先单独执行这条消息，之后恢复旧队列；附件未就绪时旧队列继续等待，旧 steer 不与恢复消息合批。幂等重放不再次恢复队列。`pisuan.session.input.cancel_input` 只移除指定的待处理 Input，不冒充尚未创建的 Turn。归档拒绝活跃 Turn 或待处理 Input；归档后的详情与历史仍可读。
 
 ## 读取与事件
 

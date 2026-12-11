@@ -94,7 +94,7 @@ manifest v3 的配置摘要来自准备后的可配置字段，包含模型覆�
 
 ## 文件和 Memory
 
-当前 Project 的 `workdir_path` 决定 Agent 的默认工作目录。同树会话共享 Project Workdir，各自拥有消息历史、Thread checkpoint、Run lease、heartbeat 和命令清理责任。默认 Container 为每个 Run 创建临时执行环境，终态后清理容器并保留 Workdir。显式选择 Cube 时，同用户不同 Project 共用持久 VM；用户没有活动 Run、操作或待清理命令时才按空闲策略休眠，详见[沙盒生命周期](./sandbox.md#生命周期与并发)。
+当前 Project 的 `workdir_path` 决定 Agent 的默认工作目录。同树会话共享 Project Workdir，各自拥有消息历史、Thread checkpoint、Run lease 与 heartbeat。Sandbox Runner 独立持有已提交命令的清理责任。Container 在同一会话跨 Run 复用临时环境，Cube 则在同一用户的多个会话间复用持久 VM。两种环境按实际活动回收，详见[沙盒生命周期](./sandbox.md#生命周期与并发)。
 
 用户配置 `enable_memory=true` 时，Memory middleware 提供受限的记忆工具并读取 `agents/MEMORY.md`；文件不存在或内容为空时仍可写入第一条记忆。未保存配置的用户默认启用 Memory，已保存的关闭选择继续生效。用户可在账户设置中切换开关，或点击“查看 Memory”进入个人空间并打开该文件。它是用户主动维护的参考资料，不是系统指令。Memory 读取和更新有独立的用户、Run、worker 和文件大小校验。
 
@@ -106,7 +106,7 @@ Web 附件上传框在打开时固定目标会话草稿；上传期间切换会�
 
 ## 用量统计
 
-Dashboard 的 Token 趋势、会话审计和会话汇总从 `AgentRun.token_usage` 累加每个执行段自己的快照，不读取 Message 的旧用量元数据，也不累加线程累计快照。恢复 Run 和协作子会话各自计入一次。快照在运行结算时保存；执行中的用量可能尚未上报。实时上下文面板读取当前 LangGraph state，因此观察时点与已持久化统计不同。
+Dashboard 的 Token 趋势、会话审计和会话汇总从 `AgentRun.token_usage` 累加每个执行段自己的快照，不读取 Message 的旧用量元数据，也不累加线程累计快照。恢复 Run 和协作子会话各自计入一次。快照在运行结算时保存；执行中的用量可能尚未上报。实时上下文面板读取当前 LangGraph state，因此观察时点与已持久化统计不同。普通会话输入区的“上下文使用情况”按钮打开状态面板并定位到上下文用量卡片；模型卡片按配置模型展示 Token 总量、TTFT 和 TPS。
 
 Token 趋势按 Run 创建时间归入上海时区的十四个小时、日或周，排除未来记录、已删除会话、已删除用户及无法解析 Agent 的会话。会话审计只汇总所选会话的全部 Run，允许超级管理员检查历史归属；会话汇总沿用当前可见会话范围，其时间筛选只限制每日趋势。比较结果前须对齐会话范围和 Run 创建时间。
 
@@ -116,11 +116,13 @@ Token 趋势按 Run 创建时间归入上海时区的十四个小时、日或周
 
 ## 用户定时 Agent
 
-用户定时 Agent 由 `scheduled_agent_jobs` 保存 Project、Agent、提示词、审批模式和计划，worker 在 PostgreSQL 行锁下为到期任务创建唯一 occurrence。每次 occurrence 通过统一接收用例创建绑定原 Project 的独立 Thread、首个 Input 和 Turn/Run；触发记录保存输入关联，排队与执行状态分别从 Input、Turn 和 Run 读取。明确的领域错误终结 occurrence，未知瞬时错误在下一轮用确定的幂等键重查已接收输入；单条失败不阻断同批任务。Redis/ARQ 只负责唤醒。
+worker 在 PostgreSQL 事务中领取到期的任务，保存一次触发的指令、原因、计划时间、目标模式和 Thread ID。同一事务推进周期任务的下一次时间，或清空单次任务的下次时间，使其自然结束。一次性计划接受带偏移量的绝对时间，周期计划使用五段 cron 和 IANA 时区。页面手动试跑使用独立触发记录和请求 ID。停机错过多个周期时合并一次；已有未结束的同任务执行时沿用防重叠规则并记录跳过。
 
-任务 API 只返回当前用户拥有且未删除的任务，并在创建、更新和触发时重新校验 Project 归属与 Agent 可见性。停用或任务软删除只阻止未来触发；账号软删除在同一事务删除任务及 occurrence。任务支持 Run now、5 段 cron 和 IANA 时区，数据库保存 UTC 下一次触发时间；错过多个周期只合并一次，已有非终态执行时记录 skipped。
+每次实际投递使用触发 ID 幂等接收一条后台 Input，来源为 `scheduled_agent`。模型读到服务端写明的触发原因、计划时间和已保存指令。既有会话按 FIFO 接收 `follow_up`。恢复时先核对接收回执，已接收的 Input 始终关联原触发。复用专属会话或绑定当前会话时，人工待答、审批和暂停会推迟接收，恢复后按原触发重试。指定的当前会话归档、归属改变或权限失效时，历史保留失败原因。Redis/ARQ 在持久接收后负责派发。
 
-任务详情按每页十条查看全部运行历史，包含失败原因、跳过及排队状态，有对应会话时可跳转。`GET /api/scheduled-tasks/{job_id}/runs` 是产品内部接口，按当前用户归属查询，支持 `limit`（1–100，默认 10）与非负 `offset`，返回 `items/total/limit/offset`；未知、其他用户及已软删除任务均返回 404。排序使用计划触发时间和 ID 倒序；新记录可能使相邻 offset 页移动，刷新从第一页重读，不承诺跨请求快照。历史读取不改变调度或执行状态。实现与验证见 [repository](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/schedules/repository.py) 和[HTTP 分页回归](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/api/test_scheduled_agent_history.py)。
+定义和会话绑定由 Agent 域管理。每次新建和首次新建后复用沿用任务自身的执行位置；指定当前会话时，后端从工具调用者解析本人、项目、智能体与活动根会话。页面按用户归属查询，Agent 工具进一步限定当前项目和智能体。
+
+任务详情按每页十条查看全部运行历史，包含失败原因、跳过及排队状态，有对应会话时可跳转。`GET /api/scheduled-tasks/{job_id}/runs` 是产品内部接口，按当前用户归属查询，支持 `limit`（1–100，默认 10）与非负 `offset`，返回 `items/total/limit/offset`；未知、其他用户及已软删除任务均返回 404。排序使用计划触发时间和 ID 倒序；新记录可能使相邻 offset 页移动，刷新从第一页重读，不承诺跨请求快照。历史读取不改变调度或执行状态。实现与验证见 [repository](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/agents/repositories/scheduled_tasks.py) 和[HTTP 分页回归](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/api/test_scheduled_agent_history.py)。
 
 ## 恢复和失败
 
@@ -128,7 +130,7 @@ Token 趋势按 Run 创建时间归入上海时区的十四个小时、日或周
 
 worker 读取 Input 的完整配置快照，为当前 Run 重新准备工作区提示词与授权资源；动态文件与权限在各自读取或执行边界生效。等待恢复和 steer 接管复制原 Run 的配置；Run 与生命周期事件通过有序 `input_ids` 表达合批来源，消息通过 `source_input_id` 表达单条来源，执行归属由 `turn_id` 与 `run_id` 固定。
 
-准备期间收到取消时，worker 使用已提交的取消状态完成取消收尾；manifest 失败不能把取消请求留待 lease 超时。manifest 使用 write-once 指纹，已有旧版 manifest 的 Run 重试若与新准备结果不一致会显式失败；历史 manifest 保留原记录。
+准备期间收到取消时，worker 使用已提交的取消状态完成取消收尾；manifest 失败不能把取消请求留待 lease 超时。manifest 使用 write-once 指纹，已有 manifest 与新准备结果不一致时显式失败；历史 manifest 保留原记录。
 
 最终 AI 包含无法解析的工具调用时，checkpoint 结算拒绝正常完成，由既有失败通道保存原因。用户继续输入后，Chat Completions 发送边界将历史畸形调用转为失败文本，并移除同批补齐结果；合法调用与结果、原始 checkpoint 保留。参数不会被猜测修复后执行。
 

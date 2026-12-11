@@ -228,7 +228,7 @@ const openProfile = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: bold;
+  font-weight: var(--type-weight-semibold);
   font-size: 16px;
   cursor: pointer;
   position: relative;

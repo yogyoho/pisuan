@@ -616,7 +616,7 @@ onMounted(loadMessageActivity)
   }
 
   .mono {
-    font-family: 'Monaco', 'Consolas', monospace;
+    font-family: var(--font-mono);
   }
 
 }

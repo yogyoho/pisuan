@@ -37,7 +37,7 @@ flowchart TD
 - 所有工具结果使用相同的有界 head、middle 和 tail 文本预览；多模态结果的非文本块保留在请求中，完整原始内容写入文件；
 - 文件名使用工具名和内容哈希，同一内容可以稳定定位。
 
-token 数使用近似计算，只用于压力判断和预览长度，不是计费口径。完整结果无法写入 Workdir 时，系统拒绝用裁剪内容替换原 ToolMessage。
+token 数使用近似计算，只用于压力判断和预览长度，不是计费口径。完整结果无法写入 Workdir 时，系统拒绝用裁剪内容替换原 ToolMessage。模型报告上下文超限时，系统总结较早的历史，并裁剪保留的工具结果。若整批裁剪未改写尾部工具结果，仍可按单条压缩，将预览上限收紧到配置值与默认值（300 token）中较小的一项。
 
 ## 摘要和 checkpoint
 
@@ -84,7 +84,7 @@ checkpoint 只拥有模型继续运行所需的压缩视图；PostgreSQL Message
 
 摘要历史和长工具结果写入当前 Session 的 Project Workdir。主 Agent 和子 Agent 共享根执行树的文件作用域，因此子 Agent 也可能看到这些文件。文件内容可能包含完整工具返回和用户对话，应按用户数据保护。
 
-路径由 Workspace/Sandbox backend 校验。公共 Skill 目录不可写，宿主机路径不会暴露给模型。文件写入过程不做脱敏或加密。
+归档路径由 Workspace 文件后端校验。公共 Skill 目录不可写，宿主机路径不会暴露给模型。文件写入过程不做脱敏或加密。
 
 Summary 触发使用近似 token 统计；主模型返回的 `usage_metadata` 用于实际用量记录，但 `siliconflow-cn` 和 `siliconflow` 当前被排除在 Provider 用量聚合之外。内部摘要模型调用不进入这组统计，因此不能把状态面板数据直接当作完整账单。
 
@@ -119,4 +119,4 @@ Summary 触发使用近似 token 统计；主模型返回的 `usage_metadata` �
 - [主动压缩 service tests](https://github.com/xerrors/Yuxi/blob/main/backend/test/unit/services/test_context_compression_service.py)
 - [真实模型 integration test](https://github.com/xerrors/Yuxi/blob/main/backend/test/integration/services/test_summary_middleware_real_model.py)
 
-修改压缩逻辑时，至少验证低于阈值、确定性压缩后低于同一阈值、进入摘要、通用有界预览、历史写入失败、摘要模型失败、主动压缩 busy 拒绝和 overflow 尾部裁剪；oracle 应读取消息视图、state update、Workdir 文件或协议结果。
+修改压缩逻辑时，至少验证低于阈值、确定性压缩后低于同一阈值、进入摘要、通用有界预览、历史写入失败、摘要模型失败、主动压缩 busy 拒绝和模型超限后的摘要流程。应读取消息视图、state update、Workdir 文件或协议结果。

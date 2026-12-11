@@ -1,8 +1,17 @@
 """确定性模型替身的协议拒绝条件。"""
 
+import json
+
 import pytest
 
-from test.support.openai_replay_server import attachment_contexts, validate_request
+from test.support.openai_replay_server import (
+    LARGE_TOOL_CALL_ID,
+    LARGE_TOOL_OUTPUT,
+    LARGE_TOOL_RESULT_MARKER,
+    attachment_contexts,
+    validate_large_tool_receipt,
+    validate_request,
+)
 
 
 @pytest.mark.parametrize("mutation", ["none", "drop_input", "reorder", "move_image"])
@@ -144,6 +153,47 @@ def test_replay_rejects_unexpected_tool_result():
     assert validate_request("Bearer ci-replay-key", body) == "tool_execution_result_missing"
 
 
+def test_replay_rejects_missing_large_tool_output_tail():
+    """即使命令正常退出且游标正确，转存文件缺少末尾时仍拒绝。"""
+    receipt = {
+        "command_id": "a" * 32,
+        "status": "exited",
+        "output": LARGE_TOOL_OUTPUT,
+        "next_cursor": len(LARGE_TOOL_OUTPUT),
+        "truncated": False,
+        "output_incomplete": False,
+        "exit_code": 0,
+        "cancel_requested": False,
+    }
+    assert validate_large_tool_receipt(receipt) is None
+    assert validate_large_tool_receipt({**receipt, "output": LARGE_TOOL_OUTPUT[:-2]}) == "large_tool_output_mismatch"
+
+
+def test_replay_requires_large_tool_result_reference():
+    """保留调用编号并拒绝把整个大结果直接发给模型。"""
+    path = f"/home/user/workspace/projects/current/outputs/large_tool_results/digest/{LARGE_TOOL_CALL_ID}"
+    tool_message = {
+        "role": "tool",
+        "tool_call_id": LARGE_TOOL_CALL_ID,
+        "content": (
+            f"Tool result too large, the result of this tool call {LARGE_TOOL_CALL_ID} was saved in the filesystem at this path: {path}"
+        ),
+    }
+    body = {
+        "model": "deterministic-chat",
+        "stream": True,
+        "messages": [
+            {"role": "system", "content": f"# 对话组件\n{LARGE_TOOL_RESULT_MARKER}"},
+            {"role": "user", "content": "DETERMINISTIC_AGENT_E2E_OK"},
+            tool_message,
+        ],
+        "tools": [{"function": {"name": name}} for name in ("present_artifacts", "execute")],
+    }
+    assert validate_request("Bearer ci-replay-key", body) is None
+    tool_message["content"] = json.dumps({"output": LARGE_TOOL_OUTPUT})
+    assert validate_request("Bearer ci-replay-key", body) == "large_tool_reference_missing"
+
+
 def test_replay_rejects_changed_bound_root_for_prepared_run():
     """运行中根文件变化不能被确定性模型的成功响应掩盖。"""
     body = {
@@ -167,12 +217,14 @@ def test_replay_requires_imported_mcp_tool_in_creation_flow():
         "stream": True,
         "messages": [
             {"role": "system", "content": "# 对话组件"},
-            {"role": "user", "content": "DETERMINISTIC_AGENT_E2E_OK DETERMINISTIC_CREATE_MCP"},
+            {"role": "user", "content": "DETERMINISTIC_AGENT_E2E_OK DETERMINISTIC_CREATE_MCP:mcp__fixture__effect_probe"},
         ],
         "tools": [{"type": "function", "function": {"name": "present_artifacts"}}],
     }
     assert validate_request("Bearer ci-replay-key", body) == "creation_mcp_tool_missing"
     body["tools"].append({"type": "function", "function": {"name": "effect_probe"}})
+    assert validate_request("Bearer ci-replay-key", body) == "creation_mcp_tool_missing"
+    body["tools"].append({"type": "function", "function": {"name": "mcp__fixture__effect_probe"}})
     assert validate_request("Bearer ci-replay-key", body) is None
 
 

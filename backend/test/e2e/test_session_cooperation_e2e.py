@@ -39,11 +39,13 @@ from test.live_api_cleanup import (
 from pisuan.infrastructure.postgres.manager import pg_manager
 from pisuan.infrastructure.postgres.models import load_models
 from pisuan.infrastructure.redis import close_async_redis_client
-from pisuan.modules.agents.runtime.sandbox import UserSandboxBackend, get_sandbox_provider
+from pisuan.modules.agents.runtime.workspace_files import WorkspaceFileBackend
+from pisuan.modules.sandbox.environment import get_sandbox_provider
 from pisuan.modules.system.options import system_options
 from pisuan.modules.system.repositories.options import get_option
 from pisuan.modules.system.services.options import invalidate_option_cache
 from pisuan.modules.workspace.paths import user_workspace_dir
+from pisuan.modules.workspace.runtime_paths import runtime_workdir_path
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.e2e, pytest.mark.slow, pytest.mark.timeout(240)]
 OUTPUT = "DETERMINISTIC_AGENT_E2E_OK"
@@ -229,7 +231,7 @@ async def test_sessions_use_public_state_and_shared_sandbox(e2e_client, e2e_head
         assert child_turn.status_code == 200 and output_text(child_turn.json()["pisuan"]["output"]) == OUTPUT
         assert json.loads(child["config_snapshot"])["system_prompt"].count("用户工作区 agents/AGENTS.md") == 0
         provider = get_sandbox_provider()
-        backend = UserSandboxBackend(uid=uid, workdir_path=root["workdir_path"])
+        backend = WorkspaceFileBackend(uid=uid, workdir_path=root["workdir_path"])
         missing_path = path + ".missing.txt"
         for read_result in [await asyncio.to_thread(backend.read, missing_path), await backend.aread(missing_path)]:
             assert read_result.error == f"File '{missing_path}' not found"
@@ -241,7 +243,7 @@ async def test_sessions_use_public_state_and_shared_sandbox(e2e_client, e2e_head
         if sandbox_backend == "cube":
             connection = await asyncio.to_thread(provider.get, uid)
             assert connection is not None
-            assert (await asyncio.to_thread(backend.execute, f"printf transient > {temporary}")).exit_code == 0
+            assert (await asyncio.to_thread(provider.adapter.run, connection, f"printf transient > {temporary}")).exit_code == 0
         # 两种后端都保留 Project 文件；持久 VM 额外保留同一 /tmp 与执行身份。
         for target in (thread_id, child["thread_id"]):
             compressed = await e2e_client.post(f"/api/v1/agents/sessions/{target}/compress", headers=e2e_headers)
@@ -249,14 +251,16 @@ async def test_sessions_use_public_state_and_shared_sandbox(e2e_client, e2e_head
             preserved = await backend.aread(path)
             assert preserved.error is None and preserved.file_data["content"] == "cooperation verified"
             if sandbox_backend == "cube":
-                preserved = await asyncio.to_thread(backend.execute, f"cat {temporary}")
-                assert preserved.exit_code == 0 and preserved.output == "transient"
+                preserved = await asyncio.to_thread(provider.adapter.run, connection, f"cat {temporary}")
+                assert preserved.exit_code == 0 and preserved.stdout == "transient"
                 assert (await asyncio.to_thread(provider.get, uid)).sandbox_id == connection.sandbox_id
         if sandbox_backend == "cube":
-            preserved = await asyncio.to_thread(backend.execute, f"cat {path} && cat {temporary}")
-            assert preserved.exit_code == 0 and preserved.output == "cooperation verifiedtransient"
+            preserved = await asyncio.to_thread(
+                provider.adapter.run, connection, f"cat {path} && cat {temporary}", cwd=runtime_workdir_path(root["workdir_path"])
+            )
+            assert preserved.exit_code == 0 and preserved.stdout == "cooperation verifiedtransient"
             assert (await asyncio.to_thread(provider.get, uid)).sandbox_id == connection.sandbox_id
-            assert (await asyncio.to_thread(backend.execute, f"rm -- {temporary}")).exit_code == 0
+            assert (await asyncio.to_thread(provider.adapter.run, connection, f"rm -- {temporary}")).exit_code == 0
         else:
             async with asyncio.timeout(30):
                 while True:
@@ -264,7 +268,9 @@ async def test_sessions_use_public_state_and_shared_sandbox(e2e_client, e2e_head
                     assert status.status_code == 200, status.text
                     state = status.json()
                     assert state["backend"] == "container", state
-                    if not state["active_runs"] and not state["busy"] and state["state"] == "not_created":
+                    assert state["error"] is None, state
+                    # 命令结束后，会话容器仍可保温以复用临时状态。
+                    if not state["active_runs"] and not state["busy"] and state["state"] in {"running", "not_created"}:
                         break
                     await asyncio.sleep(0.1)
 
@@ -477,13 +483,16 @@ async def test_full_tree_capacity_control_and_sibling_tools(e2e_client, e2e_head
     conn = await asyncpg.connect(postgres_dsn())
     root_id = root_turn = gate_file = workdir = None
 
-    async def event(thread_id, payload):
+    async def event(thread_id, payload, *, already_dequeued_ok=False):
         """通过真实公开入口提交独立输入或控制。"""
         result = await e2e_client.post(
             f"/api/v1/agents/sessions/{thread_id}/events",
             headers={**e2e_headers, "Idempotency-Key": str(uuid.uuid4())},
             json={"events": [payload]},
         )
+        # 清理时，worker 可能已领取从队列快照中读到的输入；归档仍会等待执行收敛。
+        if already_dequeued_ok and result.status_code == 409 and result.json() == {"detail": "Input 已被领取或取消"}:
+            return None
         assert result.status_code == 202, result.text
         return result.json()
 
@@ -629,6 +638,7 @@ async def test_full_tree_capacity_control_and_sibling_tools(e2e_client, e2e_head
                         await event(
                             member["session_id"],
                             {"type": "pisuan.session.input.cancel_input", "input_id": pending["input_id"]},
+                            already_dequeued_ok=True,
                         )
                     try:
                         await archive_public_thread(e2e_client, e2e_headers, member["session_id"], turn_id=member["turn_id"])

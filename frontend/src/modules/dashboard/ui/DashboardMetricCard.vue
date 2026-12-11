@@ -148,10 +148,10 @@ defineEmits(['click'])
 
 .dashboard-metric-value {
   overflow: hidden;
-  color: var(--gray-1000);
+  color: var(--color-text);
   font-size: 24px;
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--type-weight-semibold);
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -186,11 +186,12 @@ defineEmits(['click'])
 }
 
 .compact .dashboard-metric-value {
-  font-size: 18px;
+  font-size: var(--type-section-size);
 }
 
 .compact .dashboard-metric-label {
-  font-size: 10px;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 :root.dark .dashboard-metric-card.compact {

@@ -102,8 +102,8 @@ onUnmounted(() => {
 }
 
 .route-feedback h2 {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
 }
 
 .route-description {

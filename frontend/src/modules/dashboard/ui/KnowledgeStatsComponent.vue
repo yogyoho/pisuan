@@ -179,6 +179,7 @@ defineExpose({ cleanup })
   strong {
     margin-top: 4px;
     font-size: 24px;
+    font-weight: var(--type-weight-semibold);
     color: var(--color-text);
   }
 }

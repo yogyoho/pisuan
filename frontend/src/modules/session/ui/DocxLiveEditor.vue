@@ -669,6 +669,8 @@ defineExpose({ reload, save, applyPatch, sessionId: activeSessionId })
   padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid var(--ant-color-border, #d9d9d9);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   line-height: 18px;
 }
 
@@ -685,7 +687,7 @@ defineExpose({ reload, save, applyPatch, sessionId: activeSessionId })
 }
 
 .docx-live__count {
-  color: var(--ant-color-text-secondary, #8c8c8c);
+  color: var(--color-text-secondary);
 }
 
 .docx-live__btn {
@@ -710,7 +712,7 @@ defineExpose({ reload, save, applyPatch, sessionId: activeSessionId })
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-  background: #f5f5f5;
+  background: var(--gray-100);
 }
 
 .docx-live__frame {
@@ -718,14 +720,15 @@ defineExpose({ reload, save, applyPatch, sessionId: activeSessionId })
   width: 100%;
   height: 100%;
   border: 0;
-  background: #fff;
+  background: var(--gray-0);
 }
 
 .docx-live__hint {
   padding: 24px;
   text-align: center;
-  font-size: 13px;
-  color: var(--ant-color-text-secondary, #8c8c8c);
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-regular);
+  color: var(--color-text-secondary);
 }
 
 .docx-live__hint.is-error {

@@ -11,7 +11,7 @@ async function mainRegion(component, state) {
   const app = createSSRApp({ ...component, setup: () => state })
   app.config.warnHandler = () => {}
   const html = await renderToString(app)
-  return html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1]
+  return html.match(/<section\b[^>]*class="sidebar-page-content"[^>]*>([\s\S]*?)<\/section>/)[1]
 }
 
 test('概览文件在主区域预览，关闭返回概览，重新打开按用户操作记录', async (t) => {
@@ -30,6 +30,22 @@ test('概览文件在主区域预览，关闭返回概览，重新打开按用�
   await state.returnFromPreview()
   assert.equal(await mainRegion(component, state), before)
   assert.deepEqual(opened, [entry.path])
+})
+
+test('个人空间保留预览时，仅在文件区可见时激活播放器', async (t) => {
+  const { state, component, route } = await mountWorkspaceView(t)
+  await state.loadWorkspacePreview({ path: '/tone.mp3', name: 'tone.mp3' })
+  const preview = () => mainRegion(component, state)
+  assert.match(await preview(), /data-child="WorkspacePreviewPane"[^>]*active="true"/)
+
+  route.query = { tab: 'devices' }
+  assert.match(await preview(), /data-child="WorkspacePreviewPane"[^>]*active="false"/)
+
+  route.query = {}
+  assert.match(await preview(), /data-child="WorkspacePreviewPane"[^>]*active="true"/)
+
+  route.name = 'AgentComp'
+  assert.match(await preview(), /data-child="WorkspacePreviewPane"[^>]*active="false"/)
 })
 
 test('刷新个人文件内容不推进访问时间，离开后异步响应不能覆盖新位置', async (t) => {
@@ -111,9 +127,11 @@ test('从其他模块通过全局搜索进入已缓存的个人空间，只加�
   boundary.getWorkspaceTree = folder => { requests.push(['tree', folder]); return directory.promise }
   boundary.openWorkspaceFile = async path => { requests.push(['open', path]); return {} }
   route.path = '/agent'
+  route.name = 'AgentComp'
   await nextTick()
   route.query = { open: path, other: 'keep' }
   route.path = '/workspace'
+  route.name = 'WorkspaceComp'
   await nextTick()
   const activated = Promise.all(instance.a.map(hook => hook()))
   assert.deepEqual(requests, [['tree', '/agents']])

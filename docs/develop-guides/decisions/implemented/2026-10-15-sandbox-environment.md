@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：architecture
-Owner：backend/pisuan/modules/agents/runtime/sandbox/provider.py
+Owner：backend/pisuan/modules/sandbox/cube/provider.py
 
 ## 问题
 
@@ -48,7 +48,7 @@ Agent 环境设置只能显示状态和固定五分钟说明，无法判断何�
 
 #### 实现方案
 
-统一工具 Backend 将 Workspace 和获授权 Skills 路径交给宿主 no-follow 文件边界，将其他文件和命令交给固定普通账号的 Cube VM 进程。Cube HTTP 文件接口实际可读 root 文件，即使传入 username=user 仍不满足权限要求，因此删除该通道；所有 VM 文件操作进入持久命令句柄与进程组清理。CubeAdapter 由正式 runtime/sandbox/cube.py 拥有；实验 sandbox-lab 已删除。旧环境数据直接清除，不迁移软件与 Home。个人 Skills 属于 Workspace，共享 Skills 只挂用户授权投影且只读。远程 Skill CLI 在操作者的同一环境运行，只清理请求临时目录。
+统一工具 Backend 将 Workspace 和获授权 Skills 路径交给宿主 no-follow 文件边界，将其他文件和命令交给固定普通账号的 Cube VM 进程。Cube HTTP 文件接口实际可读 root 文件，即使传入 username=user 仍不满足权限要求，因此删除该通道；所有 VM 文件操作进入持久命令句柄与进程组清理。`CubeAdapter` 位于 `modules/sandbox/cube/adapter.py`，实验 sandbox-lab 已删除。旧环境数据直接清除，不迁移软件与 Home。个人 Skills 属于 Workspace，共享 Skills 只挂用户授权投影且只读。远程 Skill CLI 在操作者的同一环境运行，只清理请求临时目录。
 
 用户环境和活动命令句柄由 PostgreSQL repository 拥有。用户生命周期锁协调首次创建、恢复、空闲暂停、重建与执行领取，命令不串行。Run/attempt 仍拥有执行租约、结果、取消与失联收尾。待清理命令阻止暂停和重建；旧代次取消不能影响新实例。进程关闭不销毁环境，失联不自动重建。
 
@@ -84,9 +84,9 @@ Web 用户设置只增加状态和重建操作。正在使用环境的 Run 和�
 
 #### 实现方案
 
-`frontend/src/modules/settings/ui/AgentEnvSettingsCard.vue` 拥有保存与验证流程；`UserSandboxSettingsCard.vue` 以紧凑状态栏展示状态和休眠时间，右侧显示磁盘数字与细用量条，不使用图标底座、竖分隔线和常驻共享说明。
+`frontend/src/modules/settings/ui/AgentEnvSettingsCard.vue` 拥有保存与验证流程，变量编辑器复用草稿同步、已保存键锁定和值显隐。验证成功仅在变量名后显示勾号，结果不一致时显示对应状态。
 
-只有设置页消费的变量编辑器归属 settings 的 `AgentEnvEditor.vue`，复用原有草稿同步、已保存键锁定和值显隐逻辑。每个变量独占一张横向卡片，变量名用代码文本展示，值使用输入框；添加与刷新靠近列表，保存与验证位于底部。成功只在变量名后显示绿色勾号，异常显示“不一致”，不额外展示成功汇总或验证时间。生效范围通过可聚焦的帮助入口查看，该入口悬停保持透明背景。
+页面入口与信息层级由[个人空间设备与运行环境决定](./2026-11-29-workspace-devices-environment.md)维护。
 
 `frontend/src/shared/ui/ActionDropdown.vue` 拥有菜单定位，`align="end"` 根据触发器右边缘定位并在视口边缘钳制，默认起端对齐行为保持。环境操作只消费该定位能力，继续复用键盘关闭、焦点归还和重建确认。账户配置与沙盒 API、持久状态和生效范围不变。
 
@@ -96,7 +96,7 @@ Web 用户设置只增加状态和重建操作。正在使用环境的 Run 和�
 
 复用现有普通用户执行通道读取 /home/user 所在文件系统的 statvfs。Web 认证 POST 只接收当前用户上下文，等待已有 executor 完成执行和句柄清理，返回已用、可用字节；非零退出、截断或不合法数值显式失败。沿用执行通道的恢复与空闲计时行为，不增加后台采集、缓存或持久字段。
 
-未查询时只显示“查看用量”，成功后隐藏入口，不额外显示刷新图标。容量条按已用占“已用 + 当前用户可用”空间的比例绘制；数字复用文件大小格式，不宣称包含文件系统预留空间。未查询、读取失败或空间合计为零时不画比例条。按钮标题与无障碍名称披露休眠唤醒行为，统计范围注明不含共享工作区；重建代次变化、状态断线和卸载作废旧结果及在途请求。状态轮询不触发磁盘查询，磁盘读取失败清除旧数值并重新读取环境状态。用户操作及统计范围由[沙盒运维参考](../../../advanced/sandbox-operations.md#运维与验证)拥有。
+查询成功后显示容量数字和用量条。容量条按已用占“已用 + 当前用户可用”空间的比例绘制，数字复用文件大小格式。未查询、读取失败或空间合计为零时不画比例条。重建代次变化、状态断线和卸载作废旧结果及在途请求。状态轮询不触发磁盘查询，磁盘读取失败清除旧数值并重新读取环境状态。用户操作及统计范围由[沙盒运维参考](../../../advanced/sandbox-operations.md#运维与验证)拥有。
 
 ### 用户环境休眠时间与空闲倒计时
 

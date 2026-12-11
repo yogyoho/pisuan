@@ -856,8 +856,7 @@ const showCopiedFeedback = (btn, label = '已复制') => {
 
   code {
     font-family:
-      'Menlo', 'Monaco', 'Consolas', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei',
-      'Hiragino Sans GB', 'Source Han Sans CN', 'Courier New', monospace;
+      var(--font-mono);
     font-size: 13px;
     line-height: 1.5;
     letter-spacing: 0.025em;
@@ -1030,7 +1029,7 @@ const showCopiedFeedback = (btn, label = '已复制') => {
 
   .frontmatter-card .fm-key {
     color: var(--gray-500);
-    font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Menlo', monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     line-height: 1.5;
   }

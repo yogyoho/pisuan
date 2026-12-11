@@ -58,6 +58,9 @@ uv run --locked --group test pytest \
     test/integration/api/test_personal_abridge_browser.py \
     test/integration/api/test_dashboard_usage.py \
     test/integration/api/test_scheduled_agent_history.py \
+    test/integration/services/test_scheduled_agent_repository.py \
+    test/integration/services/test_scheduled_task_plans.py \
+    test/integration/services/test_schedule_tool_scope.py \
     test/integration/api/test_sandbox_runner_health.py \
     test/integration/services/test_app_initialization.py \
     test/integration/services/test_schema_migration_version.py \
@@ -69,6 +72,9 @@ uv run --locked --group test pytest \
     test/integration/services/test_session_title_generation.py \
     test/integration/services/test_session_mentions.py \
     test/integration/services/test_agent_run_lease.py \
+    test/integration/services/test_session_command_scope.py \
+    test/integration/services/test_runtime_authorization_boundaries.py::test_summary_threshold_counts_authorized_preloaded_root \
+    test/integration/services/test_session_stream_metrics.py \
     test/integration/services/test_checkpoint_retention.py \
     test/integration/services/test_agent_run_manifest_and_attempts.py \
     test/integration/services/test_run_admission.py \
@@ -76,17 +82,13 @@ uv run --locked --group test pytest \
     test/integration/services/test_session_cooperation.py \
     test/integration/services/test_oidc_login_transaction.py \
     test/integration/services/test_password_login_boundary.py \
-    test/integration/services/test_knowledge_projection_integrity.py \
     test/integration/services/test_knowledge_metadata_boundary.py \
-    test/integration/services/test_knowledge_evaluation_reads.py \
-    test/integration/services/test_knowledge_evaluation_cancel.py \
     test/integration/services/test_database_relation_integrity.py \
     test/integration/services/test_database_access_paths.py \
     test/integration/services/test_managed_project_allocation.py \
     test/integration/services/test_mcp_oauth.py \
+    test/integration/services/test_mcp_namespace_checkpoint.py \
     test/integration/services/test_mcp_delegation_lifecycle.py \
     test/integration/services/test_arq_worker_dispatch.py \
     test/integration/services/test_background_job_repository.py \
-    test/integration/services/test_chunk_config_boundary.py \
-    test/integration/services/test_knowledge_stats_refresh.py \
     -q --tb=short -ra "${report_args[@]}"

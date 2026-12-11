@@ -2,13 +2,13 @@
 
 from types import SimpleNamespace
 
-from cubesandbox import Config
 import httpx
 import pytest
+from cubesandbox import Config
 
 from test.unit.sandbox.test_cube_health import http_server
-from pisuan.modules.agents.runtime.sandbox.cube import CubeAdapter
-from pisuan.modules.agents.services import sandbox
+from pisuan.modules.sandbox.cube.adapter import CubeAdapter
+from pisuan.modules.sandbox.services import environment as sandbox
 from pisuan.shared.errors import UpstreamError
 
 

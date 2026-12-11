@@ -54,7 +54,7 @@ async def _authorized_model_call(monkeypatch, middleware, request, handler, *, m
     context.mcps = getattr(context, "mcps", [])
     context.middleware_tool_names = {"read_file"}
     context.registered_builtin_tool_names = {
-        tool.name for tool in request.tools if tool.name not in context.mcp_tool_servers and tool.name != "read_file"
+        tool.name for tool in request.tools if tool.name not in context.mcp_tool_sources and tool.name != "read_file"
     }
     monkeypatch.setattr(authorization, "refresh_execution_authorization", AsyncMock(return_value=mcp_policy or {}))
 
@@ -78,9 +78,10 @@ async def test_skills_prompt_uses_effective_skills_at_request_level():
             "skill_metadata": {},
             "preloaded_skills": [],
             "preloaded_skill_contents": {},
-            "effective_skills": ["alpha"],
+            "effective_skills": ["alpha", "beta"],
             "runtime_skills": {
                 "alpha": _runtime_skill("alpha", name="Alpha", description="alpha desc"),
+                "beta": _runtime_skill("beta") | {"path": "/home/user/workspace/agents/skills/beta/SKILL.md"},
                 "configured-only": _runtime_skill("configured-only", name="Configured Only", description="should not appear"),
             },
         },
@@ -111,6 +112,11 @@ async def test_skills_prompt_uses_effective_skills_at_request_level():
     assert result == "ok"
     assert "base" in prompt_text
     assert "Alpha" in prompt_text
+    assert "Read `/home/user/skills/alpha/SKILL.md`" in prompt_text
+    assert "Read `/home/user/workspace/agents/skills/beta/SKILL.md`" in prompt_text
+    assert "Use `read_file` with the listed absolute path and `limit=1000` for both shared and personal Skills." in prompt_text
+    assert "continue reading with `offset`" in prompt_text
+    assert "Shared Skills under `/home/user/skills/` are read-only." in prompt_text
     assert "Configured Only" not in prompt_text
     assert context.system_prompt == "context base"
     assert not hasattr(context, "_skills_prompt_injected")
@@ -122,7 +128,7 @@ async def test_preloaded_skill_injects_full_instructions_once_and_hides_lazy_rea
     context = SimpleNamespace(
         tools=[],
         mcps=[],
-        mcp_tool_servers={},
+        mcp_tool_sources={},
         mcp_tools={},
         skill_runtime_snapshot={
             "capability_limited": False,
@@ -177,7 +183,7 @@ async def test_base_tools_are_registered_once_without_configuration_or_skill(run
         run_id=run_id,
         tools=[],
         mcps=[],
-        mcp_tool_servers={},
+        mcp_tool_sources={},
         mcp_tools={},
         skill_runtime_snapshot={
             "capability_limited": False,
@@ -203,7 +209,7 @@ async def test_skill_disclosure_does_not_grant_tools(monkeypatch):
     context = SimpleNamespace(
         tools=[],
         mcps=[],
-        mcp_tool_servers={},
+        mcp_tool_sources={},
         mcp_tools={},
         skill_runtime_snapshot={
             "capability_limited": False,
@@ -235,6 +241,7 @@ async def test_skill_disclosure_does_not_grant_tools(monkeypatch):
 async def test_improvement_tool_without_run_rejects_untraceable_write():
     """工具可被注册，但缺少真实执行归属时明确拒绝保存。"""
     from langchain_core.tools import ToolException
+
     from pisuan.modules.extensions.tools.builtin.mark_for_improvement import mark_for_improvement
 
     runtime = SimpleNamespace(context=SimpleNamespace(run_id=None), tool_call_id="call-test")

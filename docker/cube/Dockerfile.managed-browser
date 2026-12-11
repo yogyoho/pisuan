@@ -8,10 +8,16 @@ RUN test -f /opt/pisuan-managed-browser/extension/manifest.json \
     && test -f /opt/pisuan-managed-browser/extension/connection.html \
     && test -x /opt/pisuan-managed-browser/abridge-client-browser \
     && test "$(python3 -c 'import importlib.metadata; print("playwright==" + importlib.metadata.version("playwright"))')" = "$(cat /opt/pisuan-managed-browser/requirements.txt)" \
-    && touch /opt/pisuan-managed-browser/service-v2 \
     && useradd --system --create-home --home-dir /var/lib/pisuan-managed-browser --shell /usr/sbin/nologin managed-browser \
     && chmod 0700 /var/lib/pisuan-managed-browser \
     && mv /home/user/.cache/ms-playwright /opt/pisuan-managed-browser/chromium \
     && ln -s /opt/pisuan-managed-browser/chromium /home/user/.cache/ms-playwright \
     && chown -R root:root /opt/pisuan-managed-browser \
     && chmod -R a+rX,go-w /opt/pisuan-managed-browser
+
+COPY --chmod=0700 abridge-vm-service-status /opt/pisuan-managed-browser/abridge-vm-service-status
+
+RUN install -d -m 0755 /usr/local/libexec/pisuan \
+    && ln -s /opt/pisuan-managed-browser/abridge-vm-service-status /usr/local/libexec/pisuan/vm-service-status \
+    && /usr/local/libexec/pisuan/vm-service-status \
+    && install -m 0644 /dev/null /opt/pisuan-managed-browser/service-v3

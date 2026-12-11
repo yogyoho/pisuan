@@ -1594,8 +1594,8 @@ onMounted(() => {
   }
 
   .v {
-    font-size: 20px;
-    font-weight: 700;
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
     font-variant-numeric: tabular-nums;
 
     &.zero {
@@ -1641,7 +1641,7 @@ onMounted(() => {
 
 /* mono 栈对齐原型 var(--mono)（用户裁定，2026-10-13） */
 code.k {
-  font-family: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   background: var(--gray-100);
   border-radius: 4px;

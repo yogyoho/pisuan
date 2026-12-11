@@ -187,8 +187,9 @@ const totalValue = computed(() => normalizedDays.value.reduce((sum, item) => sum
   grid-template-rows: repeat(7, minmax(0, 1fr));
   align-items: center;
   gap: 3px;
-  color: var(--gray-500);
-  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-regular);
   line-height: 10px;
 
   span:nth-child(1) {
@@ -219,8 +220,9 @@ const totalValue = computed(() => normalizedDays.value.reduce((sum, item) => sum
 
 .heatmap-months {
   height: 18px;
-  color: var(--gray-500);
-  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-regular);
 
   span {
     min-width: 0;
@@ -251,8 +253,9 @@ const totalValue = computed(() => normalizedDays.value.reduce((sum, item) => sum
   align-items: center;
   gap: 4px;
   margin-top: 10px;
-  color: var(--gray-500);
-  font-size: 10px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-regular);
 }
 
 .heatmap-legend-cell {

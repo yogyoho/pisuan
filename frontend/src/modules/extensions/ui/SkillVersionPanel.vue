@@ -173,7 +173,7 @@ p {
 }
 .skill-versions :deep(.ant-list-item-meta-title) {
   font-size: 13px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   margin-bottom: 4px;
 }
 .skill-versions :deep(.ant-list-item-meta-description) {

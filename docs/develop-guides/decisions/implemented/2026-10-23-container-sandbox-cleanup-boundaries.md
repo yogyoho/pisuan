@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/pisuan/sandbox_runner/manager.py
+Owner：backend/pisuan/modules/sandbox/container/provider.py
 
 ## 问题
 

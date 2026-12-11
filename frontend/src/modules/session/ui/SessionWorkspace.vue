@@ -33,7 +33,7 @@
             :class="{ active: statePanelOpen }"
             title="查看状态"
             :aria-expanded="statePanelOpen"
-            aria-controls="agent-state-panel"
+            :aria-controls="statePanelId"
             @click.stop="toggleStatePanel"
           >
             <Gauge size="16" class="nav-btn-icon" />
@@ -104,10 +104,13 @@
             <template #context-usage>
               <ContextUsageRing
                 v-if="showStateEntry"
+                ref="contextUsageRingRef"
+                :panel-id="statePanelId"
+                :expanded="statePanelOpen"
                 :used-tokens="contextUsageSummary.usedTokens"
                 :limit-tokens="contextUsageSummary.limitTokens"
                 :ratio="contextUsageSummary.ratio"
-                @click="toggleStatePanel"
+                @click="openUsagePanel"
               />
             </template>
             <template #input-actions-left="scope">
@@ -121,7 +124,8 @@
       </div>
 
       <div
-        id="agent-state-panel"
+        :id="statePanelId"
+        tabindex="-1"
         ref="statePanelRef"
         :inert="!statePanelOpen"
         :aria-hidden="!statePanelOpen"
@@ -146,7 +150,7 @@
               title="刷新状态"
               aria-label="刷新状态"
               :disabled="isRefreshingState"
-              @click.stop="handleAgentStateRefresh()"
+              @click.stop="refreshStatePanel()"
             >
               <RefreshCw :size="14" :class="{ 'is-spinning': isRefreshingState }" />
             </button>
@@ -163,8 +167,12 @@
               </p>
             </section>
             <ContextUsagePanel
+              v-if="currentChatId || currentTokenUsage"
+              ref="contextUsagePanelRef"
               :usage="currentTokenUsage"
-              :compressing="isContextCompressionPending"
+              :model-metrics="modelMetrics"
+              :metrics-error="modelMetricsError"
+              :compressing="currentThreadState?.contextCompressing"
               :compression-disabled="mainThread?.compressionDisabled ?? true"
               @compress="mainThread?.compressContext()"
             />
@@ -341,6 +349,7 @@
               type="button"
               title="主对话状态"
               aria-label="主对话状态"
+              :aria-controls="statePanelId"
               :aria-expanded="statePanelOpen"
               @click="toggleStatePanel"
             >
@@ -479,7 +488,10 @@ const localUIState = reactive({
   chatContentWidth: typeof window !== 'undefined' ? window.innerWidth : 0
 })
 
+const statePanelId = `agent-state-panel-${getCurrentInstance().uid}`
 const statePanelOpen = ref(false)
+const contextUsageRingRef = ref(null)
+const contextUsagePanelRef = ref(null)
 const workspaceChatRef = ref(null)
 const mainStateTriggerRef = ref(null)
 const panelStateTriggerRef = ref(null)
@@ -534,7 +546,7 @@ useOutsidePointerdown(
       statePanelOpen.value = open
     }
   }),
-  [statePanelRef, mainStateTriggerRef, panelStateTriggerRef]
+  [statePanelRef, mainStateTriggerRef, panelStateTriggerRef, computed(() => contextUsageRingRef.value?.trigger)]
 )
 
 /** 状态面板靠右显示，保留顶部工具栏和输入区的操作空间。 */
@@ -571,6 +583,13 @@ const stateTriggerRef = computed(() =>
   isAgentPanelMaximized.value ? panelStateTriggerRef.value : mainStateTriggerRef.value
 )
 const currentAgentState = computed(() => currentThreadState.value?.agentState || null)
+watch(currentAgentState, () => {
+  const card = contextUsagePanelRef.value?.usageCard
+  // 首次状态回读可能在用量卡片上方插入内容，保持当前键盘位置可见。
+  if (statePanelOpen.value && card && card === document.activeElement) {
+    card.scrollIntoView({ block: 'start' })
+  }
+}, { flush: 'post' })
 const currentThreadAttachments = computed(() => mainThread.value?.attachments || [])
 const isStreaming = computed(() => Boolean(currentThreadState.value?.isStreaming))
 const currentTokenUsage = computed(() => {
@@ -578,9 +597,6 @@ const currentTokenUsage = computed(() => {
   return usage && typeof usage === 'object' && !Array.isArray(usage) ? usage : null
 })
 const contextUsageSummary = computed(() => resolveContextUsageSummary(currentTokenUsage.value))
-const isContextCompressionPending = computed(() =>
-  Boolean(currentThreadState.value?.contextCompressing)
-)
 const currentArtifacts = computed(() => {
   const artifacts = currentAgentState.value?.artifacts
   return Array.isArray(artifacts) ? artifacts : []
@@ -782,10 +798,32 @@ const showFileEntry = showStateEntry
 const hasVisibleStateSections = computed(
   () =>
     Boolean(currentAgentState.value?.warnings?.length) ||
+    Boolean(currentChatId.value) ||
     Boolean(currentTokenUsage.value) ||
     currentStateFiles.value.length > 0 ||
     currentArtifactFiles.value.length > 0 ||
     cooperationSessions.value.length > 1
+)
+
+const modelMetrics = ref(null)
+const modelMetricsError = ref(false)
+const modelMetricsRefresh = ref(0)
+watch(
+  [workspaceActive, pageVisible, statePanelOpen, currentChatId, modelMetricsRefresh],
+  async ([active, visible, open, threadId], _, onCleanup) => {
+    modelMetrics.value = null
+    modelMetricsError.value = false
+    if (!active || !visible || !open || !threadId) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    try {
+      const stats = await agentApi.getThreadModelMetrics(threadId, controller.signal)
+      if (!controller.signal.aborted) modelMetrics.value = stats
+    } catch {
+      if (!controller.signal.aborted) modelMetricsError.value = true
+    }
+  },
+  { immediate: true }
 )
 
 const shouldRefreshStateWhileStreaming = computed(
@@ -949,9 +987,15 @@ async function handleAgentStateRefresh() {
   }
 }
 
+function refreshStatePanel() {
+  modelMetricsRefresh.value++
+  return handleAgentStateRefresh()
+}
+
 function handleTerminal(threadId) {
   markThreadFilesChanged(threadId)
   if (workspaceActive.value && pageVisible.value && threadId === currentChatId.value) {
+    if (statePanelOpen.value) modelMetricsRefresh.value++
     void sessionRuntime.fetchAgentState(threadId)
   }
 }
@@ -967,6 +1011,15 @@ const toggleStatePanel = async () => {
   if (nextOpen && currentChatId.value && !currentAgentState.value) {
     await handleAgentStateRefresh()
   }
+}
+
+async function openUsagePanel() {
+  if (!statePanelOpen.value) void toggleStatePanel()
+  await nextTick()
+  const card = contextUsagePanelRef.value?.usageCard
+  const target = card || statePanelRef.value
+  target?.focus({ preventScroll: true })
+  card?.scrollIntoView({ block: 'start' })
 }
 
 function closeFilePanel(restoreFocus = false) {
@@ -1008,7 +1061,6 @@ watch(workspaceActive, (active) => {
 })
 
 defineExpose({
-  getExportPayload: () => mainThread.value?.getExportPayload(),
   selectThreadFromRoute: (threadId) => mainThread.value?.selectThreadFromRoute(threadId),
   openSessionFromRoute
 })
@@ -1059,10 +1111,6 @@ watch(
     flex-shrink: 0; /* Prevent header from shrinking */
     transition: padding-right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 
-    &.has-active-thread {
-      border-bottom: 1px solid var(--gray-150);
-    }
-
     .header__left,
     .header__right {
       display: flex;
@@ -1094,6 +1142,25 @@ watch(
 
   &.has-file-panel .chat-header {
     padding-right: calc(var(--file-panel-width) + 8px);
+
+    &.has-active-thread {
+      border-bottom: 1px solid var(--gray-150);
+    }
+  }
+
+  &:not(.has-file-panel) .chat-header.has-active-thread {
+    margin-bottom: calc(-1 * var(--header-height));
+    background: linear-gradient(to bottom, var(--bg-page), transparent);
+    pointer-events: none;
+
+    .header__left,
+    .header__right {
+      pointer-events: auto;
+    }
+
+    + .chat-content-container {
+      --chat-top-inset: var(--header-height);
+    }
   }
 
   &.has-maximized-panel .chat-header {

@@ -145,20 +145,6 @@ const filteredProviders = computed(() => {
 const enabledProviders = computed(() => filteredProviders.value.filter((p) => p.is_enabled))
 const disabledProviders = computed(() => filteredProviders.value.filter((p) => !p.is_enabled))
 
-const providerStats = computed(() => {
-  let enabled = 0,
-    warning = 0,
-    models = 0
-  for (const p of providers.value) {
-    if (p.is_enabled) {
-      enabled++
-      if (p.credential_status === 'warning') warning++
-    }
-    models += p.enabled_models?.length || 0
-  }
-  return { total: providers.value.length, enabled, warning, models }
-})
-
 // ============ Helpers ============
 const getProviderAvatar = (provider) => {
   const providerId = provider?.provider_id?.toLowerCase()
@@ -760,33 +746,34 @@ onMounted(loadProviders)
 
 defineExpose({
   loading,
-  stats: providerStats,
   refresh: loadProviders
 })
 </script>
 
 <template>
   <div class="model-provider-manage-panel">
-    <PageShoulder v-model:search="searchQuery" search-placeholder="搜索供应商...">
-      <template #actions>
-        <a-button
-          class="pisuan-refresh-button lucide-icon-btn"
-          @click="loadProviders"
-          :disabled="loading"
-          aria-label="刷新供应商"
-        >
-          <RefreshCw
-            :size="14"
-            class="page-shoulder-refresh-icon"
-            :class="{ 'is-spinning': loading }"
-          />
-        </a-button>
-        <a-button type="primary" class="lucide-icon-btn" @click="openCreateProviderModal">
-          <Plus :size="14" />
-          新增供应商
-        </a-button>
-      </template>
-    </PageShoulder>
+    <Teleport defer to="#system-manage-header-actions">
+      <PageShoulder inline v-model:search="searchQuery" search-placeholder="搜索供应商...">
+        <template #actions>
+          <a-button
+            class="pisuan-refresh-button lucide-icon-btn"
+            @click="loadProviders"
+            :disabled="loading"
+            aria-label="刷新供应商"
+          >
+            <RefreshCw
+              :size="14"
+              class="page-shoulder-refresh-icon"
+              :class="{ 'is-spinning': loading }"
+            />
+          </a-button>
+          <a-button type="primary" class="lucide-icon-btn" @click="openCreateProviderModal">
+            <Plus :size="14" />
+            新增供应商
+          </a-button>
+        </template>
+      </PageShoulder>
+    </Teleport>
 
     <div
       v-if="!loading && enabledProviders.length === 0 && disabledProviders.length === 0"
@@ -1627,7 +1614,7 @@ defineExpose({
 .model-id {
   font-size: 11px;
   color: var(--gray-500);
-  font-family: monospace;
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1826,8 +1813,8 @@ defineExpose({
   border-radius: 3px;
   background: var(--color-warning-50);
   color: var(--color-warning-700);
-  font-size: 10px;
-  font-weight: 500;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .remote-context {
@@ -1840,7 +1827,7 @@ defineExpose({
   width: 100px;
   font-size: 11px;
   color: var(--gray-600);
-  font-family: monospace;
+  font-family: var(--font-mono);
 
   &.placeholder {
     color: var(--gray-400);
@@ -1962,7 +1949,7 @@ defineExpose({
   }
 
   code {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 13px;
     color: var(--gray-800);
   }

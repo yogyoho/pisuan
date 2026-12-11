@@ -458,7 +458,7 @@ watch(
         placeholder="选择目标实体"
         :options="mergeTargetOptions"
       />
-      <p style="margin-top: 12px; font-size: 12px; color: #999">
+      <p class="merge-hint">
         归并后：未重复的属性并入目标；本实体的槽位/报告参数引用改写到目标；中文名沉淀为目标的别名；本实体进入回收站（可恢复）。
       </p>
     </a-modal>
@@ -574,9 +574,9 @@ watch(
 
     h3 {
       margin: 0;
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--gray-800);
+      font-size: var(--type-section-size);
+      font-weight: var(--type-weight-semibold);
+      color: var(--color-text);
     }
 
     .empty-desc {
@@ -602,6 +602,13 @@ watch(
       text-align: center;
     }
   }
+}
+
+.merge-hint {
+  margin-top: 12px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+  line-height: var(--type-leading-relaxed);
 }
 </style>
 

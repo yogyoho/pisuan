@@ -14,13 +14,13 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 
-from pisuan.modules.agents.repositories.sandbox import RegisteredSandbox
 from pisuan.modules.agents.runtime.context import BaseContext
 from pisuan.modules.agents.scope import ActorScope
 from pisuan.modules.extensions.mcp.runtime import MCPUnavailableError
 from pisuan.modules.extensions.mcp.service import runtime_mcp_failure
 from pisuan.modules.extensions.plugins.abridge import browser_enrollment, client, managed_browser
 from pisuan.modules.extensions.plugins.abridge.options import AbridgeConnection, abridge_options
+from pisuan.modules.sandbox.repositories.environments import RegisteredSandbox
 from pisuan.shared.datetime import utc_now
 from pisuan.shared.errors import PermissionDeniedError, StateConflictError, UpstreamError
 

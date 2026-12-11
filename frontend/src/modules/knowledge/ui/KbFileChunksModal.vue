@@ -218,10 +218,10 @@ const getLineRange = (chunk) => {
     white-space: nowrap;
 
     strong {
-      color: var(--gray-900);
-      font-size: 18px;
+      color: var(--color-text);
+      font-size: var(--type-page-size);
       font-variant-numeric: tabular-nums;
-      font-weight: 600;
+      font-weight: var(--type-weight-semibold);
       line-height: 20px;
     }
   }

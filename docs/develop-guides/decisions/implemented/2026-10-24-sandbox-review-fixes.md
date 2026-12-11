@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：bug-fix
-Owner：backend/pisuan/modules/agents/runtime/sandbox/cube.py
+Owner：backend/pisuan/modules/sandbox/cube/adapter.py
 
 ## 问题
 

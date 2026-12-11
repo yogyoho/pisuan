@@ -24,7 +24,6 @@ from pisuan.api.routers.public_v1.agents import public_agents_router
 from pisuan.api.routers.system import system
 from pisuan.infrastructure.postgres.connection import postgres_conninfo
 from pisuan.modules.agents.models.runs import AgentRun
-from pisuan.modules.agents.models.sandbox import UserSandbox
 from pisuan.modules.agents.models.sessions import Session
 from pisuan.modules.agents.models.turns import AgentTurn
 from pisuan.modules.agents.runtime.context import BaseContext
@@ -38,6 +37,7 @@ from pisuan.modules.extensions.plugins.abridge.options import abridge_options
 from pisuan.modules.identity.models import APIKey, Department, User
 from pisuan.modules.identity.provider import ProviderError
 from pisuan.modules.identity.security import AuthUtils
+from pisuan.modules.sandbox.models import UserSandbox
 from pisuan.modules.system.models import ConfigOption
 from pisuan.modules.workspace.models import Project
 from pisuan.shared.datetime import utc_now
@@ -273,7 +273,7 @@ async def test_provision_and_delegate_current_app_browser(monkeypatch, tmp_path)
                 """单独记录本地进程存活和 aBridge 设备在线。"""
                 assert generation == 7
                 if command == "/usr/bin/test":
-                    assert user == "user" and arguments == ["-r", "/opt/pisuan-managed-browser/service-v2"] and not touch_idle
+                    assert user == "user" and arguments == ["-r", "/opt/pisuan-managed-browser/service-v3"] and not touch_idle
                     return (0 if template_installed else 1), b""
                 assert command == "/usr/local/bin/python3" and user == "managed-browser"
                 assert arguments[:2] == ["-I", "/opt/pisuan-managed-browser/abridge-client-browser"]
@@ -457,7 +457,10 @@ async def test_provision_and_delegate_current_app_browser(monkeypatch, tmp_path)
 
             # MCP SDK 单独发送 initialized 通知，期间发生的执行撤权也必须到达调用者。
             upstream_mode = "revoke-after-mcp-initialize"
-            for call in (lambda: resolve_runtime_mcp_tools(["abridge"], uid=uid, context=context), lambda: tools["abridge"][0].ainvoke({})):
+            for call in (
+                lambda: resolve_runtime_mcp_tools(["abridge"], uid=uid, context=context),
+                lambda: tools["abridge"][0].ainvoke({}),
+            ):
                 before = sent.count(("abridge-delegation", uid))
                 with pytest.raises(PermissionDeniedError, match="Key 不可用"):
                     try:

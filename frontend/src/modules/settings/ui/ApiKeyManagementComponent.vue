@@ -270,8 +270,6 @@ import { Key as KeyIcon } from '@lucide/vue'
 import { apikeyApi } from '@/apis/apikey_api'
 import { copyTextToClipboard } from '@/shared/lib/clipboard'
 
-const emit = defineEmits(['changed'])
-
 const loading = ref(false)
 const refreshing = ref(false)
 const error = ref(null)
@@ -428,7 +426,6 @@ const handleCreate = async () => {
     createdSecret.value = res.secret
     createModalVisible.value = false
     secretModalVisible.value = true
-    emit('changed')
     await loadApiKeys()
   } catch (e) {
     message.error(e.message || '创建失败')
@@ -464,7 +461,6 @@ const handleEdit = async () => {
     })
     editModalVisible.value = false
     message.success('权限已更新')
-    emit('changed')
     await loadApiKeys()
   } catch (e) {
     message.error(e.message || '更新失败')
@@ -486,7 +482,6 @@ const toggleEnabled = async (key) => {
   try {
     await apikeyApi.update(key.id, { is_enabled: !key.is_enabled })
     message.success(key.is_enabled ? '已禁用' : '已启用')
-    emit('changed')
     await loadApiKeys()
   } catch (e) {
     message.error(e.message || '操作失败')
@@ -497,7 +492,6 @@ const deleteKey = async (key) => {
   try {
     await apikeyApi.delete(key.id)
     message.success('删除成功')
-    emit('changed')
     await loadApiKeys()
   } catch (e) {
     message.error(e.message || '删除失败')
@@ -516,7 +510,7 @@ onMounted(() => {
 
 .apikey-management {
   .code-badge {
-    font-family: 'JetBrains Mono', 'Fira Code', 'Menlo', monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     color: var(--gray-700);
     background: var(--gray-50);
@@ -550,7 +544,7 @@ onMounted(() => {
 
     .secret-value {
       flex: 1;
-      font-family: 'Monaco', 'Consolas', monospace;
+      font-family: var(--font-mono);
       font-size: 13px;
       background: var(--gray-100);
       border: 1px solid var(--gray-200);

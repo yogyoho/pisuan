@@ -2,7 +2,7 @@
 
 状态：implemented
 类型：feature
-Owner：backend/pisuan/modules/agents/runtime/sandbox/backend.py
+Owner：backend/pisuan/modules/agents/runtime/workspace_files.py
 辅助 Owner：backend/pisuan/api/routers/identity/auth.py（users/page 多选契约）
 
 ## 问题

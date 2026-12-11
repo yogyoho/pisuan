@@ -26,7 +26,7 @@ Skill 是一个可复用的操作说明包，通常包含一个 `SKILL.md`、提
 
 ## 对话组件 Skill
 
-内置 `chat-widgets` 用于图片、图文卡片、柱状图、折线图和简短表单。内置“智能助手”预设预加载 `chat-widgets`，从首轮获得完整说明。用户无需指定 Skill 或编写 JSON。其他未配置预加载的 Chatbot 通过 Skill 描述发现用途并按需读取正文。组件 Skill 遵循已选且可访问的资源范围。Skill 的组件字段和完整 JSON 示例由 [SKILL.md](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/builtin/chat-widgets/SKILL.md) 维护。
+内置 `chat-widgets` 用于图片、指标卡、状态列表、对比表、数据图表和简短表单。内置“智能助手”预设预加载 `chat-widgets`，从首轮获得完整说明。例如，给出各状态的任务数并询问占比，模型可以生成带合计的环形图；给出多次延迟观测并询问离散程度，可以生成箱线图或小提琴图。图表下方可展开核对原始数据。用户无需指定 Skill 或编写 JSON。其他未配置预加载的 Chatbot 通过 Skill 描述发现用途并按需读取正文。组件 Skill 遵循已选且可访问的资源范围。Skill 的组件字段和完整 JSON 示例由 [SKILL.md](https://github.com/xerrors/Yuxi/blob/main/backend/pisuan/modules/extensions/skills/builtin/chat-widgets/SKILL.md) 维护。
 
 普通会话可以直接说“帮我直观比较这几类阅读时间”“展示这几张图片”“把这张图与说明并排展示”或“让我填写出行日期和偏好，提交后再安排行程”。纯图片展示优先使用单图或横向图片组；需要配合说明、参数或比较时，图片可以与 Card、Row、Col 组合。图文卡片使用已提供或已查询的真实图片地址，尚未读取画面时沿用用户描述。
 
@@ -206,7 +206,7 @@ Agent 配置中的 Skill 选择不能扩大用户的文件、知识库或 MCP �
 
 系统启动时同步仓库内置 Skills。对话里的图表、图片卡片、推荐列表由 `chat-widgets` 维护，使用方法见[对话组件 Skill](#对话组件-skill)。旧 `html:preview` 围栏作为代码展示，移除行为与重建环境的前提由[移除决定](../develop-guides/decisions/implemented/2026-10-12-remove-inline-html-preview.md)维护。
 
-普通 Skill `deep-research` 默认在当前 Workdir 中合适的位置生成独立、响应式的 HTML 阅读文档，并通过交付物入口展示；用户明确指定其他格式时除外。宽屏报告可以提供侧栏目录，窄屏隐藏或折叠侧栏。报告可以按内容需要使用外部图片等公开资源，来源以普通链接呈现。
+已有部署会保留「深度研究」智能体保存的系统提示词。如果该提示词仍要求每项研究都派发子会话，超级管理员可在智能体配置中收窄这项要求，保留自己的其他设置。新提示词在新建会话中生效。单项查证、摘要和简单比较可直接在聊天中完成。多个可独立调查的问题需要跨来源取证时，使用 `deep-research`；该流程默认在当前 Workdir 中合适的位置生成独立、响应式的 HTML 阅读文档，并通过交付物入口展示；用户明确指定其他格式时除外。宽屏报告可以提供侧栏目录，窄屏隐藏或折叠侧栏。报告可以按内容需要使用外部图片等公开资源，来源以普通链接呈现。
 
 ## 运行时文件行为
 

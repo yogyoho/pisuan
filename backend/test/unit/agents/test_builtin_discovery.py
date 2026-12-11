@@ -157,7 +157,9 @@ async def test_each_graph_uses_its_own_run_context(monkeypatch, backend_id):
     monkeypatch.setattr(
         module,
         "load_chat_model",
-        lambda fully_specified_name, session_id, uid, max_retries: FakeListChatModel(responses=[session_id, uid]),
+        lambda fully_specified_name, session_id, uid, max_retries, metadata: FakeListChatModel(
+            responses=[session_id, uid], metadata=metadata
+        ),
     )
     monkeypatch.setattr(module, "get_langgraph_checkpointer", lambda _manager: None)
     graphs = []
@@ -231,9 +233,9 @@ def test_shipping_plugins_own_runtime_dependencies():
     from pisuan.modules.extensions.plugins.registry import get_plugin, get_plugins
 
     found = {spec["slug"]: spec for spec in skill_service.list_builtin_skill_specs()}
-    # [pisuan-custom] 上游自带 6 个 + 领域扩展 7 个（coal-eia-writer / coal-eia-chapter-writer /
-    # coal-eia-reviewer / compliance-checker / slot-filler / template-recommender / html-preview）。
-    # 新增内置技能时此清单同步扩展。
+    # [pisuan-custom] 上游自带 7 个（含 scheduled-tasks）+ 领域扩展 7 个（coal-eia-writer /
+    # coal-eia-chapter-writer / coal-eia-reviewer / compliance-checker / slot-filler /
+    # template-recommender / html-preview）。新增内置技能时此清单同步扩展。
     assert set(found) == {
         "image-gen",
         "deep-research",
@@ -241,6 +243,7 @@ def test_shipping_plugins_own_runtime_dependencies():
         "mysql-reporter",
         "chat-widgets",
         "abridge",
+        "scheduled-tasks",
         "coal-eia-writer",
         "coal-eia-chapter-writer",
         "coal-eia-reviewer",

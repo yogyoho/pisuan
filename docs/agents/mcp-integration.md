@@ -69,7 +69,13 @@ Content-Type: application/json
 
 ## 配置个人 Token 或 API Key
 
-管理员选择“每名用户填写 Bearer Token”或“每名用户填写 API Key”。API Key 方式还需指定认证请求头名称；用户不填写服务地址或任意请求头。个人静态凭证支持 SSE 与 Streamable HTTP，生产环境要求 HTTPS。
+管理员选择“每名用户填写 Bearer Token”或“每名用户填写 API Key”。API Key 方式还需指定认证请求头名称；用户不填写服务地址或任意请求头。个人静态凭证支持 SSE 与 Streamable HTTP。个人凭证与共享请求头使用同一传输安全策略，默认要求 HTTPS：
+
+- 隔离开发环境可同时设置 `PISUAN_ENV=development` 与 `MCP_ALLOW_INSECURE_HTTP=true`，直接允许 HTTP，不必逐个登记来源。`dev`、`test` 也支持此开关；环境名称本身不会开启 HTTP，生产环境忽略此开关。
+- 特殊内网部署（包括生产）可通过 `MCP_HTTP_ALLOWED_ORIGINS` 显式登记准确来源，例如 `http://mcp.internal:8080`；多个来源用逗号分隔，不含路径，也不支持通配符。
+- HTTP 会明文传输凭据，仅应在可信隔离网络使用。API 与 worker 必须使用相同配置；修改 `.env` 后重新创建对应容器，普通重启不会更新容器环境变量。运行时同样检查策略，撤销例外后旧连接也不能继续明文发送凭据。
+- OAuth 资源与授权服务器地址使用同一出站策略，并继续校验 Issuer、端点来源与 PKCE。平台 OAuth 回调使用 `PISUAN_PUBLIC_URL`，生产要求 HTTPS。非生产环境如需 HTTP 回调，须在 `MCP_OAUTH_LAB_HTTP_ORIGINS` 精确登记公开站点来源。
+- `none` 或 `headers` 模式且没有自定义请求头的服务允许 HTTP，包括旧版本默认保存为 `headers` 的空请求头连接，无需迁移。自定义请求头可能含凭据，因此非空时采用上述限制；个人认证模式即使公共请求头为空仍要求 HTTPS 或显式例外。内置平台委托连接由部署拥有，不受外部连接器开关控制。
 
 用户打开 连接器卡片，填写服务方提供的原始值并保存。页面显示“已配置”。点击“测试连接”才执行本人的工具发现，零个工具也是合法结果。保存不自动测试，测试不执行业务工具。已保存秘密不回填。右侧按钮组的下拉菜单提供替换和清除，替换时打开空输入框，取消保留原值。Token 不填写 `Bearer ` 前缀，API Key 不额外添加前缀。
 
@@ -100,7 +106,7 @@ Pisuan 的所有个人 OAuth MCP 共用发现、客户端注册、授权码、PK
 | scope challenge | scope 由管理员填写；尚未完整解析 challenge scope 和运行时 insufficient_scope，不自动扩大权限 |
 | 客户端注册 | 支持静态预注册及 DCR；尚未内置 CIMD 文档托管。静态示例不要求所有服务支持动态注册 |
 | 信任策略 | 固定 Issuer、端点同源和禁止重定向是平台额外限制，可能拒绝其他合规服务的部署拓扑 |
-| 传输 | 正式接入要求授权端点 HTTPS、回调 HTTPS 或 loopback |
+| 传输 | 默认要求 HTTPS，出站与平台回调的例外见[配置个人 Token 或 API Key](#配置个人-token-或-api-key) |
 
 因此不能将“同一授权逻辑”理解为“任意 OAuth MCP 都已兼容”。
 
@@ -165,6 +171,12 @@ API 与 worker 从同一部署环境读取以下变量，配置后重新创建�
 可以在安全终端使用 `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'` 生成密钥，写入私有部署环境，勿提交仓库或发送给模型。更换密钥后旧凭据无法解密，需要重新连接。备份和恢复数据库时同步保管密钥。Secret 只写入加密列，管理接口只返回是否已配置。
 
 OAuth 元数据只能使用超管配置的 MCP 来源与授权服务器来源，跨来源重定向会失败。企业内网服务需要浏览器与 API/worker 都能访问准确地址。地址、授权服务器或客户端配置变化后，用户需要重连。数据库结构与新库初始化边界见 [系统架构](https://github.com/xerrors/Yuxi/blob/main/ARCHITECTURE.md)。
+
+## 在 Skill 或提示词中引用工具
+
+对于管理员添加的连接器，使用模型工具目录里的名称。例如，连接器 `team-a` 的 `edit_file` 在模型目录中叫 `mcp__team-a__edit_file`，本地文件工具仍叫 `edit_file`。名称过长、含特殊字符或分隔符有歧义时，模型目录提供摘要名称，并在描述中列出连接器和原名。写死旧名的 Skill 可能引导模型选到同名本地工具。请更新这类指令，也可用连接器及原名描述意图，让模型从当前目录选择。
+
+扩展页面和管理 API 继续按远端原名查看和开关工具。已有连接配置、个人凭据和知识库插件提示词可直接沿用。
 
 ## 内置远程 MCP
 

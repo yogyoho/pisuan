@@ -2,6 +2,8 @@
 
 import asyncio
 import hashlib
+import html
+import json
 import os
 from types import SimpleNamespace
 
@@ -10,7 +12,7 @@ import pytest_asyncio
 from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend
 from langchain.agents import create_agent
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import Field
@@ -176,21 +178,37 @@ async def test_summary_threshold_counts_authorized_preloaded_root(authorized_con
             checkpointer=checkpointer,
         )
         config = {"configurable": {"thread_id": "isolated-summary-checkpoint"}}
-        result = await graph.ainvoke(
-            {"messages": [HumanMessage(content="old question"), AIMessage(content="old answer"), HumanMessage(content="new question")]},
-            config=config,
-            context=fixture.context,
-        )
+        command_id = "c" * 32
+        output = "hello\n"
+        metadata = {
+            "status": "exited",
+            "next_cursor": len(output),
+            "truncated": False,
+            "exit_code": 0,
+            "cancel_requested": False,
+            "output_incomplete": False,
+        }
+        receipt = json.dumps({**metadata, "output": output, "command_id": command_id}, ensure_ascii=False)
+        history = [
+            HumanMessage(content="old question"),
+            AIMessage(content="", tool_calls=[{"id": "run", "name": "execute", "args": {"command": "echo hello"}}]),
+            ToolMessage(name="execute", tool_call_id="run", content=receipt),
+            AIMessage(content="old answer"),
+        ]
+        result = await graph.ainvoke({"messages": [*history, HumanMessage(content="new question")]}, config=config, context=fixture.context)
         saved = await graph.aget_state(config)
-        assert [message.content for message in saved.values["messages"][:3]] == ["old question", "old answer", "new question"]
+        messages = saved.values["messages"]
+        assert [m.content for m in messages[:5]] == ["old question", "", receipt, "old answer", "new question"]
         event = saved.values["_summarization_event"]
-        assert event["cutoff_index"] == 2
-        assert "old question" in (workdir / event["file_path"].lstrip("/")).read_text()
+        assert event["cutoff_index"] == len(history)
+        archived = (workdir / event["file_path"].lstrip("/")).read_text()
+        assert "old question" in archived and receipt in html.unescape(archived)
     assert len(model.requests) == 2
-    assert "old question" in str(model.requests[0][0].content)
+    summary_prompt = html.unescape(str(model.requests[0][0].content))
+    assert "old question" in summary_prompt and receipt in summary_prompt
     assert "CURRENT_AUTHORIZED_SKILL" in str(model.requests[1][0].content)
+    assert model.requests[1][-1].content == "new question"
     assert result["token_usage"]["llm_input_tokens"] == count_tokens_approximately(model.requests[1], tools=model.bound_tools)
-    assert "old question" in next((workdir / "conversation_history").glob("*.md")).read_text()
 
 
 @pytest.mark.parametrize("replace_binding", [False, True])
@@ -481,6 +499,8 @@ async def test_model_return_rejects_revocation_without_resource_or_projection_wo
 class CapturingModel(BaseChatModel):
     """记录最终模型输入，避免把中间件完成报告当成事实。"""
 
+    # 与生产模型一样携带身份，独立执行图无需依赖 API 预热的 Redis 缓存。
+    metadata: dict = Field(default_factory=lambda: {"pisuan_provider_id": "fixture", "pisuan_model_spec": "fixture:model"})
     requests: list = Field(default_factory=list)
     bound_tools: list = Field(default_factory=list)
 
@@ -574,4 +594,4 @@ async def test_shipping_graph_does_not_discover_unactivated_plugin_mcp(authorize
     assert result["messages"][-1].content == "AUTHORIZATION_OK"
     assert len(model.requests) == 1
     assert "ocr_parse_file" not in {tool.name for tool in model.bound_tools}
-    assert context.mcp_tool_servers == {}
+    assert context.mcp_tool_sources == {}

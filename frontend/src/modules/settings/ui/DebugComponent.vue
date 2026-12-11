@@ -1391,13 +1391,13 @@ const copyTestCasePrompt = async (tc) => {
   }
 
   .env-badge {
-    font-size: 10px;
+    font-size: var(--type-caption-size);
     line-height: 16px;
     padding: 0 6px;
     border-radius: 3px;
     background: var(--gray-200);
     color: var(--gray-700);
-    font-family: 'Consolas', 'Monaco', monospace;
+    font-family: var(--font-mono);
     font-weight: 500;
   }
 }
@@ -1418,7 +1418,7 @@ const copyTestCasePrompt = async (tc) => {
   border: 1px solid var(--gray-300);
   background: var(--gray-0);
   color: var(--gray-700);
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   cursor: pointer;
   user-select: none;
   transition: all 0.15s ease;
@@ -1529,8 +1529,8 @@ const copyTestCasePrompt = async (tc) => {
     }
 
     .tab-badge {
-      font-size: 10px;
-      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: var(--type-caption-size);
+      font-family: var(--font-mono);
       padding: 0 4px;
       border-radius: 8px;
       background: var(--gray-200);
@@ -1608,7 +1608,7 @@ const copyTestCasePrompt = async (tc) => {
     height: 26px;
     border-radius: 4px;
     font-size: 11px;
-    font-family: 'Consolas', 'Monaco', monospace;
+    font-family: var(--font-mono);
     cursor: pointer;
     border: 1px solid var(--gray-300);
     background: var(--gray-0);
@@ -1667,7 +1667,7 @@ const copyTestCasePrompt = async (tc) => {
 .log-count-meta {
   font-size: 11px;
   color: var(--gray-500);
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: var(--font-mono);
 }
 
 :deep(.ant-btn.tool-btn) {
@@ -1677,7 +1677,7 @@ const copyTestCasePrompt = async (tc) => {
   gap: 4px;
   height: 26px;
   padding: 0 8px;
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   border-radius: 4px;
   transition: all 0.15s ease;
 
@@ -1720,7 +1720,7 @@ const copyTestCasePrompt = async (tc) => {
   background: var(--gray-25);
   color: var(--gray-1000);
   border-radius: 6px;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.45;
   overflow-y: auto;
@@ -1762,7 +1762,7 @@ const copyTestCasePrompt = async (tc) => {
       text-align: right;
       flex-shrink: 0;
       user-select: none;
-      font-size: 10px;
+      font-size: var(--type-caption-size);
       padding-top: 1px;
     }
 
@@ -1869,7 +1869,7 @@ const copyTestCasePrompt = async (tc) => {
     justify-content: center;
     height: 24px;
     padding: 0 8px;
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     border: none;
     background: transparent;
     color: var(--gray-600);
@@ -1937,8 +1937,8 @@ const copyTestCasePrompt = async (tc) => {
   .type-pill {
     display: inline-block;
     padding: 1px 5px;
-    font-size: 10px;
-    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: var(--type-caption-size);
+    font-family: var(--font-mono);
     border-radius: 3px;
     background: var(--gray-150);
     color: var(--gray-700);
@@ -1964,8 +1964,8 @@ const copyTestCasePrompt = async (tc) => {
 .json-code-box {
   margin: 0;
   padding: 12px;
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-size: var(--type-meta-size);
   line-height: 1.45;
   background: var(--gray-50);
   color: var(--gray-1000);
@@ -2001,14 +2001,14 @@ const copyTestCasePrompt = async (tc) => {
     }
 
     .card-title {
-      font-size: 12.5px;
+      font-size: var(--type-dense-size);
       font-weight: 600;
       color: var(--gray-1000);
     }
 
     .badge-subtle {
       margin-left: auto;
-      font-size: 10px;
+      font-size: var(--type-caption-size);
       padding: 1px 5px;
       border-radius: 3px;
       background: var(--gray-200);
@@ -2046,7 +2046,7 @@ const copyTestCasePrompt = async (tc) => {
       }
 
       .role-tag {
-        font-size: 10px;
+        font-size: var(--type-caption-size);
         padding: 0 5px;
         border-radius: 3px;
         background: var(--gray-200);
@@ -2070,7 +2070,7 @@ const copyTestCasePrompt = async (tc) => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     padding: 3px 0;
     border-bottom: 1px dashed var(--gray-150);
 
@@ -2113,7 +2113,7 @@ const copyTestCasePrompt = async (tc) => {
   }
 
   .badge-system {
-    font-size: 9.5px;
+    font-size: var(--type-caption-size);
     padding: 0 4px;
     border-radius: 2px;
     background: var(--gray-200);
@@ -2199,8 +2199,8 @@ const copyTestCasePrompt = async (tc) => {
           border-radius: 3px;
           border: 1px solid var(--gray-300);
           background: var(--gray-100);
-          font-family: 'Consolas', 'Monaco', monospace;
-          font-size: 10px;
+          font-family: var(--font-mono);
+          font-size: var(--type-caption-size);
           color: var(--gray-800);
         }
       }
@@ -2264,13 +2264,13 @@ const copyTestCasePrompt = async (tc) => {
     margin-bottom: 8px;
 
     .tc-group-title {
-      font-size: 12.5px;
+      font-size: var(--type-dense-size);
       font-weight: 600;
       color: var(--gray-1000);
     }
 
     .tc-group-count {
-      font-size: 10px;
+      font-size: var(--type-caption-size);
       padding: 0 5px;
       line-height: 16px;
       border-radius: 8px;
@@ -2299,13 +2299,13 @@ const copyTestCasePrompt = async (tc) => {
     flex-wrap: wrap;
 
     .tc-case-title {
-      font-size: 12.5px;
+      font-size: var(--type-dense-size);
       font-weight: 600;
       color: var(--gray-1000);
     }
 
     .tc-diff-badge {
-      font-size: 10px;
+      font-size: var(--type-caption-size);
       padding: 0 5px;
       line-height: 16px;
       border-radius: 3px;
@@ -2331,7 +2331,7 @@ const copyTestCasePrompt = async (tc) => {
     }
 
     .tc-tag {
-      font-size: 10px;
+      font-size: var(--type-caption-size);
       padding: 0 5px;
       line-height: 16px;
       border-radius: 3px;
@@ -2377,8 +2377,8 @@ const copyTestCasePrompt = async (tc) => {
   .tc-prompt {
     margin: 0;
     padding: 8px 10px;
-    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-    font-size: 11.5px;
+    font-family: var(--font-mono);
+    font-size: var(--type-meta-size);
     line-height: 1.5;
     white-space: pre-wrap;
     word-break: break-word;
@@ -2425,7 +2425,7 @@ const copyTestCasePrompt = async (tc) => {
   }
 
   .storage-value-textarea {
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
     line-height: 1.4;
   }
 
@@ -2442,7 +2442,7 @@ const copyTestCasePrompt = async (tc) => {
 }
 
 .font-mono {
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-family: var(--font-mono);
 }
 
 .text-muted {

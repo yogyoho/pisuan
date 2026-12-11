@@ -715,8 +715,8 @@ onUnmounted(() => {
 }
 
 .s-no {
-  font-size: 10px;
-  font-weight: var(--type-weight-semibold);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 2px;
   color: var(--main-600);
 }
@@ -729,9 +729,10 @@ onUnmounted(() => {
 }
 
 .s-card p {
-  font-size: 12.5px;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-regular);
   line-height: 1.7;
-  color: var(--gray-500);
+  color: var(--color-text-secondary);
 }
 
 .s-meter {
@@ -746,7 +747,8 @@ onUnmounted(() => {
   border-radius: 4px;
   background: var(--gray-100);
   color: var(--gray-600);
-  font-size: 11px;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 /* ============ 3) 工位铭牌带 ============ */
@@ -806,14 +808,14 @@ onUnmounted(() => {
 .dfp-plate b {
   display: block;
   margin: 8px 0 6px;
-  font-size: 10px;
-  font-weight: var(--type-weight-semibold);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 2px;
   color: var(--gray-400);
 }
 
 .p-value {
-  font-size: 19px;
+  font-size: var(--type-page-size);
   font-weight: var(--type-weight-semibold);
   color: var(--main-700);
   font-variant-numeric: tabular-nums;
@@ -821,9 +823,9 @@ onUnmounted(() => {
 
 .p-desc {
   margin-top: 4px;
-  font-size: 11.5px;
+  font-size: var(--type-meta-size);
   line-height: 1.6;
-  color: var(--gray-500);
+  color: var(--color-text-secondary);
 }
 
 /* ============ 4) 收工带 ============ */
@@ -929,8 +931,8 @@ onUnmounted(() => {
     margin: 0;
     padding: 22px 0 30px;
     text-align: center;
-    font-size: 12.5px;
-    color: var(--gray-400);
+    font-size: var(--type-meta-size);
+    color: var(--color-text-tertiary);
   }
 }
 

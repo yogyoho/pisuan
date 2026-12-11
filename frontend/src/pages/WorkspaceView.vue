@@ -26,20 +26,26 @@
       @select-file="handleFileSearchSelect"
     />
 
-    <div class="workspace-shell">
-      <WorkspaceSidebar
-        :active-key="activeSourceKey"
-        :current-path="currentPath"
-        :knowledge-bases="knowledgeBases"
-        :knowledge-list-status="knowledgeListStatus"
-        :current-uid="userStore.uid"
-        @select-overview="selectOverview"
-        @select-personal="selectWorkspacePath('/')"
-        @select-knowledge-base="selectKnowledgeBase"
-        @reload-knowledge-bases="loadKnowledgeBases"
-        @select-path="selectWorkspacePath"
+    <SidebarPageLayout>
+      <template #sidebar>
+        <WorkspaceSidebar
+          :active-key="devicesActive ? 'devices' : activeSourceKey"
+          :current-path="currentPath"
+          :knowledge-bases="knowledgeBases"
+          :knowledge-list-status="knowledgeListStatus"
+          :current-uid="userStore.uid"
+          @select-overview="returnToFiles(selectOverview)"
+          @select-personal="returnToFiles(selectWorkspacePath, '/')"
+          @select-devices="router.push({ path: route.path, query: { tab: 'devices' } })"
+          @select-knowledge-base="returnToFiles(selectKnowledgeBase, $event)"
+          @reload-knowledge-bases="loadKnowledgeBases"
+          @select-path="returnToFiles(selectWorkspacePath, $event)"
+        />
+      </template>
+      <WorkspaceDevices
+        v-if="devicesVisited" v-show="devicesActive" :active="devicesActive"
       />
-      <main class="workspace-main">
+      <div v-if="filesVisited" v-show="!devicesActive" class="workspace-files">
         <a-alert
           v-if="uploadError && !isKnowledgeSource" class="upload-error" type="error"
           :message="uploadError" show-icon closable @close="uploadError = ''"
@@ -85,11 +91,12 @@
         </WorkspaceFileList>
         <WorkspacePreviewPane
           v-if="previewFile" :file="previewFile" :file-path="selectedPreviewPath"
+          :active="inWorkspace && !devicesActive"
           :editable="previewEditable" :saving="savingPreviewFile"
           @close="returnFromPreview" @download="downloadEntry(selectedEntry)" @save="handleSavePreviewFile"
         />
-      </main>
-    </div>
+      </div>
+    </SidebarPageLayout>
 
     <a-modal
       v-model:open="createDirectoryModalVisible"
@@ -147,6 +154,7 @@ import { computed, nextTick, onActivated, onMounted, onUnmounted, reactive, ref,
 import { useRoute, useRouter } from 'vue-router'
 import { message, Modal } from 'ant-design-vue'
 import { CircleHelp } from '@lucide/vue'
+import SidebarPageLayout from '@/shared/ui/SidebarPageLayout.vue'
 import WorkspaceActions from '@/modules/workspace/ui/WorkspaceActions.vue'
 import WorkspaceOverview from '@/modules/workspace/ui/WorkspaceOverview.vue'
 import WorkspaceFileList from '@/modules/workspace/ui/WorkspaceFileList.vue'
@@ -179,10 +187,38 @@ import {
 import GlobalSearchModal from '@/modules/session/ui/GlobalSearchModal.vue'
 import { normalizePreviewResponse } from '@/shared/lib/file_preview'
 import { parseDownloadFilename } from '@/shared/lib/file_utils'
+import { createAsyncPanel } from '@/shared/lib/asyncPanel'
+
+const WorkspaceDevices = createAsyncPanel(() => import('@/modules/workspace/ui/WorkspaceDevices.vue'))
 
 const userStore = useUserStore()
 const route = useRoute()
 const router = useRouter()
+
+const inWorkspace = computed(() => route.name === 'WorkspaceComp')
+const devicesActive = computed(
+  () => inWorkspace.value && route.query.tab === 'devices' && !route.query.open
+)
+const devicesVisited = ref(devicesActive.value)
+const filesVisited = ref(!devicesActive.value)
+
+// 首次访问时按需加载，切换后保留两侧尚未保存的草稿。
+watch([inWorkspace, devicesActive], ([current, active]) => {
+  if (!current) return
+  if (active) devicesVisited.value = true
+  else filesVisited.value = true
+})
+
+/** 返回文件区并保留本次选择，让浏览器返回键可以回到设备页。 */
+const returnToFiles = async (select, ...args) => {
+  if (devicesActive.value) {
+    const query = { ...route.query }
+    delete query.tab
+    await router.push({ path: route.path, query })
+    if (devicesActive.value) return
+  }
+  await select(...args)
+}
 
 const activeSourceKey = ref('overview')
 const overviewRef = ref(null)
@@ -211,9 +247,10 @@ const openFileByPath = async (path) => {
   if (!matched) return
   await loadWorkspacePreview(matched)
   // 消费本次打开请求，同一路径在预览收起后也可以再次打开。
-  if (route.path === '/workspace' && route.query.open === path) {
+  if (inWorkspace.value && route.query.open === path) {
     const query = { ...route.query }
     delete query.open
+    if (query.tab === 'devices') delete query.tab
     await router.replace({ query })
   }
 }
@@ -944,7 +981,7 @@ onActivated(async () => {
   if (!workspaceMounted) return
   void loadKnowledgeBases()
   // 路由携带打开请求时，目录加载和预览由下方的 watcher 独占。
-  if (route.query.open) return
+  if (route.query.open || devicesActive.value) return
   const entry = selectedEntry.value
   if (activeSourceKey.value === 'overview') {
     if (!entry) await overviewRef.value?.refresh()
@@ -962,7 +999,7 @@ onActivated(async () => {
   }
 })
 
-watch(() => route.path === '/workspace' && route.query.open, (path) => {
+watch(() => inWorkspace.value && route.query.open, (path) => {
   if (path) openFileByPath(path)
 }, { immediate: true })
 
@@ -976,6 +1013,8 @@ onUnmounted(closePreview)
 }
 
 .workspace-view {
+  --workspace-content-inset: var(--page-padding);
+  --workspace-action-size: 32px;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -986,35 +1025,15 @@ onUnmounted(closePreview)
   display: none;
 }
 
-.workspace-shell {
-  position: relative;
-  display: grid;
-  --workspace-header-content-height: 44px;
-  --workspace-sidebar-width: clamp(188px, 15vw, 240px);
-  grid-template-columns: var(--workspace-sidebar-width) minmax(0, 1fr);
-  flex: 1 1 auto;
-  min-height: 0;
-  background: var(--gray-0);
-  overflow: hidden;
-}
+.workspace-files { display: contents; }
 
-.workspace-main {
-  --workspace-content-inset: var(--page-padding);
-  --workspace-action-size: 32px;
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-.workspace-main > :deep(.workspace-list-shell),
-.workspace-main > :deep(.workspace-overview),
-.workspace-main > :deep(.workspace-preview-pane) { flex: 1; min-height: 0; }
+.workspace-files > :deep(.workspace-list-shell),
+.workspace-files > :deep(.workspace-overview),
+.workspace-files > :deep(.workspace-preview-pane) { flex: 1; min-height: 0; }
 
-.workspace-main :deep(.workspace-overview .page-header),
-.workspace-main :deep(.workspace-file-list .file-browser-header) {
-  min-height: calc(var(--workspace-header-content-height) + 1px);
+.workspace-view :deep(.workspace-overview .page-header),
+.workspace-view :deep(.workspace-file-list .file-browser-header) {
+  min-height: calc(var(--sidebar-page-heading-height) + 1px);
   padding: 6px var(--workspace-content-inset);
   flex-direction: row;
   flex-wrap: wrap;
@@ -1022,18 +1041,18 @@ onUnmounted(closePreview)
   gap: 8px 16px;
 }
 
-.workspace-main :deep(.workspace-overview .page-header-left) { width: auto; }
-.workspace-main :deep(.workspace-file-list .file-browser-breadcrumb-label) {
+.workspace-view :deep(.workspace-overview .page-header-left) { width: auto; }
+.workspace-view :deep(.workspace-file-list .file-browser-breadcrumb-label) {
   color: var(--gray-600);
 }
-.workspace-main :deep(.workspace-file-list .file-browser-breadcrumb-item.active .file-browser-breadcrumb-label) {
+.workspace-view :deep(.workspace-file-list .file-browser-breadcrumb-item.active .file-browser-breadcrumb-label) {
   color: var(--gray-2000);
   font-size: 16px;
   font-weight: 600;
 }
 
-.workspace-main :deep(.workspace-overview .page-header-right),
-.workspace-main :deep(.workspace-file-list .file-browser-actions) {
+.workspace-view :deep(.workspace-overview .page-header-right),
+.workspace-view :deep(.workspace-file-list .file-browser-actions) {
   width: auto;
   max-width: 100%;
   margin-left: auto;
@@ -1042,18 +1061,14 @@ onUnmounted(closePreview)
   gap: 8px;
 }
 
-.workspace-main :deep(.workspace-overview .page-header-right .ant-btn),
-.workspace-main :deep(.workspace-file-list .file-browser-actions .ant-btn) {
+.workspace-view :deep(.workspace-overview .page-header-right .ant-btn),
+.workspace-view :deep(.workspace-file-list .file-browser-actions .ant-btn) {
   height: var(--workspace-action-size);
 }
 
-.workspace-main :deep(.workspace-toolbar-icon) {
+.workspace-view :deep(.workspace-toolbar-icon) {
   width: var(--workspace-action-size);
   padding: 0;
-}
-
-@media (max-width: 1023px) {
-  .workspace-shell { --workspace-sidebar-width: 164px; }
 }
 
 .agents-guide-content {

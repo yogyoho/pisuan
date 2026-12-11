@@ -82,10 +82,10 @@
           v-if="showClose"
           class="modal-action-btn"
           @click="$emit('close')"
-          :title="closeTitle"
-          :aria-label="closeTitle"
+          title="关闭预览"
+          aria-label="关闭预览"
         >
-          <component :is="closeIconComponent" :size="16" />
+          <X :size="16" />
         </button>
       </div>
     </div>
@@ -218,6 +218,14 @@
       <template v-else-if="file?.previewType === 'pdf' && file?.previewUrl">
         <PdfPreview :url="file.previewUrl" class="pdf-preview" />
       </template>
+      <template v-else-if="file?.previewType === 'audio' || file?.previewType === 'video'">
+        <MediaFilePreview
+          v-if="active"
+          :key="file.previewUrl"
+          :type="file.previewType"
+          :url="file.previewUrl"
+        />
+      </template>
       <template v-else-if="file?.previewType === 'office'">
         <div v-if="!officePreviewActive" class="unsupported-preview">
           当前文件暂不支持预览，请下载后查看
@@ -264,7 +272,6 @@ import {
   Download,
   Globe,
   LoaderCircle,
-  PanelRight,
   FilePen,
   Save,
   WrapText,
@@ -277,6 +284,7 @@ import MarkdownPreview from '@/modules/workspace/ui/MarkdownPreview.vue'
 import PdfPreview from '@/shared/ui/PdfPreview.vue'
 import OfficePreview from '@/shared/ui/OfficePreview.vue'
 import FileTypeIcon from '@/shared/ui/FileTypeIcon.vue'
+import MediaFilePreview from './MediaFilePreview.vue'
 import { useThemeStore } from '@/shared/model/theme'
 import { escapeHtml } from '@/shared/lib/html'
 import {
@@ -293,6 +301,7 @@ const HTML_PREVIEW_SCALE_MIN = 0.6
 const HTML_PREVIEW_SCALE_MAX = 1.5
 
 const props = defineProps({
+  active: { type: Boolean, default: true },
   showSaveAction: { type: Boolean, default: true },
   showEditActions: { type: Boolean, default: true },
   draft: { type: String, default: null },
@@ -323,11 +332,6 @@ const props = defineProps({
   showInlineHtmlControls: {
     type: Boolean,
     default: false
-  },
-  closeVariant: {
-    type: String,
-    default: 'close',
-    validator: (value) => ['close', 'collapse-right'].includes(value)
   },
   fullHeight: {
     type: Boolean,
@@ -363,15 +367,9 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['close', 'download', 'save', 'draft-change', 'cancel-edit'])
+const emit = defineEmits(['close', 'download', 'save', 'draft-change'])
 
 const themeStore = useThemeStore()
-const closeTitle = computed(() =>
-  props.closeVariant === 'collapse-right' ? '收起预览面板' : '关闭预览'
-)
-const closeIconComponent = computed(() =>
-  props.closeVariant === 'collapse-right' ? PanelRight : X
-)
 const currentStatus = computed(() => {
   if (props.file?.status) return props.file.status
   if (props.file?.loading === true) return 'loading'
@@ -607,11 +605,7 @@ const startEditing = async (startLine = 1) => {
   textarea.focus()
 }
 
-defineExpose({
-  startEditing,
-  discardChanges: syncDraftContent,
-  hasUnsavedChanges: () => editMode.value === 'edit' && draftChanged.value
-})
+defineExpose({ startEditing })
 
 const requestSave = () => {
   if (!canEdit.value || props.saving) return
@@ -622,7 +616,6 @@ const cancelEdit = () => {
   draftContent.value = savedContent.value
   emit('draft-change', savedContent.value)
   editMode.value = 'preview'
-  emit('cancel-edit')
 }
 
 watch(
@@ -960,7 +953,7 @@ watch([() => props.filePath, () => props.file?.previewType, () => props.file?.co
   resize: none;
   background: var(--gray-0);
   color: var(--gray-1000);
-  font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.5;
 
@@ -982,7 +975,7 @@ watch([() => props.filePath, () => props.file?.previewType, () => props.file?.co
 
 .file-content pre,
 .file-content-pre {
-  font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.5;
   margin: 0;

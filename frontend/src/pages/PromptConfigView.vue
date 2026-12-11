@@ -430,7 +430,7 @@ onMounted(() => {
     box-shadow: 0 0 0 2px var(--main-50);
   }
 
-  font-family: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   line-height: 1.7;
   color: var(--color-text);

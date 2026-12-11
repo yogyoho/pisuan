@@ -326,7 +326,7 @@ const handleOk = async () => {
 }
 
 .brief-code {
-  font-family: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--gray-500);
 }
@@ -358,9 +358,9 @@ const handleOk = async () => {
   padding: 0 5px;
   border-radius: 3px;
   background: var(--gray-100);
-  color: var(--gray-500);
-  font-size: 10px;
-  font-weight: 400;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   line-height: 16px;
 }
 
@@ -450,7 +450,7 @@ const handleOk = async () => {
     border-radius: 3px;
     background: var(--gray-100);
     color: var(--gray-600);
-    font-family: ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 11px;
     font-weight: 400;
   }

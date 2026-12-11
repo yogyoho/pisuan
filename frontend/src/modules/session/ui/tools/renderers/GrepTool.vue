@@ -173,7 +173,7 @@ const rawResultText = computed(() => {
     font-size: 12px;
     line-height: 1.5;
     color: var(--gray-700);
-    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-family: var(--font-mono);
   }
 
   .matched-text {

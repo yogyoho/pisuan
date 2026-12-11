@@ -11,8 +11,9 @@ import pytest
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from pisuan.modules.extensions.skills import projection as projection_service
+
 from pisuan.infrastructure.postgres.manager import pg_manager
+from pisuan.modules.extensions.skills import projection as projection_service
 from pisuan.modules.extensions.skills.models import Skill
 from pisuan.modules.identity.models import User
 
@@ -65,7 +66,7 @@ async def test_projection_refresh_waits_for_lock_then_reloads_revoked_authorizat
 
     monkeypatch.setattr(pg_manager, "get_async_session_context", local_session_context)
     monkeypatch.setattr(projection_service, "get_skill_data_dir", lambda: tmp_path / "skill-sources")
-    monkeypatch.setattr(projection_service, "get_skill_projection_dir", lambda: tmp_path / "skill-projections")
+    monkeypatch.setenv("PISUAN_SKILL_PROJECTION_DIR", str(tmp_path / "skill-projections"))
 
     suffix = uuid.uuid4().hex
     uid = f"pytest-skill-user-{suffix}"

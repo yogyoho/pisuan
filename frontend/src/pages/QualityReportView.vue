@@ -221,7 +221,8 @@ onMounted(() => {
     display: block;
     margin-bottom: 4px;
     color: var(--color-text-tertiary);
-    font-size: 12px;
+    font-size: var(--type-meta-size);
+    font-weight: var(--type-weight-medium);
   }
 
   .kpi-value {
@@ -229,20 +230,20 @@ onMounted(() => {
     align-items: baseline;
     gap: 4px;
     color: var(--color-text);
-    font-size: 22px;
-    font-weight: 650;
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
     font-variant-numeric: tabular-nums;
 
     small {
       color: var(--color-text-tertiary);
-      font-size: 12px;
-      font-weight: 400;
+      font-size: var(--type-meta-size);
+      font-weight: var(--type-weight-regular);
     }
 
     em {
       margin-left: auto;
       color: var(--main-600);
-      font-size: 13px;
+      font-size: var(--type-dense-size);
       font-style: normal;
     }
   }
@@ -268,8 +269,8 @@ onMounted(() => {
 
   h3 {
     margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-semibold);
   }
 }
 
@@ -286,7 +287,7 @@ onMounted(() => {
     gap: 8px;
     padding: 6px 0;
     border-bottom: 1px solid var(--gray-100);
-    font-size: 12.5px;
+    font-size: var(--type-dense-size);
 
     &:last-child {
       border-bottom: none;
@@ -305,17 +306,19 @@ onMounted(() => {
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--color-text-tertiary);
-    font-size: 11.5px;
+    font-size: var(--type-meta-size);
   }
 }
 
 .issue-empty {
   padding: 8px 0;
   color: var(--color-text-tertiary);
-  font-size: 12.5px;
+  font-size: var(--type-dense-size);
 }
 
 .qr-empty {
   padding: 60px 0;
 }
 </style>
+
+<style lang="less" src="@/modules/factory-core/ui/factory-ui.less"></style>

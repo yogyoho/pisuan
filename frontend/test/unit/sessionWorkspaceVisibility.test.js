@@ -183,16 +183,53 @@ test('首条输入在回复位置保留取消入口，取消期间禁用重复�
   }
 })
 
-test('仅有 warnings 时状态面板展示警告，警告清除后恢复空态', async (t) => {
-  const { state, runtime } = await mountSessionWorkspace(t, undefined, { threadId: 'thread', root: true })
-  const thread = runtime.getThreadState('thread')
-  thread.agentState = { warnings: [
-    { code: 'mcp_unavailable', source: 'mcp:attendance', message: '考勤未连接' },
-    { code: 'mcp_unavailable', source: 'mcp:github', message: 'GitHub 未连接' }
-  ] }
-  assert.equal(state.hasVisibleStateSections.value, true)
-  thread.agentState = { warnings: [] }
-  assert.equal(state.hasVisibleStateSections.value, false)
+test('会话没有警告或模型样本时仍读取按模型分组的统计', async (t) => {
+  const { state, runtime, agentApi } = await mountSessionWorkspace(t, undefined, {
+    threadId: 'thread', root: true, stubChildren: true
+  })
+  const emptyMetrics = {
+    models: {},
+    summary: {
+      average_ttft_ms: null,
+      ttft_samples: 0,
+      output_tokens_per_second: null,
+      tps_samples: 0
+    }
+  }
+  const metrics = t.mock.method(agentApi, 'getThreadModelMetrics', async () => emptyMetrics)
+  runtime.getThreadState('thread').agentState = { warnings: [] }
+  state.statePanelOpen.value = true
+  await nextTick()
+  await nextTick()
+  assert.equal(metrics.mock.calls[0].arguments[0], 'thread')
+  assert.deepEqual(state.modelMetrics.value, emptyMetrics)
+  assert.equal(state.modelMetricsError.value, false)
+})
+
+test('后台结束的调用在回到已打开的状态面板时计入统计', async (t) => {
+  const { state, agentApi } = await mountSessionWorkspace(t, undefined, { threadId: 'thread', root: true })
+  let samples = 1
+  const metrics = t.mock.method(agentApi, 'getThreadModelMetrics', async () => ({
+    models: { 'fixture/model': { ttft_samples: samples } }
+  }))
+  state.statePanelOpen.value = true
+  await nextTick()
+  await nextTick()
+  assert.equal(state.modelMetrics.value.models['fixture/model'].ttft_samples, 1)
+
+  document.visibilityState = 'hidden'
+  state.handlePageVisibilityChange()
+  await nextTick()
+  samples = 2
+  state.handleTerminal('thread')
+  await nextTick()
+  assert.equal(metrics.mock.callCount(), 1)
+
+  document.visibilityState = 'visible'
+  state.handlePageVisibilityChange()
+  await nextTick()
+  await nextTick()
+  assert.equal(state.modelMetrics.value.models['fixture/model'].ttft_samples, 2)
 })
 
 test('状态警告逐条渲染安全文本，空列表不显示警告区域', async (t) => {

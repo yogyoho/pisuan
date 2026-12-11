@@ -152,7 +152,6 @@ def install(probe, app=None):
         "pisuan.modules.agents.runtime.context",
         "pisuan.modules.extensions.skills.runtime",
         "pisuan.modules.extensions.skills.shared",
-        "pisuan.modules.agents.runtime.sandbox.backend",
         "pisuan.modules.agents.runtime.agent_backends.chatbot.graph",
         "pisuan.api.dependencies.auth",
     )

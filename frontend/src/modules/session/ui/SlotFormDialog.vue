@@ -634,8 +634,8 @@ onBeforeUnmount(() => {
 .slot-section-title {
   margin: 0;
   color: var(--color-text);
-  font-size: 18px;
-  font-weight: 600;
+  font-size: var(--type-section-size);
+  font-weight: var(--type-weight-semibold);
   line-height: 1.4;
 }
 

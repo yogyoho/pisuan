@@ -127,8 +127,8 @@ onMounted(loadSession)
   h1 {
     margin: 0;
     color: var(--color-text);
-    font-size: 26px;
-    font-weight: 650;
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
   }
 }
 
@@ -144,8 +144,8 @@ onMounted(loadSession)
   border-radius: 8px;
   background: var(--color-bg-elevated);
   color: var(--color-text);
-  font-size: 24px;
-  font-weight: 650;
+  font-size: var(--type-page-size);
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 0;
   text-align: center;
 }

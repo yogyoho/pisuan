@@ -429,11 +429,8 @@ onUnmounted(() => {
 
 <style lang="less" scoped>
 .lp {
-  --lp-font:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', sans-serif;
-  font-family: var(--lp-font);
-  color: var(--gray-1000);
+  font-family: var(--font-family);
+  color: var(--color-text);
   background: var(--gray-0);
   min-height: 100vh;
 }
@@ -485,8 +482,8 @@ onUnmounted(() => {
 }
 
 .lp-brand-name {
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--type-card-size);
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 0.2px;
   white-space: nowrap;
   overflow: hidden;
@@ -499,8 +496,9 @@ onUnmounted(() => {
   margin-left: 12px;
 
   a {
-    font-size: 14px;
-    color: var(--gray-600);
+    font-size: var(--type-card-size);
+    font-weight: var(--type-weight-regular);
+    color: var(--color-text-secondary);
     text-decoration: none;
     transition: color 0.2s ease;
 
@@ -527,8 +525,8 @@ onUnmounted(() => {
   padding: 0 22px;
   border: 1px solid transparent;
   border-radius: 8px;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--type-dense-size);
+  font-weight: var(--type-weight-medium);
   font-family: inherit;
   cursor: pointer;
   text-decoration: none;
@@ -549,7 +547,7 @@ onUnmounted(() => {
 .lp-btn-sm {
   min-height: 38px;
   padding: 0 16px;
-  font-size: 14px;
+  font-size: var(--type-dense-size);
 }
 
 .lp-btn-primary {
@@ -644,18 +642,18 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--second-50);
   color: var(--second-800);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .lp-hero-title {
   margin: 20px 0 16px;
-  font-size: clamp(32px, 4.2vw, 50px);
-  line-height: 1.22;
-  font-weight: 700;
+  font-size: var(--type-display-size);
+  line-height: var(--type-leading-tight);
+  font-weight: var(--type-weight-semibold);
   letter-spacing: 0.5px;
   text-wrap: balance;
-  color: var(--gray-1000);
+  color: var(--color-text);
 }
 
 .lp-title-line {
@@ -665,9 +663,9 @@ onUnmounted(() => {
 .lp-hero-sub {
   margin: 0 0 28px;
   max-width: 520px;
-  font-size: 16px;
-  line-height: 1.75;
-  color: var(--gray-600);
+  font-size: 15px;
+  line-height: var(--type-leading-relaxed);
+  color: var(--color-text-secondary);
 }
 
 .lp-hero-actions {
@@ -688,8 +686,8 @@ onUnmounted(() => {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
-    color: var(--gray-600);
+    font-size: var(--type-dense-size);
+    color: var(--color-text-secondary);
 
     svg {
       color: var(--main-600);
@@ -737,8 +735,9 @@ onUnmounted(() => {
 
 .lp-window-title {
   margin-left: 8px;
-  font-size: 12px;
-  color: var(--gray-500);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-regular);
+  color: var(--color-text-tertiary);
 }
 
 .lp-window-body {
@@ -754,9 +753,10 @@ onUnmounted(() => {
 
 .lp-chapters-title {
   margin: 0 0 12px;
-  font-size: 11px;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 1px;
-  color: var(--gray-500);
+  color: var(--color-text-tertiary);
 }
 
 .lp-chapter {
@@ -766,8 +766,9 @@ onUnmounted(() => {
   padding: 7px 8px;
   margin-bottom: 4px;
   border-radius: 6px;
-  font-size: 12px;
-  color: var(--gray-700);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-regular);
+  color: var(--color-text-secondary);
   white-space: nowrap;
 }
 
@@ -815,7 +816,8 @@ onUnmounted(() => {
   border-radius: 999px;
   background: var(--main-50);
   color: var(--main-700);
-  font-size: 11px;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
 }
 
 .lp-float {
@@ -828,9 +830,9 @@ onUnmounted(() => {
   background: var(--gray-0);
   border: 1px solid var(--gray-150);
   box-shadow: 0 10px 28px var(--shadow-2);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--gray-700);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
+  color: var(--color-text-secondary);
 
   svg {
     color: var(--main-600);
@@ -875,24 +877,24 @@ onUnmounted(() => {
 
 .lp-kicker {
   margin: 0 0 12px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   letter-spacing: 3px;
   color: var(--main-600);
 }
 
 .lp-section-head h2 {
   margin: 0 0 14px;
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 700;
-  color: var(--gray-1000);
+  font-size: var(--type-page-size);
+  font-weight: var(--type-weight-semibold);
+  color: var(--color-text);
 }
 
 .lp-section-sub {
   margin: 0;
   font-size: 15px;
-  line-height: 1.7;
-  color: var(--gray-600);
+  line-height: var(--type-leading-relaxed);
+  color: var(--color-text-secondary);
 }
 
 /* Features */
@@ -920,15 +922,15 @@ onUnmounted(() => {
 
   h3 {
     margin: 16px 0 8px;
-    font-size: 17px;
-    font-weight: 700;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
   }
 
   p {
     margin: 0;
-    font-size: 14px;
-    line-height: 1.7;
-    color: var(--gray-600);
+    font-size: var(--type-card-size);
+    line-height: var(--type-leading-relaxed);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -973,15 +975,15 @@ onUnmounted(() => {
 
   h3 {
     margin: 12px 0 8px;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
   }
 
   p {
     margin: 0;
-    font-size: 13.5px;
-    line-height: 1.7;
-    color: var(--gray-600);
+    font-size: var(--type-dense-size);
+    line-height: var(--type-leading-relaxed);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -1015,8 +1017,8 @@ onUnmounted(() => {
   border: 2px solid var(--gray-0);
   background: var(--main-600);
   color: var(--gray-0);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-weight-medium);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1050,15 +1052,15 @@ onUnmounted(() => {
 
   h3 {
     margin: 14px 0 8px;
-    font-size: 16px;
-    font-weight: 700;
+    font-size: var(--type-section-size);
+    font-weight: var(--type-weight-semibold);
   }
 
   p {
     margin: 0;
-    font-size: 13.5px;
-    line-height: 1.7;
-    color: var(--gray-600);
+    font-size: var(--type-dense-size);
+    line-height: var(--type-leading-relaxed);
+    color: var(--color-text-secondary);
   }
 }
 
@@ -1101,8 +1103,8 @@ onUnmounted(() => {
 
   h2 {
     margin: 0 0 12px;
-    font-size: clamp(24px, 2.8vw, 32px);
-    font-weight: 700;
+    font-size: var(--type-page-size);
+    font-weight: var(--type-weight-semibold);
   }
 
   p {
@@ -1130,8 +1132,8 @@ onUnmounted(() => {
 
   p {
     margin: 0;
-    font-size: 13px;
-    color: var(--gray-500);
+    font-size: var(--type-dense-size);
+    color: var(--color-text-tertiary);
   }
 }
 

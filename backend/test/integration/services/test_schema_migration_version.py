@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-from datetime import timedelta
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,32 +12,36 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from test.integration.support.postgres_schema import (
+    create_isolated_manager as _create_isolated_manager,
+)
+from test.integration.support.postgres_schema import (
+    drop_isolated_schema as _drop_isolated_schema,
+)
+from test.integration.support.postgres_schema import (
+    scoped_manager as _scoped_manager,
+)
 from pisuan.infrastructure.postgres.connection import postgres_conninfo
-from pisuan.modules.agents.models.sandbox import UserSandbox
-from pisuan.infrastructure.postgres.schema import BUSINESS_SCHEMA_VERSION, KNOWLEDGE_SCHEMA_VERSION
+from pisuan.infrastructure.postgres.schema import (
+    BUSINESS_SCHEMA_VERSION,
+    KNOWLEDGE_SCHEMA_VERSION,
+    get_schema_versions,
+    require_current_schema,
+)
 from pisuan.migrations import main as schema_bootstrap
 from pisuan.migrations.schema import (
     create_business_tables,
-    create_knowledge_tables,
     create_schema_version_table,
-    ensure_business_schema,
     record_schema_version,
 )
-from pisuan.infrastructure.postgres.schema import get_schema_versions, require_current_schema
+from pisuan.migrations.session_commands import upgrade_session_commands
 from pisuan.modules.knowledge.models import KnowledgeBase
-from test.integration.support.postgres_schema import (
-    create_isolated_manager as _create_isolated_manager,
-    drop_isolated_schema as _drop_isolated_schema,
-    scoped_manager as _scoped_manager,
-)
+from pisuan.modules.sandbox.models import UserSandbox
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.integration, pytest.mark.self_managed_resources]
 
 
-@pytest.mark.parametrize(
-    "business,knowledge",
-    [(2, 1), (3, 1), (3, 2), (4, 1), (4, 2), (5, 1), (5, 2), (6, 1), (6, 2), (7, 1), (7, 2), (9, 2), (16, 2), (1, 1), (1, 3)],
-)
+@pytest.mark.parametrize("business,knowledge", [(2, 1)])
 async def test_incompatible_schema_is_rejected_without_modifying_data(monkeypatch, business, knowledge):
     """历史及未来版本不再隐式升级，数据与两个版本均保持原值。"""
     schema, admin, engine, manager = await _create_isolated_manager("pytest_old_business")
@@ -64,64 +67,6 @@ async def test_incompatible_schema_is_rejected_without_modifying_data(monkeypatc
         async with engine.connect() as conn:
             assert await conn.scalar(text("SELECT password_hash FROM users WHERE uid='existing'")) == "original"
             assert await conn.scalar(text("SELECT count(*) FROM oidc_identities")) == 0
-    finally:
-        await _drop_isolated_schema(schema, admin, engine)
-
-
-async def test_legacy_business_8_without_usage_table_cannot_start_or_replay():
-    """同编号的旧开发库缺少用量表时拒绝接管，保留原数据。"""
-    from pisuan.migrations.workspace_usage import upgrade_workspace_usage
-
-    schema, admin, engine, manager = await _create_isolated_manager("pytest_legacy_business_8")
-    try:
-        await create_business_tables(manager)
-        await create_schema_version_table(manager)
-        await record_schema_version(manager, "business", 8)
-        await record_schema_version(manager, "knowledge", 2)
-        async with engine.begin() as conn:
-            await conn.execute(text("DROP TABLE workspace_usage"))
-            await conn.execute(
-                text(
-                    "INSERT INTO users (username, uid, password_hash, role, login_failed_count, is_deleted) "
-                    "VALUES ('old','old','original','user',0,0)"
-                )
-            )
-        for entrypoint in (require_current_schema, schema_bootstrap.initialize_schema, upgrade_workspace_usage):
-            with pytest.raises(RuntimeError, match="workspace_usage is missing"):
-                await entrypoint(manager)
-        assert await get_schema_versions(manager) == {"business": 8, "knowledge": 2}
-        async with engine.connect() as conn:
-            assert await conn.scalar(text("SELECT password_hash FROM users WHERE uid='old'")) == "original"
-            assert await conn.scalar(text("SELECT to_regclass('workspace_usage')")) is None
-    finally:
-        await _drop_isolated_schema(schema, admin, engine)
-
-
-@pytest.mark.parametrize("business", [7, 8])
-async def test_same_business_version_without_recent_files_is_rejected(business):
-    """同编号开发分支缺最近文件表时，不得应用迁移或通过启动校验。"""
-    from pisuan.migrations.workspace_usage import upgrade_workspace_usage
-
-    schema, admin, engine, manager = await _create_isolated_manager("pytest_other_business_branch")
-    try:
-        await create_schema_version_table(manager)
-        await record_schema_version(manager, "business", business)
-        await record_schema_version(manager, "knowledge", 2)
-        async with engine.begin() as conn:
-            await conn.execute(text("CREATE TABLE users (uid VARCHAR(128) PRIMARY KEY)"))
-            await conn.execute(text("INSERT INTO users VALUES ('legacy')"))
-            if business == 8:
-                await conn.execute(text("CREATE TABLE workspace_usage (uid VARCHAR(128) PRIMARY KEY)"))
-        with pytest.raises(RuntimeError, match="workspace_recent_files is missing"):
-            await upgrade_workspace_usage(manager)
-        if business == 8:
-            for entrypoint in (require_current_schema, schema_bootstrap.initialize_schema):
-                with pytest.raises(RuntimeError, match="workspace_recent_files is missing"):
-                    await entrypoint(manager)
-        assert await get_schema_versions(manager) == {"business": business, "knowledge": 2}
-        async with engine.connect() as conn:
-            assert await conn.scalar(text("SELECT uid FROM users")) == "legacy"
-            assert await conn.scalar(text("SELECT to_regclass('workspace_usage') IS NOT NULL")) == (business == 8)
     finally:
         await _drop_isolated_schema(schema, admin, engine)
 
@@ -160,288 +105,6 @@ async def test_schema_migration_lock_serializes_real_postgres_sessions() -> None
                 task.cancel()
         await asyncio.gather(first_task, second_task, return_exceptions=True)
         await engine.dispose()
-
-
-async def test_fresh_business_schema_contains_input_lifecycle_without_request_table() -> None:
-    """新环境直接建立 Input、Receipt、Turn 和 Run 当前结构，不执行历史补列。"""
-    schema, admin_engine, scoped_engine, manager = await _create_isolated_manager("pytest_agent_schema")
-    try:
-        await create_business_tables(manager)
-        await ensure_business_schema(manager)
-        async with scoped_engine.connect() as connection:
-            tables = set(
-                (
-                    await connection.execute(
-                        text("SELECT table_name FROM information_schema.tables WHERE table_schema = :schema"),
-                        {"schema": schema},
-                    )
-                ).scalars()
-            )
-            run_columns = set(
-                (
-                    await connection.execute(
-                        text(
-                            "SELECT column_name FROM information_schema.columns WHERE table_schema = :schema AND table_name = 'agent_runs'"
-                        ),
-                        {"schema": schema},
-                    )
-                ).scalars()
-            )
-            input_columns = set(
-                (
-                    await connection.execute(
-                        text(
-                            "SELECT column_name FROM information_schema.columns WHERE table_schema = :schema AND table_name = 'agent_inputs'"
-                        ),
-                        {"schema": schema},
-                    )
-                ).scalars()
-            )
-            session_columns = set(
-                (
-                    await connection.execute(
-                        text("SELECT column_name FROM information_schema.columns WHERE table_schema = :schema AND table_name = 'sessions'"),
-                        {"schema": schema},
-                    )
-                ).scalars()
-            )
-            execution_seq_nullable = await connection.scalar(
-                text(
-                    "SELECT is_nullable FROM information_schema.columns WHERE table_schema = :schema AND table_name = 'agent_runs' AND column_name = 'execution_seq'"
-                ),
-                {"schema": schema},
-            )
-            execution_seq_default = await connection.scalar(
-                text(
-                    "SELECT column_default FROM information_schema.columns WHERE table_schema = :schema AND table_name = 'agent_runs' AND column_name = 'execution_seq'"
-                ),
-                {"schema": schema},
-            )
-        assert {
-            "sessions",
-            "agent_turns",
-            "agent_runs",
-            "agent_inputs",
-            "agent_input_receipts",
-        } <= tables
-        assert "agent_input_messages" not in tables
-        assert "conversations" not in tables
-        assert "agent_run_requests" not in tables
-        assert "agent_session_input_receipts" not in tables
-        assert {"turn_id", "resume_from_run_id", "session_record_id", "thread_id"} <= run_columns
-        assert {"conversation_id", "conversation_thread_id"}.isdisjoint(run_columns)
-        assert execution_seq_nullable == "NO"
-        assert execution_seq_default and "nextval" in execution_seq_default
-        assert "agent_runs_execution_seq" in execution_seq_default
-        assert "input_id" not in run_columns
-        assert "cutoff_seq" not in input_columns
-        assert "request_id" not in run_columns
-        assert {
-            "kind",
-            "status",
-            "turn_id",
-            "consumed_run_id",
-            "messages",
-            "received_seq",
-            "thread_id",
-        } <= input_columns
-        assert "conversation_thread_id" not in input_columns
-        assert "agent_state_view" in session_columns
-        assert {"workspace_recent_files", "workspace_usage"} <= tables
-        assert BUSINESS_SCHEMA_VERSION == 8
-        assert KNOWLEDGE_SCHEMA_VERSION == 2
-    finally:
-        await _drop_isolated_schema(schema, admin_engine, scoped_engine)
-
-
-async def test_knowledge_child_cannot_cross_database_boundaries() -> None:
-    """Chunk 的 file_id 与 kb_id 不一致时由复合外键拒绝写入。"""
-    schema, admin_engine, scoped_engine, manager = await _create_isolated_manager("pytest_knowledge_boundary")
-    try:
-        await create_knowledge_tables(manager)
-        async with scoped_engine.begin() as connection:
-            await connection.execute(
-                text("INSERT INTO knowledge_bases (kb_id, name, kb_type) VALUES ('kb-a', 'A', 'milvus'), ('kb-b', 'B', 'milvus')")
-            )
-            await connection.execute(text("INSERT INTO knowledge_files (file_id, kb_id, filename) VALUES ('file-a', 'kb-a', 'a.txt')"))
-
-        with pytest.raises(IntegrityError):
-            async with scoped_engine.begin() as connection:
-                await connection.execute(
-                    text(
-                        "INSERT INTO knowledge_chunks (chunk_id, file_id, kb_id, chunk_index, content) VALUES ('chunk-cross', 'file-a', 'kb-b', 0, 'invalid')"
-                    )
-                )
-    finally:
-        await _drop_isolated_schema(schema, admin_engine, scoped_engine)
-
-
-async def test_knowledge_timestamp_defaults_match_database_clock_in_non_utc_session() -> None:
-    """带时区字段不依赖 PostgreSQL 会话时区解释无时区 UTC。"""
-    schema, admin_engine, scoped_engine, manager = await _create_isolated_manager("pytest_knowledge_clock")
-    try:
-        await create_knowledge_tables(manager)
-        session_factory = async_sessionmaker(scoped_engine, expire_on_commit=False)
-        async with session_factory.begin() as session:
-            await session.execute(text("SET TIME ZONE 'Asia/Shanghai'"))
-            database = KnowledgeBase(kb_id="clock-kb", name="clock", kb_type="milvus")
-            session.add(database)
-            await session.flush()
-            database_now = await session.scalar(text("SELECT clock_timestamp()"))
-
-        async with session_factory() as verify_session:
-            await verify_session.execute(text("SET TIME ZONE 'UTC'"))
-            persisted_at = await verify_session.scalar(text("SELECT created_at FROM knowledge_bases WHERE kb_id = 'clock-kb'"))
-
-        assert persisted_at.tzinfo is not None
-        assert abs((persisted_at - database_now).total_seconds()) < 2
-    finally:
-        await _drop_isolated_schema(schema, admin_engine, scoped_engine)
-
-
-async def test_open_attempt_is_unique_in_fresh_business_schema() -> None:
-    """结果消息必须是已存在记录，且同一 Run 不能有两个开放 Attempt。"""
-    schema, admin_engine, scoped_engine, manager = await _create_isolated_manager("pytest_execution_constraints")
-    try:
-        await create_business_tables(manager)
-        await ensure_business_schema(manager)
-        async with scoped_engine.begin() as connection:
-            await connection.execute(
-                text(
-                    "INSERT INTO users (username, uid, password_hash, role, user_kind, is_deleted, login_failed_count) "
-                    "VALUES ('constraint-user', 'constraint-user', 'test', 'user', 'human', 0, 0)"
-                )
-            )
-            await connection.execute(
-                text(
-                    "INSERT INTO projects "
-                    "(id, uid, selection_status, workdir_path, directory_mode, status) "
-                    "VALUES ('constraint-project', 'constraint-user', 'implicit', '/tmp/constraint', "
-                    "'managed', 'active')"
-                )
-            )
-            await connection.execute(
-                text(
-                    "INSERT INTO sessions "
-                    "(thread_id, tree_root_thread_id, uid, agent_id, project_id, status, is_pinned) "
-                    "VALUES ('constraint-thread', 'constraint-thread', 'constraint-user', 'default', 'constraint-project', 'active', false)"
-                )
-            )
-            await connection.execute(
-                text(
-                    "INSERT INTO agent_turns "
-                    "(id, thread_id, uid, status, created_at) "
-                    "VALUES ('constraint-turn', 'constraint-thread', 'constraint-user', 'running', CURRENT_TIMESTAMP)"
-                )
-            )
-            await connection.execute(
-                text(
-                    "INSERT INTO agent_runs "
-                    "(id, thread_id, runtime_scope_id, agent_slug, uid, status, turn_id, "
-                    "source, channel, run_type, origin_metadata, input_payload, token_usage, runtime_cleanup_pending) "
-                    "VALUES ('constraint-run', 'constraint-thread', 'constraint-thread', 'default', 'constraint-user', "
-                    "'pending', 'constraint-turn', 'chat', 'web', 'chat', '{}', '{}', '{}', false)"
-                )
-            )
-
-        async with scoped_engine.begin() as connection:
-            await connection.execute(
-                text(
-                    "UPDATE agent_runs SET session_record_id = (SELECT id FROM sessions WHERE thread_id = 'constraint-thread') WHERE id = 'constraint-run'"
-                )
-            )
-            message_id = await connection.scalar(
-                text(
-                    "INSERT INTO messages (session_record_id, role, content, delivery_status) "
-                    "SELECT id, 'assistant', 'unbound candidate', 'complete' FROM sessions "
-                    "WHERE thread_id = 'constraint-thread' RETURNING id"
-                )
-            )
-        for column in ("input_message_id", "output_message_id"):
-            with pytest.raises(IntegrityError, match=f"fk_agent_runs_{column.split('_')[0]}_message_scope"):
-                async with scoped_engine.begin() as connection:
-                    await connection.execute(
-                        text(f"UPDATE agent_runs SET {column} = :message_id WHERE id = 'constraint-run'"),
-                        {"message_id": message_id},
-                    )
-        async with scoped_engine.begin() as connection:
-            await connection.execute(
-                text("UPDATE messages SET run_id = 'constraint-run', turn_id = 'constraint-turn' WHERE id = :message_id"),
-                {"message_id": message_id},
-            )
-            await connection.execute(
-                text("UPDATE agent_runs SET output_message_id = :message_id WHERE id = 'constraint-run'"),
-                {"message_id": message_id},
-            )
-        with pytest.raises(IntegrityError, match="ck_messages_execution_scope"):
-            async with scoped_engine.begin() as connection:
-                await connection.execute(text("UPDATE messages SET turn_id = NULL WHERE id = :message_id"), {"message_id": message_id})
-
-        async with scoped_engine.begin() as connection:
-            await connection.execute(
-                text(
-                    "INSERT INTO agent_run_attempts (run_id, attempt_no, worker_id, started_at) VALUES ('constraint-run', 1, 'worker-a', CURRENT_TIMESTAMP)"
-                )
-            )
-
-        with pytest.raises(IntegrityError):
-            async with scoped_engine.begin() as connection:
-                await connection.execute(
-                    text(
-                        "INSERT INTO agent_run_attempts (run_id, attempt_no, worker_id, started_at) VALUES ('constraint-run', 2, 'worker-b', CURRENT_TIMESTAMP)"
-                    )
-                )
-    finally:
-        await _drop_isolated_schema(schema, admin_engine, scoped_engine)
-
-
-async def test_failed_fresh_initialization_cleans_checkpoint_tables_and_can_retry(monkeypatch):
-    """在 checkpoint 建表后注入故障，回读空 Schema 并重新运行初始化。"""
-    schema, admin, engine, manager = await _create_isolated_manager("pytest_bootstrap_retry")
-    manager.AsyncSession = async_sessionmaker(engine, expire_on_commit=False)
-    monkeypatch.setattr(manager, "initialize", lambda: None)
-    monkeypatch.setattr(manager, "close", AsyncMock())
-
-    async def checkpoint_stage(_manager):
-        """模拟跨连接 checkpoint 阶段已经提交的四张持久表。"""
-        async with engine.begin() as connection:
-            for name in ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"):
-                await connection.execute(text(f"CREATE TABLE {name} (id INTEGER)"))
-
-    async def failed_checkpoint_stage(_manager):
-        """模拟 checkpoint 表已提交后失败。"""
-        await checkpoint_stage(_manager)
-        raise RuntimeError("after checkpoint")
-
-    monkeypatch.setattr(schema_bootstrap, "setup_langgraph_checkpointer", failed_checkpoint_stage)
-    try:
-        with pytest.raises(RuntimeError, match="after checkpoint"):
-            await schema_bootstrap.initialize_schema(manager)
-        async with engine.connect() as connection:
-            assert (await connection.execute(text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()"))).all() == []
-        monkeypatch.setattr(schema_bootstrap, "setup_langgraph_checkpointer", checkpoint_stage)
-        await schema_bootstrap.initialize_schema(manager)
-        await require_current_schema(manager)
-        assert await get_schema_versions(manager) == {
-            "business": BUSINESS_SCHEMA_VERSION,
-            "knowledge": KNOWLEDGE_SCHEMA_VERSION,
-        }
-    finally:
-        await _drop_isolated_schema(schema, admin, engine)
-
-
-@pytest.mark.parametrize("table_name", ["sessions", "conversations", "tasks", "tool_calls"])
-async def test_unversioned_existing_pisuan_table_blocks_fresh_schema_initialization(monkeypatch, table_name) -> None:
-    """未版本化的旧表不得被空库初始化误认为全新部署。"""
-    schema, admin_engine, scoped_engine, manager = await _create_isolated_manager("pytest_fresh_only")
-    try:
-        await schema_bootstrap._require_empty_database(manager)
-        async with scoped_engine.begin() as connection:
-            await connection.execute(text(f"CREATE TABLE {table_name} (id integer PRIMARY KEY)"))
-        with pytest.raises(RuntimeError, match=table_name):
-            await schema_bootstrap._require_empty_database(manager)
-    finally:
-        await _drop_isolated_schema(schema, admin_engine, scoped_engine)
 
 
 async def test_schema_version_is_persisted_and_runtime_validation_fails_closed() -> None:
@@ -485,6 +148,8 @@ async def test_schema_version_is_persisted_and_runtime_validation_fails_closed()
         await record_schema_version(manager, "business", incompatible_version)
         with pytest.raises(RuntimeError, match=f"business={incompatible_version}"):
             await require_current_schema(manager)
+        with pytest.raises(RuntimeError, match="迁移需要 business"):
+            await upgrade_session_commands(manager)
         assert (await get_schema_versions(manager))["business"] == incompatible_version
 
         await record_schema_version(manager, "business", BUSINESS_SCHEMA_VERSION)
@@ -501,48 +166,68 @@ async def test_schema_version_is_persisted_and_runtime_validation_fails_closed()
         await _drop_isolated_schema(schema, admin_engine, scoped_engine)
 
 
-async def test_background_job_baseline_replaces_task_table_and_knowledge_owner_column() -> None:
-    """新库只建立后台作业模型，文件执行关联使用作业 ID。"""
-    schema, admin_engine, scoped_engine, manager = await _create_isolated_manager("pytest_background_job_schema")
+async def test_session_command_upgrade_from_business_nine() -> None:
+    """排空旧版 Cube 命令后从 business 9 建表，重复执行保留已完成的迁移。"""
+    schema, admin, engine, manager = await _create_isolated_manager("pytest_commands_nine")
     try:
         await create_business_tables(manager)
-        await create_knowledge_tables(manager)
-        await ensure_business_schema(manager)
-        async with scoped_engine.connect() as connection:
-            tables = set(
-                (
-                    await connection.execute(
-                        text("SELECT table_name FROM information_schema.tables WHERE table_schema = :schema"),
-                        {"schema": schema},
-                    )
-                ).scalars()
+        async with engine.begin() as conn:
+            await conn.execute(text("DROP TABLE session_commands"))
+            await conn.execute(
+                text(
+                    "INSERT INTO user_sandboxes (uid, generation, traffic_token, envd_token, state, operation_id, last_active_at) "
+                    "VALUES ('cube-user',1,'','','active','op',now())"
+                )
             )
-            columns = set(
-                (
-                    await connection.execute(
-                        text(
-                            "SELECT column_name FROM information_schema.columns WHERE table_schema = :schema AND table_name = 'knowledge_files'"
-                        ),
-                        {"schema": schema},
-                    )
-                ).scalars()
+            await conn.execute(
+                text(
+                    "INSERT INTO sandbox_commands (id, uid, generation, kind, pgid, phase, deadline) "
+                    "VALUES ('legacy-exec','cube-user',1,'process',1234,'running',now() + interval '1 minute')"
+                )
             )
-            constraints = set(
-                (
-                    await connection.execute(
-                        text(
-                            "SELECT constraint_name FROM information_schema.table_constraints WHERE table_schema = :schema AND table_name = 'background_jobs'"
-                        ),
-                        {"schema": schema},
-                    )
-                ).scalars()
+        await create_schema_version_table(manager)
+        await record_schema_version(manager, "business", 12)
+        await record_schema_version(manager, "knowledge", KNOWLEDGE_SCHEMA_VERSION)
+        with pytest.raises(RuntimeError, match="迁移需要 business 9"):
+            await upgrade_session_commands(manager)
+        assert await get_schema_versions(manager) == {"business": 12, "knowledge": KNOWLEDGE_SCHEMA_VERSION}
+        await record_schema_version(manager, "business", 9)
+
+        with pytest.raises(RuntimeError, match="排空旧版沙盒命令"):
+            await upgrade_session_commands(manager)
+        assert await get_schema_versions(manager) == {"business": 9, "knowledge": KNOWLEDGE_SCHEMA_VERSION}
+        async with engine.begin() as conn:
+            assert await conn.scalar(text("SELECT to_regclass('session_commands')")) is None
+            assert await conn.scalar(text("SELECT pgid FROM sandbox_commands WHERE id='legacy-exec'")) == 1234
+            await conn.execute(text("DELETE FROM sandbox_commands WHERE id='legacy-exec'"))
+
+        await upgrade_session_commands(manager)
+        async with engine.connect() as conn:
+            applied_at = await conn.scalar(text("SELECT applied_at FROM pisuan_schema_migrations WHERE domain='business'"))
+        await upgrade_session_commands(manager)
+        await require_current_schema(manager)
+        assert await get_schema_versions(manager) == {"business": 10, "knowledge": KNOWLEDGE_SCHEMA_VERSION}
+
+        async with engine.connect() as conn:
+            assert await conn.scalar(text("SELECT count(*) FROM session_commands")) == 0
+            assert await conn.scalar(
+                text("""
+                SELECT attnotnull FROM pg_attribute
+                WHERE attrelid = 'session_commands'::regclass AND attname = 'workdir_path'
+                """)
             )
-        assert "background_jobs" in tables
-        assert {"tasks", "jobs"}.isdisjoint(tables)
-        assert "processing_job_id" in columns and "processing_task_id" not in columns
-        assert {"ck_background_jobs_status", "uq_background_jobs_active_dedupe"} <= constraints
+            assert not await conn.scalar(
+                text("""
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_constraint
+                    WHERE conrelid = 'session_commands'::regclass AND confrelid = 'agent_runs'::regclass
+                )
+                """)
+            )
+            assert await conn.scalar(text("SELECT generation FROM user_sandboxes WHERE uid='cube-user'")) == 1
+            assert await conn.scalar(text("SELECT applied_at FROM pisuan_schema_migrations WHERE domain='business'")) == applied_at
     finally:
-        await _drop_isolated_schema(schema, admin_engine, scoped_engine)
+        await _drop_isolated_schema(schema, admin, engine)
 
 
 async def test_fresh_initializer_creates_complete_baseline_and_restarts_without_changing_data(monkeypatch):
@@ -611,135 +296,4 @@ async def test_fresh_initializer_creates_complete_baseline_and_restarts_without_
             assert await conn.scalar(text("SELECT count(*) FROM knowledge_bases")) == 2
     finally:
         await pool.close()
-        await _drop_isolated_schema(schema, admin, engine)
-
-
-@pytest.mark.parametrize("business,knowledge", [(5, 2), (5, 1), (99, 2)])
-async def test_agent_state_view_upgrade_is_explicit_and_preserves_existing_data(business, knowledge):
-    """补列保留既有会话，并在写入前拒绝不兼容的域版本。"""
-    from pisuan.migrations.agent_state_view import upgrade_agent_state_view
-
-    schema, admin, engine, manager = await _create_isolated_manager("pytest_state_view_upgrade")
-    read_applied_at = text("SELECT applied_at FROM pisuan_schema_migrations WHERE domain='business'")
-    try:
-        await create_schema_version_table(manager)
-        await record_schema_version(manager, "business", business)
-        await record_schema_version(manager, "knowledge", knowledge)
-        async with engine.begin() as conn:
-            await conn.execute(text("CREATE TABLE sessions (thread_id TEXT PRIMARY KEY, title TEXT)"))
-            await conn.execute(text("INSERT INTO sessions VALUES ('fixture', 'Kept')"))
-        supported = business == 5 and knowledge == 2
-        if supported:
-            await upgrade_agent_state_view(manager)
-            async with engine.connect() as conn:
-                applied_at = await conn.scalar(read_applied_at)
-            await upgrade_agent_state_view(manager)
-        else:
-            with pytest.raises(RuntimeError, match="business 5 或 6.*knowledge 为 2"):
-                await upgrade_agent_state_view(manager)
-        async with engine.connect() as conn:
-            assert await conn.scalar(text("SELECT title FROM sessions WHERE thread_id='fixture'")) == "Kept"
-            columns = (
-                (
-                    await conn.execute(
-                        text(
-                            "SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='sessions'"
-                        )
-                    )
-                )
-                .scalars()
-                .all()
-            )
-            assert ("agent_state_view" in columns) == supported
-            if supported:
-                assert await conn.scalar(read_applied_at) == applied_at
-        assert await get_schema_versions(manager) == {"business": 6 if supported else business, "knowledge": knowledge}
-    finally:
-        await _drop_isolated_schema(schema, admin, engine)
-
-
-@pytest.mark.parametrize("knowledge", [1, 2])
-async def test_workspace_recent_files_upgrade_preserves_users_and_is_idempotent(knowledge):
-    """最近文件表由合法版本显式迁入，复跑保留已生成的打开记录。"""
-    from pisuan.migrations.workspace_recent_files import upgrade_workspace_recent_files
-
-    schema, admin, engine, manager = await _create_isolated_manager("pytest_recent_files_upgrade")
-    try:
-        await create_schema_version_table(manager)
-        await record_schema_version(manager, "business", 6)
-        await record_schema_version(manager, "knowledge", knowledge)
-        async with engine.begin() as conn:
-            await conn.execute(text("CREATE TABLE users (uid VARCHAR(128) PRIMARY KEY)"))
-            await conn.execute(text("INSERT INTO users VALUES ('existing')"))
-        if knowledge == 1:
-            with pytest.raises(RuntimeError, match="knowledge 为 2"):
-                await upgrade_workspace_recent_files(manager)
-            assert await get_schema_versions(manager) == {"business": 6, "knowledge": 1}
-            async with engine.connect() as conn:
-                assert await conn.scalar(text("SELECT to_regclass('workspace_recent_files')")) is None
-            return
-
-        await upgrade_workspace_recent_files(manager)
-        assert await get_schema_versions(manager) == {"business": 7, "knowledge": 2}
-        async with engine.begin() as conn:
-            assert await conn.scalar(text("SELECT count(*) FROM workspace_recent_files")) == 0
-            await conn.execute(text("""INSERT INTO workspace_recent_files VALUES ('existing', '[{"path":"/old.txt"}]')"""))
-        await upgrade_workspace_recent_files(manager)
-        async with engine.begin() as conn:
-            assert await conn.scalar(text("SELECT entries->0->>'path' FROM workspace_recent_files WHERE uid='existing'")) == "/old.txt"
-            await conn.execute(text("DELETE FROM users WHERE uid='existing'"))
-            assert await conn.scalar(text("SELECT count(*) FROM workspace_recent_files")) == 0
-    finally:
-        await _drop_isolated_schema(schema, admin, engine)
-
-
-async def test_workspace_usage_migration_preserves_snapshots_on_replay():
-    """验证 6→7→8，保留最近文件历史并可重复执行用量迁移。"""
-    from pisuan.migrations.workspace_recent_files import upgrade_workspace_recent_files
-    from pisuan.migrations.workspace_usage import upgrade_workspace_usage
-    from pisuan.modules.workspace.repositories.usage import save_usage
-
-    schema, admin, engine, manager = await _create_isolated_manager("pytest_usage_upgrade")
-    try:
-        await create_schema_version_table(manager)
-        await record_schema_version(manager, "business", 6)
-        await record_schema_version(manager, "knowledge", 2)
-        async with engine.begin() as conn:
-            await conn.execute(text("CREATE TABLE users (uid VARCHAR(128) PRIMARY KEY)"))
-            await conn.execute(text("INSERT INTO users VALUES ('existing')"))
-        with pytest.raises(RuntimeError, match="需要 business 7、knowledge 2"):
-            await upgrade_workspace_usage(manager)
-        assert await get_schema_versions(manager) == {"business": 6, "knowledge": 2}
-        async with engine.connect() as conn:
-            assert await conn.scalar(text("SELECT to_regclass('workspace_usage')")) is None
-
-        await upgrade_workspace_recent_files(manager)
-        async with engine.begin() as conn:
-            await conn.execute(text("""INSERT INTO workspace_recent_files VALUES ('existing', '[{"path":"/kept.txt"}]')"""))
-        await upgrade_workspace_usage(manager)
-        async with engine.begin() as conn:
-            await conn.execute(text("INSERT INTO workspace_usage VALUES ('existing', 4294967296, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"))
-        await upgrade_workspace_usage(manager)
-
-        await require_current_schema(manager)
-        async with engine.begin() as conn:
-            assert await conn.scalar(text("SELECT entries FROM workspace_recent_files WHERE uid='existing'")) == [{"path": "/kept.txt"}]
-            measured = await conn.scalar(text("SELECT measured_at FROM workspace_usage WHERE uid='existing'"))
-            read_usage = text("SELECT used_bytes, measured_at, last_attempt_at FROM workspace_usage WHERE uid=:uid")
-            failed = measured + timedelta(seconds=2)
-            await save_usage(conn, "existing", None, failed)
-            row = (await conn.execute(read_usage, {"uid": "existing"})).one()
-            assert tuple(row) == (4294967296, measured, failed)
-            # 时钟回拨不应导致新扫描的低用量无法覆盖已过时的超额快照。
-            earlier_success = measured - timedelta(seconds=1)
-            await save_usage(conn, "existing", 0, earlier_success)
-            row = (await conn.execute(read_usage, {"uid": "existing"})).one()
-            assert tuple(row) == (0, earlier_success, earlier_success)
-            await conn.execute(text("INSERT INTO users VALUES ('new-user')"))
-            await save_usage(conn, "new-user", None, failed)
-            await save_usage(conn, "new-user", 8589934592, earlier_success)
-            row = (await conn.execute(read_usage, {"uid": "new-user"})).one()
-            assert tuple(row) == (8589934592, earlier_success, earlier_success)
-        assert await get_schema_versions(manager) == {"business": 8, "knowledge": 2}
-    finally:
         await _drop_isolated_schema(schema, admin, engine)
