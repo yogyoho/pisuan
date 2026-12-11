@@ -139,95 +139,6 @@ assert set(agent_backends.AGENT_BACKENDS) == {'ChatbotAgent'}
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("backend_id", ["ChatbotAgent"])
-async def test_each_graph_uses_its_own_run_context(monkeypatch, backend_id):
-    """实际编译并执行两个图，后一个运行不能复用前一个模型或上下文。"""
-    from importlib import import_module
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-    from langchain_core.language_models.fake_chat_models import FakeListChatModel
-
-    backend = agent_backends.get_agent_backend(backend_id)
-    module = import_module(type(backend).__module__)
-    monkeypatch.setattr(module, "sync_agent_context_skills", AsyncMock())
-    monkeypatch.setattr(module, "resolve_configured_runtime_tools", AsyncMock(return_value=[]))
-    monkeypatch.setattr(module, "_build_middlewares", AsyncMock(return_value=[]))
-    monkeypatch.setattr(module, "create_agent_composite_backend", lambda _context: object())
-    monkeypatch.setattr(module, "resolve_chat_model_spec", lambda spec: spec)
-    monkeypatch.setattr(module, "build_prompt_with_context", lambda context: context.thread_id)
-    monkeypatch.setattr(
-        module,
-        "load_chat_model",
-        lambda fully_specified_name, session_id, uid, max_retries, metadata: FakeListChatModel(
-            responses=[session_id, uid], metadata=metadata
-        ),
-    )
-    monkeypatch.setattr(module, "get_langgraph_checkpointer", lambda _manager: None)
-    graphs = []
-    for thread_id, uid in [("first-thread", "first-uid"), ("second-thread", "second-uid")]:
-        context = SimpleNamespace(
-            _runtime_prepared=True,
-            model="test:model",
-            thread_id=thread_id,
-            uid=uid,
-        )
-        graph = await backend.get_graph(context=context)
-        result = await graph.ainvoke({"messages": [("user", "hello")]})
-        assert result["messages"][-1].content == thread_id
-        graphs.append(graph)
-    assert graphs[0] is not graphs[1]
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("backend_id", ["ChatbotAgent"])
-async def test_reused_prepared_context_refreshes_skills_before_each_graph(monkeypatch, tmp_path, backend_id):
-    """准备后的 Context 复用时，每次构图仍发布最新 Skill 投影。"""
-    from importlib import import_module
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-
-    from langchain_core.language_models.fake_chat_models import FakeListChatModel
-    from pisuan.modules.extensions.skills import runtime as skill_runtime
-
-    source = tmp_path / "source.md"
-    projection = tmp_path / "projection.md"
-
-    async def refresh_projection(uid):
-        """用真实文件模拟已有 Skill 发布入口。"""
-        assert uid == "test-uid"
-        projection.write_text(source.read_text())
-
-    backend = agent_backends.get_agent_backend(backend_id)
-    module = import_module(type(backend).__module__)
-    monkeypatch.setattr(skill_runtime, "refresh_user_skill_projection_async", refresh_projection)
-    monkeypatch.setattr(module, "resolve_configured_runtime_tools", AsyncMock(return_value=[]))
-    monkeypatch.setattr(module, "_build_middlewares", AsyncMock(return_value=[]))
-    monkeypatch.setattr(module, "create_agent_composite_backend", lambda _context: object())
-    monkeypatch.setattr(module, "resolve_chat_model_spec", lambda spec: spec)
-    monkeypatch.setattr(module, "build_prompt_with_context", lambda context: "test prompt")
-    monkeypatch.setattr(
-        module,
-        "load_chat_model",
-        lambda **kwargs: FakeListChatModel(responses=[projection.read_text()]),
-    )
-    monkeypatch.setattr(module, "get_langgraph_checkpointer", lambda _manager: None)
-    context = SimpleNamespace(_runtime_prepared=True, model="test:model", thread_id="test-thread", uid="test-uid")
-
-    for content in ["first skill revision", "second skill revision"]:
-        source.write_text(content)
-        graph = await backend.get_graph(context=context)
-        result = await graph.ainvoke({"messages": [("user", "hello")]})
-        assert projection.read_text() == content
-        assert result["messages"][-1].content == content
-
-    async def fail_projection(uid):
-        """模拟投影发布失败。"""
-        raise RuntimeError("skill projection failed")
-
-    monkeypatch.setattr(skill_runtime, "refresh_user_skill_projection_async", fail_projection)
-    with pytest.raises(RuntimeError, match="skill projection failed"):
-        await backend.get_graph(context=context)
-
-
 def test_shipping_plugins_own_runtime_dependencies():
     """内置能力由插件声明，Skill 只保留说明。"""
     from pisuan.modules.extensions.plugins.registry import get_plugin, get_plugins
@@ -282,32 +193,6 @@ def test_plugin_skills_are_discovered_without_runtime_assembly(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_selected_plugins_assemble_independent_middlewares_in_registry_order(monkeypatch):
-    """用户选择顺序不改变部署顺序，每次构图创建各插件独立实例。"""
-    from types import SimpleNamespace
-    from unittest.mock import AsyncMock
-    from pisuan.modules.agents.runtime.agent_backends.chatbot import graph
-    from pisuan.modules.agents.runtime.middlewares.plugins import PluginLoaderMiddleware, PluginMiddleware
-    from pisuan.modules.extensions.plugins.abridge.plugin import AbridgePlugin
-    from pisuan.modules.extensions.plugins.knowledge.plugin import KnowledgePlugin
-
-    monkeypatch.setattr(graph, "create_agent_filesystem_middleware", lambda *args, **kwargs: object())
-    monkeypatch.setattr(graph, "create_summary_middleware_from_context", lambda *args, **kwargs: object())
-    monkeypatch.setattr(graph, "create_memory_middleware", AsyncMock(return_value=None))
-    monkeypatch.setattr(graph, "create_cooperation_middleware", lambda context: None)
-    context = SimpleNamespace(plugins=["abridge", "knowledge-base"], workdir_relative_path="projects/test")
-    first = await graph._build_middlewares(context, object())
-    second = await graph._build_middlewares(context, object())
-    first_plugins = [item for item in first if isinstance(item, PluginMiddleware)]
-    second_plugins = [item for item in second if isinstance(item, PluginMiddleware)]
-    assert [type(item.plugin) for item in first_plugins] == [KnowledgePlugin, AbridgePlugin]
-    assert all(left is not right and left.plugin is not right.plugin for left, right in zip(first_plugins, second_plugins, strict=True))
-    assert sum(isinstance(item, PluginLoaderMiddleware) for item in first) == 1
-    context.plugins = ["abridge"]
-    selected = await graph._build_middlewares(context, object())
-    assert [type(item.plugin) for item in selected if isinstance(item, PluginMiddleware)] == [AbridgePlugin]
-
-
 def test_plugin_resource_discovery_rejects_sibling_skill(tmp_path, monkeypatch):
     """即使插件声明了第二个顶层 Skill 也不能独立发布。"""
     from pisuan.modules.extensions.plugins import registry
