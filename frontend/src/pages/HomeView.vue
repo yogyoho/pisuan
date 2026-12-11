@@ -525,7 +525,7 @@ onUnmounted(() => {
   padding: 0 22px;
   border: 1px solid transparent;
   border-radius: 8px;
-  font-size: var(--type-dense-size);
+  font-size: var(--type-button-size);
   font-weight: var(--type-weight-medium);
   font-family: inherit;
   cursor: pointer;
@@ -547,7 +547,7 @@ onUnmounted(() => {
 .lp-btn-sm {
   min-height: 38px;
   padding: 0 16px;
-  font-size: var(--type-dense-size);
+  font-size: var(--type-button-size);
 }
 
 .lp-btn-primary {
