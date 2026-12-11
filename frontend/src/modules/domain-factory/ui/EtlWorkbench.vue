@@ -2399,13 +2399,13 @@ watch(
     height: 30px;
     padding: 0 12px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: var(--type-button-size);
   }
 
   :deep(.ant-btn-sm) {
     height: 26px;
     padding: 0 9px;
-    font-size: 12px;
+    font-size: var(--type-button-size);
   }
 
   :deep(.ant-btn-default:not(.ant-btn-dangerous)) {
@@ -2656,7 +2656,7 @@ watch(
   flex-wrap: wrap;
   gap: 8px;
   :deep(.ant-btn) {
-    font-size: 13px;
+    font-size: var(--type-button-size);
   }
 }
 
@@ -2779,7 +2779,7 @@ watch(
     min-height: 0;
   }
   :deep(.ant-btn) {
-    font-size: 13px;
+    font-size: var(--type-button-size);
   }
   :deep(.ant-radio-button-wrapper) {
     font-size: 13px;
