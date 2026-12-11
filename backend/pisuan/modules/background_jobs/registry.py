@@ -62,7 +62,7 @@ JOB_DEFINITIONS = {
             "run_script_check_job",
             success_function="finish_schedule_script",
             failure_function="fail_schedule_script",
-            requires_knowledge=False,
+                requires_knowledge=False,
         ),
         JobDefinition(
             "knowledge_ingest",
@@ -162,6 +162,7 @@ JOB_DEFINITIONS.update(
                 "limits_materialize",
                 "pisuan.modules.domain_factory.regulation_library.limits_export_service",
                 "run_limits_materialize",
+                requires_knowledge=False,
             ),
             JobDefinition(
                 "regulation_pdf_direct_extract",
