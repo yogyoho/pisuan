@@ -3,7 +3,7 @@ import re
 import shlex
 
 import pytest
-from test.unit.config._shared import load_compose
+from test.unit.config._shared import load_compose, project_root
 
 
 FORBIDDEN_API_WORKER_TARGETS = frozenset({"/app/checkpoints", "/app/models", "/app/saves", "/var/run/docker.sock"})
