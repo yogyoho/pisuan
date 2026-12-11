@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 import pisuan.modules.agents.services.execution as svc
+import pisuan.modules.agents.state_projection as interrupt_projection
 
 _SLOT_FORM = {
     "title": "填写章节插槽",
@@ -84,7 +85,7 @@ def test_waitpoint_carries_form_for_answer_kind():
 
 
 def test_object_interrupt_is_coerced_with_form():
-    coerced = svc._coerce_interrupt_payload(SimpleNamespace(questions=_SLOT_QUESTIONS, source="ask_user_question", form=_SLOT_FORM))
+    coerced = interrupt_projection._coerce_interrupt_payload(SimpleNamespace(questions=_SLOT_QUESTIONS, source="ask_user_question", form=_SLOT_FORM))
     assert coerced == {"questions": _SLOT_QUESTIONS, "source": "ask_user_question", "form": _SLOT_FORM}
 
 
@@ -118,7 +119,7 @@ def test_empty_or_invalid_form_is_not_projected(form):
     payload = {"questions": _PLAIN_QUESTIONS, "source": "ask_user_question", "form": form}
     assert "form" not in svc.build_pending_interrupt_payload([SimpleNamespace(value=payload)], "thread-1")
     assert "form" not in svc._waitpoint_from_interrupt(payload, "run-1")
-    coerced = svc._coerce_interrupt_payload(SimpleNamespace(questions=_PLAIN_QUESTIONS, source="ask_user_question", form=form))
+    coerced = interrupt_projection._coerce_interrupt_payload(SimpleNamespace(questions=_PLAIN_QUESTIONS, source="ask_user_question", form=form))
     assert "form" not in coerced
 
 
