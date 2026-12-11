@@ -72,3 +72,10 @@ frontend/package-lock.json
 docker/volumes
 docs/vibe
 /backend/test/ci-reports/
+# 运行时/工具杂物（2026-12-11 工作台差分入库前补）
+backend/package/
+frontend/public/__wb_viewport.html
+.archify/
+.superpowers/
+.wolf/token-ledger.json
+.wolf/designqc-captures/

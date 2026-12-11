@@ -453,6 +453,8 @@ const props = defineProps({
   visible: { type: Boolean, default: true },
   agentId: { type: String, default: '' },
   initialProjectId: { type: String, default: '' },
+  initialPanel: { type: String, default: '' },
+  initialFile: { type: String, default: '' },
   isNewSession: { type: Boolean, required: true },
   sendDisabled: { type: Boolean, default: false }
 })
@@ -1012,6 +1014,38 @@ const toggleStatePanel = async () => {
     await handleAgentStateRefresh()
   }
 }
+
+/** 工作台次级入口：文件落到项目目录或具体产物，记忆落到个人空间，上下文落到状态面板。 */
+const appliedInitialPanel = ref('')
+function applyInitialPanel(panel, file, threadId) {
+  if (file) {
+    openPanelPreview({ path: file, name: file.split('/').pop() || file }, threadId)
+    return
+  }
+  if (panel === 'files') {
+    showSection(FILE_TREE_SECTION)
+    return
+  }
+  if (panel === 'memory') {
+    showSection(WORKSPACE_TREE_SECTION)
+    return
+  }
+  if (panel === 'context' && !statePanelOpen.value) {
+    void toggleStatePanel()
+  }
+}
+
+watch(
+  [currentChatId, () => props.initialPanel, () => props.initialFile],
+  ([threadId, panel, file]) => {
+    if (!threadId || (!panel && !file)) return
+    const marker = `${threadId}:${panel}:${file}`
+    if (appliedInitialPanel.value === marker) return
+    appliedInitialPanel.value = marker
+    applyInitialPanel(panel, file, threadId)
+  },
+  { immediate: true }
+)
 
 async function openUsagePanel() {
   if (!statePanelOpen.value) void toggleStatePanel()

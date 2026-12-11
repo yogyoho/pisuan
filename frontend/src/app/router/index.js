@@ -15,7 +15,9 @@ const sessionRouteProps = (route) => ({
   memberSessionId: typeof route.query.member_session_id === 'string' ? route.query.member_session_id : '',
   threadId: typeof route.params.thread_id === 'string' ? route.params.thread_id : '',
   agentId: typeof route.query.agent_id === 'string' ? route.query.agent_id : '',
-  projectId: typeof route.query.project_id === 'string' ? route.query.project_id : ''
+  projectId: typeof route.query.project_id === 'string' ? route.query.project_id : '',
+  panel: typeof route.query.panel === 'string' ? route.query.panel : '',
+  file: typeof route.query.file === 'string' ? route.query.file : ''
 })
 
 // createWebHistory 会保存初始地址，先取走 fragment，避免凭据进入路由与导航历史。
@@ -86,6 +88,19 @@ const router = createRouter({
           name: 'AgentCompWithThreadId',
           component: () => import('../../pages/AgentView.vue'),
           props: sessionRouteProps,
+          ...requireAuth({ keepAlive: true })
+        }
+      ]
+    },
+    {
+      path: '/workbench',
+      name: 'workbench',
+      component: AppLayout,
+      children: [
+        {
+          path: '',
+          name: 'WorkbenchComp',
+          component: () => import('../../pages/WorkbenchView.vue'),
           ...requireAuth({ keepAlive: true })
         }
       ]

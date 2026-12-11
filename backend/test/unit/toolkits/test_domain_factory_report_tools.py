@@ -62,17 +62,24 @@ async def test_create_report_tool(monkeypatch):
     monkeypatch.setattr(tools_mod, "DomainFactoryRepository", lambda: repo)
 
     out = await tools_mod.create_report.ainvoke(
-        {"thread_id": "t1", "title": "T", "domain": "coal", "report_type": "eia_report", "kb_id": "kb_x"}
+        {
+            "thread_id": "t1",
+            "title": "T",
+            "domain": "coal",
+            "report_type": "eia_report",
+            "kb_id": "kb_x",
+            "runtime": make_runtime(uid="user-1"),
+        }
     )
     assert out == {"id": "rpt_1", "title": "T", "status": "draft"}
-    # 形参保留以兼容写手提示词，落库的领域恒为通用域
+    # 形参保留以兼容写手提示词，落库的领域恒为通用域，所有权取运行时身份
     repo.create_report.assert_awaited_once_with(
         thread_id="t1",
         title="T",
         domain_code=GENERAL_DOMAIN_CODE,
         report_type_code="eia_report",
         kb_id="kb_x",
-        created_by=None,
+        created_by="user-1",
     )
 
 
