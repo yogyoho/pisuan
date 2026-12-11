@@ -510,12 +510,15 @@ async def get_bound_kb_id() -> str:
 async def bind_kb(kb_id: str, operator: str | None) -> str:
     """手动绑定当前部署的标准规范库；必须为已索引知识库，写后失效配置缓存。"""
     from pisuan.modules.knowledge.runtime import knowledge_base
+    from pisuan.modules.knowledge.manager import KBNotFoundError
 
     kb_id = str(kb_id or "").strip()
     if not kb_id:
         raise ValueError("kb_id 不能为空")
-    if await knowledge_base.get_database_info(kb_id) is None:
-        raise ValueError(f"绑定的知识库不存在: {kb_id}")
+    try:
+        await knowledge_base.get_kb_config(kb_id)
+    except KBNotFoundError as exc:
+        raise ValueError(f"绑定的知识库不存在: {kb_id}") from exc
     async with pg_manager.get_async_session_context() as session:
         await update_option_value(
             session,
