@@ -178,7 +178,6 @@ async def archive_thread(*, db: AsyncSession, scope: ActorScope, thread_id: str)
     await db.commit()
 
 
-<<<<<<< HEAD
 async def delete_session_hard(*, db: AsyncSession, scope: ActorScope, thread_id: str) -> None:
     """[pisuan-custom] 硬删除会话及其全部关联历史（0.7.3 删除能力的真删实现）。
 
