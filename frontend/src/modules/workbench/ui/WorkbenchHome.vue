@@ -2,7 +2,6 @@
   <div class="workbench-page">
     <header class="wb-header">
       <div class="wb-header-copy">
-        <p class="wb-kicker"><span class="wb-kicker-line"></span>WORKBENCH</p>
         <h1>工作台</h1>
         <p class="wb-sub">应用、报告项目与当前项目上下文同屏。只展示真实存在的章节、待办与交付文件。</p>
       </div>
@@ -568,23 +567,7 @@ function formatTime(value) {
   min-width: 0;
 }
 
-.wb-kicker {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 4px;
-  color: var(--main-600);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-}
 
-.wb-kicker-line {
-  width: 18px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--main-500);
-}
 
 .wb-header h1 {
   margin: 0;
