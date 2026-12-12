@@ -15,17 +15,57 @@
 
     <div class="wb-filter-bar" role="group" aria-label="按写作应用筛选报告项目">
       <button
-        v-for="item in filterItems"
-        :key="item.code"
         type="button"
         class="wb-filter-pill"
-        :class="{ 'is-active': selectedApp === item.code }"
-        :aria-pressed="selectedApp === item.code"
-        @click="selectApplication(item.code)"
+        :class="{ 'is-active': selectedApp === '' }"
+        @click="selectApplication('')"
       >
-        <span>{{ item.name }}</span>
-        <span class="wb-pill-count">{{ item.count }}</span>
+        全部 <span class="wb-pill-count">{{ projects.length }}</span>
       </button>
+      <button
+        v-for="application in primaryApplications"
+        :key="application.code"
+        type="button"
+        class="wb-filter-pill"
+        :class="{ 'is-active': selectedApp === application.code }"
+        @click="selectApplication(application.code)"
+      >
+        {{ application.name }} <span class="wb-pill-count">{{ application.project_count }}</span>
+      </button>
+      <button
+        v-if="selectedZeroApplication"
+        type="button"
+        class="wb-filter-pill is-active"
+        @click="selectApplication(selectedZeroApplication.code)"
+      >
+        {{ selectedZeroApplication.name }} <span class="wb-pill-count">0</span>
+      </button>
+      <span v-if="zeroApplications.length" class="wb-filter-more-wrap">
+        <button type="button" class="wb-filter-more" @click.stop="moreTypesOpen = !moreTypesOpen">
+          <ListFilter :size="12" />更多类型 <span class="wb-pill-count">{{ zeroApplications.length }}</span>
+          <ChevronUp v-if="moreTypesOpen" :size="12" /><ChevronDown v-else :size="12" />
+        </button>
+        <div v-if="moreTypesOpen" class="wb-type-popover" role="dialog" aria-label="更多报告类型">
+          <div class="wb-type-popover-head">
+            <span>零项目类型</span>
+            <button type="button" class="wb-popover-close" aria-label="关闭更多类型" @click="moreTypesOpen = false">
+              <X :size="13" />
+            </button>
+          </div>
+          <div class="wb-type-popover-grid">
+            <button
+              v-for="application in zeroApplications"
+              :key="application.code"
+              type="button"
+              class="wb-type-option"
+              @click="selectApplication(application.code); moreTypesOpen = false"
+            >
+              <span>{{ application.name }}</span>
+              <span class="wb-mini-count">0</span>
+            </button>
+          </div>
+        </div>
+      </span>
     </div>
 
     <div v-if="error" class="wb-alert">
@@ -36,53 +76,52 @@
       <!-- 左栏：写作应用（任务入口） -->
       <aside class="wb-panel wb-apps" aria-label="写作应用">
         <header class="wb-panel-head">
-          <div>
+          <div class="wb-panel-title-row">
             <h2>写作应用</h2>
+            <span class="wb-panel-count">{{ applications.length }}</span>
           </div>
-          <span class="wb-panel-badge">{{ applications.length }} 个应用</span>
-        </header>
-        <div class="wb-app-list">
-          <article
-            v-for="(application, index) in applications"
-            :key="application.code"
-            class="wb-app-card"
+          <button
+            type="button"
+            class="wb-icon-btn"
+            aria-label="管理写作应用"
+            title="写作应用由报告类型字典提供"
+            @click="message.info('写作应用由报告类型字典提供，可在系统管理中维护。')"
           >
-            <div class="wb-app-card-top">
-              <span class="wb-app-icon" :class="appTone(index)"><LayoutDashboard :size="17" /></span>
-              <div class="wb-app-card-copy">
-                <div class="wb-app-card-title-row">
-                  <h3>{{ application.name }}</h3>
-                  <span class="wb-app-count" :class="{ 'is-empty': !application.project_count }">
-                    {{ application.project_count ? `${application.project_count} 个项目` : '暂无项目' }}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <p v-if="application.description" class="wb-app-desc">{{ application.description }}</p>
-            <div class="wb-app-agent">
-              <span class="wb-agent-dot">写</span>
-              <span>写作 Agent</span>
-            </div>
-            <div class="wb-app-actions">
-              <button
-                type="button"
-                class="wb-app-link"
-                :disabled="!application.project_count"
-                @click.stop="selectApplication(application.code)"
-              >
-                {{ application.project_count ? `查看 ${application.project_count} 个项目` : '还没有项目' }}
-              </button>
-              <button type="button" class="wb-btn-create" @click.stop="createTaskFor(application)">
-                <Plus :size="13" />新建任务
-              </button>
-            </div>
-          </article>
+            <Settings :size="15" />
+          </button>
+        </header>
+        <p class="wb-panel-sub">点击应用直接新建任务</p>
+        <div class="wb-app-list">
+          <button
+            v-for="(application, index) in visibleApplications"
+            :key="application.code"
+            type="button"
+            class="wb-app-row"
+            :title="`用${application.name}新建任务`"
+            @click="createTaskFor(application)"
+          >
+            <span class="wb-app-row-icon" :class="appTone(index)"><LayoutDashboard :size="16" /></span>
+            <span class="wb-app-row-copy">
+              <strong>{{ application.name }}</strong>
+              <small>{{ countLabel(application.project_count) }}</small>
+            </span>
+            <span class="wb-app-add"><Plus :size="11" /><span>新建</span></span>
+          </button>
           <p v-if="error && !applications.length" class="wb-empty-inline is-error">应用入口加载失败。</p>
           <p v-else-if="!loading && !applications.length" class="wb-empty-inline">还没有可用的报告类型。</p>
         </div>
+        <button
+          v-if="applications.length > 5"
+          type="button"
+          class="wb-expand-btn"
+          @click="expandedApps = !expandedApps"
+        >
+          <ChevronDown v-if="!expandedApps" :size="12" /><ChevronUp v-else :size="12" />
+          {{ expandedApps ? '收起应用' : `展开其余 ${applications.length - 5} 个应用` }}
+        </button>
         <div class="wb-panel-footnote">
           <Info :size="13" />
-          <span>应用由报告类型提供，执行 Agent 可在创建任务时确认。</span>
+          <span>默认由写作 Agent 承接，新建任务时可改选。</span>
         </div>
       </aside>
 
@@ -301,7 +340,9 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   ExternalLink,
   FileText,
@@ -309,10 +350,13 @@ import {
   Info,
   Inbox,
   LayoutDashboard,
+  ListFilter,
   Plus,
   ListChecks,
   RefreshCw,
   Search,
+  Settings,
+  X,
 } from '@lucide/vue'
 
 import { threadApi } from '@/apis/agent_api'
@@ -333,9 +377,25 @@ const total = ref(0)
 const searchText = ref('')
 const selectedApp = ref('')
 const selectedProjectId = ref('')
+const expandedApps = ref(false)
+const moreTypesOpen = ref(false)
 const recentArtifacts = ref([])
 const artifactsLoading = ref(true)
 const artifactsError = ref('')
+
+const primaryApplications = computed(() => applications.value.filter((application) => application.project_count > 0))
+const zeroApplications = computed(() => applications.value.filter((application) => !application.project_count))
+const visibleApplications = computed(() =>
+  expandedApps.value ? applications.value : applications.value.slice(0, 5)
+)
+const selectedZeroApplication = computed(() => {
+  if (selectedApp.value === '') return null
+  return zeroApplications.value.find((application) => application.code === selectedApp.value) || null
+})
+
+function countLabel(count) {
+  return count ? `${count} 个项目` : '暂无项目'
+}
 
 const filteredProjects = computed(() => {
   const keyword = searchText.value.trim().toLowerCase()
@@ -476,6 +536,7 @@ function createTaskFor(application) {
 
 function selectApplication(code) {
   selectedApp.value = code
+  moreTypesOpen.value = false
   const next = filteredProjects.value[0]
   selectedProjectId.value = next?.id || ''
 }
@@ -620,49 +681,10 @@ function formatTime(value) {
 
 .wb-alert { margin-bottom: 12px; }
 
-/* 筛选胶囊：对齐标准限值治理页 src-chip 样式 */
-.wb-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-}
 
-.wb-filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 9px;
-  border: 1px solid var(--gray-200);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--type-meta-size);
-  font-weight: var(--type-weight-regular);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
 
-.wb-filter-pill:hover {
-  border-color: var(--main-300);
-  background: var(--main-10);
-}
 
-.wb-filter-pill.is-active {
-  border-color: var(--main-300);
-  background: var(--main-10);
-  color: var(--main-700);
-  font-weight: 550;
-}
 
-.wb-pill-count {
-  color: var(--main-600);
-  font-size: var(--type-meta-size);
-  font-weight: var(--type-weight-regular);
-  font-variant-numeric: tabular-nums;
-}
 
 .wb-grid {
   display: grid;
@@ -745,7 +767,230 @@ function formatTime(value) {
 
 .wb-panel-footnote svg { flex: none; margin-top: 2px; }
 
-/* 写作应用卡片 */
+/* A 方案 · 紧凑均衡：筛选（有项目类型 + 更多类型 popover） */
+.wb-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.wb-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-regular);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.wb-filter-pill:hover { border-color: var(--main-300); background: var(--main-10); }
+
+.wb-filter-pill.is-active {
+  border-color: var(--main-300);
+  background: var(--main-10);
+  color: var(--main-700);
+  font-weight: 550;
+}
+
+.wb-pill-count {
+  color: var(--main-600);
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-filter-more-wrap { position: relative; display: inline-flex; }
+
+.wb-filter-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px dashed var(--gray-200);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.wb-filter-more:hover { border-color: var(--main-300); color: var(--main-700); }
+
+.wb-type-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 240px;
+  padding: 8px;
+  border: 1px solid var(--gray-200);
+  border-radius: 9px;
+  background: var(--gray-0);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+}
+
+.wb-type-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 6px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+}
+
+.wb-popover-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.wb-popover-close:hover { background: var(--gray-100); color: var(--color-text); }
+
+.wb-type-popover-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.wb-type-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text);
+  font-size: var(--type-meta-size);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wb-type-option:hover { background: var(--main-10); color: var(--main-700); }
+
+.wb-mini-count { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
+
+/* A 方案 · 紧凑均衡：左栏应用行式列表 */
+.wb-panel-sub {
+  padding: 0 16px 10px;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-app-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 7px 8px;
+}
+
+.wb-app-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.wb-app-row:hover { background: var(--gray-100); }
+
+.wb-app-row-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+}
+
+.wb-app-row-copy { flex: 1; min-width: 0; }
+
+.wb-app-row-copy strong {
+  display: block;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--type-dense-size);
+  font-weight: 550;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-app-row-copy small {
+  display: block;
+  margin-top: 1px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
+}
+
+.wb-app-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 6px;
+  flex: none;
+  border: 1px solid var(--gray-200);
+  border-radius: 5px;
+  background: var(--gray-0);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
+  opacity: 0.6;
+  transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.wb-app-row:hover .wb-app-add {
+  opacity: 1;
+  border-color: var(--main-300);
+  background: var(--main-10);
+  color: var(--main-700);
+}
+
+.wb-expand-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  margin: 0 8px 8px;
+  border: 1px dashed var(--gray-200);
+  border-radius: 7px;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.wb-expand-btn:hover { border-color: var(--main-300); background: var(--main-10); color: var(--main-700); }
+
 .wb-app-list {
   display: flex;
   flex-direction: column;
@@ -753,132 +998,25 @@ function formatTime(value) {
   padding: 12px 12px 12px;
 }
 
-.wb-app-card {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 13px;
-  border: 1px solid var(--gray-150);
-  border-radius: 9px;
-  background: var(--gray-0);
-  text-align: left;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.wb-app-card:hover {
-  border-color: var(--main-300);
-  background: var(--main-10);
-}
-
-.wb-app-card-top { display: flex; align-items: flex-start; gap: 10px; }
-
-.wb-app-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  flex: none;
-  border-radius: 9px;
-}
-
-.wb-app-card-copy { flex: 1; min-width: 0; }
-
-.wb-app-card-title-row { display: flex; align-items: flex-start; gap: 8px; }
-
-.wb-app-card-title-row h3 {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--type-dense-size);
-  line-height: 1.35;
-  font-weight: 650;
-}
-
-.wb-app-count {
-  margin-left: auto;
-  flex: none;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--gray-100);
-  color: var(--color-text-tertiary);
-  font-size: var(--type-caption-size);
-  white-space: nowrap;
-}
-
-.wb-app-count.is-empty { color: var(--color-text-tertiary); }
-
-.wb-app-desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: 1.55;
-}
-
-.wb-app-agent {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-text-tertiary);
-  font-size: var(--type-meta-size);
-}
-
-.wb-agent-dot {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--main-100);
-  color: var(--main-700);
-  font-size: var(--type-caption-size);
-  font-weight: 700;
-}
-
-.wb-app-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 9px;
-}
 
 
 
-.wb-app-link {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--type-meta-size);
-  white-space: nowrap;
-  cursor: pointer;
-}
 
-.wb-app-link:hover:not(:disabled) { color: var(--main-700); text-decoration: underline; }
 
-.wb-btn-create {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 29px;
-  padding: 0 10px;
-  border: 1px solid var(--main-600);
-  border-radius: 7px;
-  background: var(--main-600);
-  color: #ffffff;
-  font-size: var(--type-meta-size);
-  font-weight: 550;
-  white-space: nowrap;
-  cursor: pointer;
-}
 
-.wb-btn-create:hover { background: var(--main-700); border-color: var(--main-700); }
 
-.wb-app-link:disabled { color: var(--color-text-tertiary); cursor: not-allowed; text-decoration: none; }
+
+
+
+
+
+
+
+
+
+
+
+
 
 .tone-indigo { background: var(--main-100); color: var(--main-700); }
 .tone-teal { background: #e6fffb; color: #08979c; }
@@ -1373,7 +1511,6 @@ function formatTime(value) {
 @media (max-width: 1023px) {
   .wb-grid { grid-template-columns: 1fr; }
   .wb-context-panel { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
-  .wb-app-list { display: grid; grid-template-columns: 1fr 1fr; }
   .wb-search { flex: 1 1 200px; width: auto; max-width: 320px; }
 }
 
