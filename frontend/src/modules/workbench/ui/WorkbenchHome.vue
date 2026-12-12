@@ -578,60 +578,48 @@ function formatTime(value) {
 
 .wb-alert { margin-bottom: 12px; }
 
-/* 筛选胶囊 */
+/* 筛选胶囊：对齐标准限值治理页 src-chip 样式 */
 .wb-filter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 14px;
 }
 
 .wb-filter-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 34px;
-  padding: 0 13px;
-  border: 1px solid var(--gray-150);
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--gray-200);
   border-radius: 999px;
-  background: var(--gray-0);
+  background: transparent;
   color: var(--color-text-secondary);
-  font-size: var(--type-dense-size);
+  font-size: var(--type-meta-size);
+  font-weight: var(--type-weight-regular);
   white-space: nowrap;
-  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .wb-filter-pill:hover {
   border-color: var(--main-300);
   background: var(--main-10);
-  color: var(--main-700);
 }
 
 .wb-filter-pill.is-active {
-  border-color: var(--main-500);
-  background: var(--main-50);
+  border-color: var(--main-300);
+  background: var(--main-10);
   color: var(--main-700);
-  font-weight: 600;
+  font-weight: 550;
 }
 
 .wb-pill-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--gray-100);
-  color: var(--color-text-tertiary);
+  color: var(--main-600);
   font-size: var(--type-meta-size);
-  font-weight: 500;
+  font-weight: var(--type-weight-regular);
   font-variant-numeric: tabular-nums;
-}
-
-.wb-filter-pill.is-active .wb-pill-count {
-  background: var(--main-100);
-  color: var(--main-700);
 }
 
 .wb-grid {
