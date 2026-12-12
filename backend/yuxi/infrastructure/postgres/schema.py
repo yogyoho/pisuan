@@ -48,6 +48,28 @@ async def require_current_schema(manager: PostgresManager) -> None:
         detail = ", ".join(mismatches)
         raise RuntimeError(f"Database schema initialization is incomplete or incompatible: {detail}")
     await require_workspace_schema(manager)
+    await require_schedule_check_authorization(manager)
+
+
+async def require_schedule_check_authorization(manager: PostgresManager) -> None:
+    """核对运行进程依赖的调度复核函数已由 app-init 安装，欠账在启动时显式失败。"""
+    # 延迟导入避免 infra→migrations 顶层反向依赖（manager.schema_migration_lock 同款先例）。
+    from yuxi.migrations.sandbox_role import sandbox_check_authorization_required
+    from yuxi.modules.schedules.script_check_authorization import SCHEDULE_CHECK_OWNER_FUNCTION
+
+    if not sandbox_check_authorization_required():
+        return
+    async with manager.async_engine.connect() as conn:
+        exists = await conn.scalar(
+            text("SELECT to_regprocedure(:signature) IS NOT NULL"),
+            {"signature": f"{SCHEDULE_CHECK_OWNER_FUNCTION}(text, text, text)"},
+        )
+    if not exists:
+        raise RuntimeError(
+            "Database schema initialization is incomplete or incompatible: "
+            f"{SCHEDULE_CHECK_OWNER_FUNCTION} is missing; rerun app-init (yuxi.bootstrap.app) "
+            "to install code-owned runtime objects"
+        )
 
 
 async def require_workspace_schema(manager: PostgresManager) -> None:
