@@ -3,264 +3,237 @@
     <header class="wb-header">
       <div class="wb-header-copy">
         <h1>工作台</h1>
-        <p class="wb-sub">应用、报告项目与当前项目上下文同屏。只展示真实存在的章节、待办与交付文件。</p>
+        <p class="wb-sub">选择写作应用发起任务，或继续已有报告项目。</p>
       </div>
-      <div class="wb-actions">
-        <a-input
-          v-model:value="searchText"
-          class="wb-search"
-          allow-clear
-          placeholder="搜索报告或项目"
-          aria-label="搜索报告或项目"
-        >
-          <template #prefix><Search :size="15" /></template>
-        </a-input>
-        <a-button @click="goImport">
-          <template #icon><Upload :size="15" /></template>
-          导入报告
-        </a-button>
-        <a-button type="primary" @click="goNewReport">
-          <template #icon><Plus :size="15" /></template>
-          新建报告
-        </a-button>
-      </div>
+      <a-input v-model:value="searchText" class="wb-search" placeholder="搜索报告或项目" allow-clear>
+        <template #prefix><Search :size="15" /></template>
+      </a-input>
     </header>
 
-    <a-alert
-      v-if="error"
-      class="wb-alert"
-      type="error"
-      show-icon
-      :message="error"
-    >
-      <template #action>
-        <a-button size="small" @click="load()">重试</a-button>
-      </template>
-    </a-alert>
-
-    <div v-if="loading" class="wb-loading" aria-live="polite" aria-busy="true">
-      <div v-for="n in 4" :key="n" class="wb-skeleton-row">
-        <span class="wb-skeleton-line is-short"></span>
-        <span class="wb-skeleton-line"></span>
-        <span class="wb-skeleton-line is-medium"></span>
-      </div>
+    <div class="wb-filter-bar" role="group" aria-label="按写作应用筛选报告项目">
+      <button
+        v-for="item in filterItems"
+        :key="item.code"
+        type="button"
+        class="wb-filter-pill"
+        :class="{ 'is-active': selectedApp === item.code }"
+        :aria-pressed="selectedApp === item.code"
+        @click="selectApplication(item.code)"
+      >
+        <span>{{ item.name }}</span>
+        <span class="wb-pill-count">{{ item.count }}</span>
+      </button>
     </div>
 
-    <div v-else class="wb-grid">
+    <div v-if="error" class="wb-alert">
+      <a-alert type="error" :message="error" show-icon />
+    </div>
+
+    <div class="wb-grid">
+      <!-- 左栏：写作应用（任务入口） -->
       <aside class="wb-panel wb-apps" aria-label="写作应用">
         <header class="wb-panel-head">
           <div>
             <h2>写作应用</h2>
-            <span>按报告类型</span>
+            <p>选择应用，直接发起新任务</p>
           </div>
+          <span class="wb-panel-badge">{{ applications.length }} 个应用</span>
         </header>
+        <p class="wb-panel-hint">
+          点击应用切换下方项目列表的筛选范围；应用下的「查看项目」同效。
+        </p>
         <div class="wb-app-list">
-          <button
-            type="button"
-            class="wb-app-item"
-            :class="{ selected: !selectedApp }"
-            @click="selectApplication('')"
-          >
-            <span class="wb-app-icon tone-neutral"><LayoutDashboard :size="16" /></span>
-            <span class="wb-app-copy">
-              <strong>全部报告</strong>
-              <small>所有写作应用</small>
-            </span>
-            <span class="wb-count">{{ error && !projects.length ? '—' : total }}</span>
-          </button>
-          <button
+          <article
             v-for="(application, index) in applications"
             :key="application.code"
-            type="button"
-            class="wb-app-item"
-            :class="{ selected: selectedApp === application.code }"
+            class="wb-app-card"
+            role="button"
+            tabindex="0"
+            :aria-label="`新建${application.name}任务`"
             @click="selectApplication(application.code)"
+            @keydown.enter.prevent="selectApplication(application.code)"
           >
-            <span class="wb-app-icon" :class="appTone(index)"><FileText :size="16" /></span>
-            <span class="wb-app-copy">
-              <strong>{{ application.name }}</strong>
-              <small>{{ application.project_count ? `${application.project_count} 个项目` : '暂无项目' }}</small>
-            </span>
-            <span class="wb-count">{{ application.project_count }}</span>
-          </button>
+            <div class="wb-app-card-top">
+              <span class="wb-app-icon" :class="appTone(index)"><LayoutDashboard :size="17" /></span>
+              <div class="wb-app-card-copy">
+                <div class="wb-app-card-title-row">
+                  <h3>{{ application.name }}</h3>
+                  <span class="wb-app-count" :class="{ 'is-empty': !application.project_count }">
+                    {{ application.project_count ? `${application.project_count} 个项目` : '暂无项目' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <p v-if="application.description" class="wb-app-desc">{{ application.description }}</p>
+            <div class="wb-app-agent">
+              <span class="wb-agent-dot">写</span>
+              <span>写作 Agent</span>
+            </div>
+            <div class="wb-app-actions">
+              <button
+                type="button"
+                class="wb-app-link"
+                :disabled="!application.project_count"
+                @click.stop="selectApplication(application.code)"
+              >
+                {{ application.project_count ? `查看 ${application.project_count} 个项目` : '还没有项目' }}
+              </button>
+            </div>
+          </article>
           <p v-if="error && !applications.length" class="wb-empty-inline is-error">应用入口加载失败。</p>
-          <p v-else-if="!applications.length" class="wb-empty-inline">还没有可用的报告类型。</p>
+          <p v-else-if="!loading && !applications.length" class="wb-empty-inline">还没有可用的报告类型。</p>
         </div>
-        <button type="button" class="wb-block-action" @click="goNewReport">
-          <Plus :size="14" />
-          用对话新建报告
-        </button>
+        <div class="wb-panel-footnote">
+          <Info :size="13" />
+          <span>应用由报告类型提供，执行 Agent 可在创建任务时确认。</span>
+        </div>
       </aside>
 
+      <!-- 中栏：报告项目 -->
       <section class="wb-panel wb-projects" aria-label="报告项目">
         <header class="wb-panel-head">
           <div>
             <h2>报告项目</h2>
-            <span>{{ error ? '刷新失败' : `${filteredProjects.length} 个` }}</span>
+            <p>{{ projectCountHint }}</p>
           </div>
-          <button type="button" class="wb-icon-btn" title="刷新项目" aria-label="刷新项目" @click="load()">
-            <RefreshCw :size="15" :class="{ spinning: loading }" />
+          <button
+            type="button"
+            class="wb-icon-btn"
+            :class="{ 'is-spinning': loading }"
+            aria-label="刷新项目"
+            title="刷新项目"
+            @click="refresh"
+          >
+            <RefreshCw :size="15" />
           </button>
         </header>
 
-        <div v-if="filteredProjects.length" class="wb-project-list">
+        <div v-if="loading" class="wb-loading">
+          <span v-for="row in 5" :key="row" class="wb-skeleton-line" :class="{ 'is-medium': row % 2 === 0 }"></span>
+        </div>
+
+        <div v-else-if="filteredProjects.length" class="wb-project-list">
           <article
             v-for="project in filteredProjects"
             :key="project.id"
             class="wb-project"
-            :class="{ selected: selectedProject?.id === project.id }"
+            :class="{ 'is-selected': project.id === selectedProjectId }"
+            tabindex="0"
+            :aria-label="`${project.title}，${projectStatus(project).label}`"
             @click="selectedProjectId = project.id"
+            @keydown.enter.prevent="selectedProjectId = project.id"
           >
-            <div class="wb-project-main">
-              <div class="wb-project-title">
-                <button type="button" class="wb-project-name" @click.stop="openConversation(project)">
-                  {{ project.title }}
-                </button>
-                <span class="wb-status" :class="`tone-${projectStatus(project).tone}`">
-                  {{ projectStatus(project).label }}
-                </span>
-              </div>
-              <p class="wb-project-meta">
-                {{ project.report_type_name }} · {{ project.thread_id ? '来自对话' : '未绑定对话' }}
-              </p>
-              <p v-if="project.recent_chapter" class="wb-project-recent">
-                <BookOpen :size="12" />
-                最近编辑 {{ project.recent_chapter.title }} · {{ formatTime(project.recent_chapter.updated_at) }}
-              </p>
-              <p v-else class="wb-project-recent is-muted">
-                <Clock :size="12" />
-                尚无章节
-              </p>
-              <div class="wb-project-links">
-                <button type="button" @click.stop="openFiles(project)">
-                  <FolderOpen :size="12" />文件
-                </button>
-                <button type="button" @click.stop="openConversation(project, 'context')">
-                  <Layers :size="12" />上下文
-                </button>
-                <button type="button" @click.stop="openConversation(project, 'memory')">
-                  <BookOpen :size="12" />记忆
-                </button>
-                <button
-                  v-if="project.review_count"
-                  type="button"
-                  class="is-warning"
-                  @click.stop="openConversation(project)"
-                >
-                  <FileCheck :size="12" />审阅 {{ project.review_count }}
-                </button>
-                <button
-                  v-if="project.pending_data_count"
-                  type="button"
-                  class="is-warning"
-                  @click.stop="openConversation(project)"
-                >
-                  <AlertCircle :size="12" />待补数据 {{ project.pending_data_count }}
-                </button>
-                <button
-                  v-if="project.pending_param_count"
-                  type="button"
-                  class="is-warning"
-                  @click.stop="openConversation(project)"
-                >
-                  <ListChecks :size="12" />待填参数 {{ project.pending_param_count }}
-                </button>
-              </div>
-            </div>
-            <div class="wb-project-side">
-              <span class="wb-agent" :title="agentLabel(project)">
-                <span class="wb-avatar">{{ agentInitial(project) }}</span>
-                <span>{{ agentLabel(project) }}</span>
+            <div class="wb-project-title-row">
+              <button type="button" class="wb-project-name" @click.stop="openConversation(project)">
+                {{ project.title }}
+              </button>
+              <span class="wb-status-pill" :class="`tone-${projectStatus(project).tone}`">
+                {{ projectStatus(project).label }}
               </span>
-              <a-button
-                size="small"
-                :type="selectedProject?.id === project.id ? 'primary' : 'default'"
-                :disabled="!project.thread_available"
-                @click.stop="openConversation(project)"
-              >
-                进入对话
-              </a-button>
+            </div>
+            <p class="wb-project-meta">
+              <span>{{ project.report_type_name || '报告' }}</span>
+              <span class="wb-meta-dot">·</span>
+              <span>{{ project.thread_id ? '来自对话' : '未绑定对话' }}</span>
+              <span v-if="project.review_count" class="wb-chip is-warning">审阅 {{ project.review_count }}</span>
+              <span v-if="project.pending_data_count" class="wb-chip is-warning">数据 {{ project.pending_data_count }}</span>
+              <span v-if="project.pending_param_count" class="wb-chip is-info">参数 {{ project.pending_param_count }}</span>
+            </p>
+            <p class="wb-project-recent">
+              <Clock :size="12" />
+              <span>最近编辑 <b>{{ project.recent_chapter?.title || '—' }}</b></span>
+              <span class="wb-meta-dot">·</span>
+              <span>{{ formatTime(project.updated_at) }}</span>
+            </p>
+            <div class="wb-project-foot">
+              <div class="wb-quick-links">
+                <button type="button" :disabled="!project.thread_available" @click.stop="openFiles(project)">文件</button>
+                <button type="button" :disabled="!project.thread_available" @click.stop="openConversation(project, 'context')">上下文</button>
+                <button type="button" :disabled="!project.thread_available" @click.stop="openConversation(project, 'memory')">记忆</button>
+              </div>
+              <div class="wb-project-owner">
+                <span class="wb-agent-avatar">{{ agentInitial(project) }}</span>
+                <span class="wb-agent-name">{{ agentLabel(project) }}</span>
+                <button
+                  v-if="project.thread_available"
+                  type="button"
+                  class="wb-enter-btn"
+                  @click.stop="openConversation(project)"
+                >
+                  进入对话 <ArrowRight :size="12" />
+                </button>
+
+              </div>
             </div>
           </article>
         </div>
 
-        <div v-else-if="error" class="wb-empty-state">
-          <span class="wb-empty-icon is-error"><AlertCircle :size="22" /></span>
-          <strong>报告项目加载失败</strong>
-          <p>没有拿到可展示的报告项目，请重试或检查网络。</p>
-          <a-button type="primary" @click="load()">重试</a-button>
-        </div>
         <div v-else class="wb-empty-state">
           <span class="wb-empty-icon"><Inbox :size="22" /></span>
-          <strong>{{ projects.length ? '没有匹配的报告' : '还没有报告项目' }}</strong>
-          <p v-if="projects.length">调整写作应用或搜索词后再试。</p>
-          <p v-else>报告项目由对话中的写作 Agent 创建，完成创建后会出现在这里。</p>
-          <a-button v-if="!projects.length" type="primary" @click="goNewReport">去对话新建报告</a-button>
-          <a-button v-else @click="clearFilters">清除筛选</a-button>
+          <strong>{{ selectedApp ? '该应用下还没有报告项目' : '没有匹配的报告项目' }}</strong>
+          <p>{{ selectedApp ? '可以从左侧写作应用直接新建任务；创建后会出现在这个列表中。' : '调整搜索词后再试，或清除筛选查看全部项目。' }}</p>
+          <div class="wb-empty-actions">
+            <a-button @click="clearFilters">{{ selectedApp ? '查看全部项目' : '清除搜索' }}</a-button>
+          </div>
         </div>
       </section>
 
-      <aside class="wb-context" aria-label="当前项目上下文">
+      <!-- 右栏：当前项目上下文 -->
+      <aside class="wb-context-panel" aria-label="当前项目上下文">
         <template v-if="selectedProject">
-          <section class="wb-card wb-current">
+          <section class="wb-card">
             <header class="wb-card-head">
               <h2>当前项目</h2>
-              <span class="wb-status" :class="`tone-${projectStatus(selectedProject).tone}`">
+              <span class="wb-status-pill" :class="`tone-${projectStatus(selectedProject).tone}`">
                 {{ projectStatus(selectedProject).label }}
               </span>
             </header>
-            <div class="wb-current-body">
-              <strong class="wb-current-title">{{ selectedProject.title }}</strong>
-              <p>{{ selectedProject.report_type_name }} · {{ selectedProject.thread_id ? '来自对话' : '未绑定对话' }}</p>
-              <p v-if="selectedProject.recent_chapter" class="wb-muted">
-                <Clock :size="12" />
-                最近编辑 {{ selectedProject.recent_chapter.title }} ·
-                {{ formatTime(selectedProject.recent_chapter.updated_at) }}
-              </p>
-              <p v-else class="wb-muted"><Clock :size="12" />尚无章节</p>
-              <p class="wb-muted">最近活动 {{ formatTime(selectedProject.updated_at) }}</p>
-            </div>
+            <h3 class="wb-current-title">{{ selectedProject.title }}</h3>
+            <p class="wb-current-meta">
+              {{ selectedProject.report_type_name || '报告' }} ·
+              {{ selectedProject.thread_id ? '来自对话' : '未绑定对话' }}
+            </p>
+            <p class="wb-current-recent">
+              <Clock :size="12" />
+              <span>最近编辑 <b>{{ selectedProject.recent_chapter?.title || '—' }}</b></span>
+              <span class="wb-meta-dot">·</span>
+              <span>{{ formatTime(selectedProject.updated_at) }}</span>
+            </p>
             <div class="wb-context-links">
-              <button type="button" @click="openFiles(selectedProject)"><FolderOpen :size="13" />文件</button>
-              <button type="button" @click="openConversation(selectedProject, 'context')">
-                <Layers :size="13" />上下文
-              </button>
-              <button type="button" @click="openConversation(selectedProject, 'memory')">
-                <BookOpen :size="13" />记忆
-              </button>
-              <span v-if="selectedProject.pending_param_count" class="wb-context-count">
-                待填参数 {{ selectedProject.pending_param_count }}
-              </span>
+              <button type="button" :disabled="!selectedProject.thread_available" @click="openFiles(selectedProject)">文件</button>
+              <button type="button" :disabled="!selectedProject.thread_available" @click="openConversation(selectedProject, 'context')">上下文</button>
+              <button type="button" :disabled="!selectedProject.thread_available" @click="openConversation(selectedProject, 'memory')">记忆</button>
             </div>
             <a-button
+              v-if="selectedProject.thread_available"
               type="primary"
               block
-              :disabled="!selectedProject.thread_available"
               @click="openConversation(selectedProject)"
             >
               进入对话
             </a-button>
+
           </section>
 
           <section class="wb-card">
             <header class="wb-card-head">
               <h2>待处理</h2>
-              <span>{{ selectedTodoTotal }} 项</span>
+              <span>{{ selectedTodos.length }} 项</span>
             </header>
             <div v-if="selectedTodos.length" class="wb-todo-list">
               <button
-                v-for="todo in selectedTodos"
+                v-for="todo in selectedTodos.slice(0, 6)"
                 :key="todo.key"
                 type="button"
-                class="wb-todo"
+                class="wb-todo-row"
                 @click="openConversation(selectedProject)"
               >
-                <component :is="todo.icon" :size="14" />
-                <span>{{ todo.label }}</span>
-                <span class="wb-status" :class="`tone-${todo.tone}`">{{ todo.tag }}</span>
+                <span class="wb-todo-kind" :class="`is-${todo.tone}`">{{ todo.tag }}</span>
+                <span class="wb-todo-copy"><strong>{{ todo.label }}</strong></span>
+                <ChevronRight :size="13" />
               </button>
             </div>
-            <p v-else class="wb-empty-inline">当前项目没有待处理项。</p>
+            <p v-else class="wb-context-empty"><CheckCircle2 :size="14" />暂无待处理事项</p>
           </section>
 
           <section class="wb-card">
@@ -268,22 +241,24 @@
               <h2>最近文件</h2>
               <span>{{ selectedArtifacts.length }} 个</span>
             </header>
-            <div v-if="artifactsLoading" class="wb-file-loading">加载中…</div>
-            <p v-else-if="artifactsError" class="wb-empty-inline is-error">{{ artifactsError }}</p>
-            <div v-else-if="selectedArtifacts.length" class="wb-file-list">
+            <div v-if="selectedArtifacts.length" class="wb-file-list">
               <button
-                v-for="artifact in selectedArtifacts"
+                v-for="artifact in selectedArtifacts.slice(0, 5)"
                 :key="artifact.path"
                 type="button"
-                class="wb-file"
+                class="wb-file-row"
                 @click="openArtifact(artifact)"
               >
-                <FileCheck :size="14" />
-                <span>{{ artifact.name }}</span>
-                <small>{{ formatTime(artifact.presented_at) }}</small>
+                <span class="wb-file-icon"><FileText :size="14" /></span>
+                <span class="wb-file-copy">
+                  <strong>{{ artifact.name || artifact.path }}</strong>
+                  <small>{{ formatTime(artifact.updated_at) }}</small>
+                </span>
+                <ExternalLink :size="13" />
               </button>
             </div>
-            <p v-else class="wb-empty-inline">这个项目还没有最近交付文件。</p>
+            <p v-else-if="artifactsError" class="wb-context-empty is-error">{{ artifactsError }}</p>
+            <p v-else class="wb-context-empty"><FolderOpen :size="14" />这个项目还没有最近交付文件。</p>
           </section>
 
           <section class="wb-card">
@@ -300,13 +275,14 @@
           </section>
         </template>
 
-        <section v-else class="wb-card wb-context-empty">
+        <section v-else class="wb-card wb-context-empty-card">
           <span class="wb-empty-icon"><LayoutDashboard :size="22" /></span>
           <strong>选择一个报告项目</strong>
           <p>右侧会展示该项目的待处理事项、最近交付文件与章节摘要。</p>
         </section>
       </aside>
     </div>
+
   </div>
 </template>
 
@@ -316,19 +292,19 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
   AlertCircle,
-  BookOpen,
+  ArrowRight,
+  CheckCircle2,
+  ChevronRight,
   Clock,
-  FileCheck,
+  ExternalLink,
   FileText,
   FolderOpen,
+  Info,
   Inbox,
-  Layers,
   LayoutDashboard,
   ListChecks,
-  Plus,
   RefreshCw,
   Search,
-  Upload
 } from '@lucide/vue'
 
 import { threadApi } from '@/apis/agent_api'
@@ -363,6 +339,20 @@ const filteredProjects = computed(() => {
   })
 })
 
+const projectCountHint = computed(() => {
+  const shown = filteredProjects.value.length
+  return shown === projects.value.length ? `${shown} 个` : `${shown} / ${projects.value.length} 个`
+})
+
+const filterItems = computed(() => [
+  { code: '', name: '全部', count: projects.value.length },
+  ...applications.value.map((application) => ({
+    code: application.code,
+    name: application.name,
+    count: application.project_count
+  }))
+])
+
 const selectedProject = computed(
   () => filteredProjects.value.find((project) => project.id === selectedProjectId.value) || filteredProjects.value[0] || null
 )
@@ -389,7 +379,7 @@ const selectedTodos = computed(() => {
       label: `${chapter.title} 等待审阅`,
       tag: '审阅',
       tone: 'warning',
-      icon: FileCheck
+      icon: FileText
     })
   }
   for (const chapter of project.pending_data_chapters || []) {
@@ -406,7 +396,7 @@ const selectedTodos = computed(() => {
       key: `param-${param.entity_key}`,
       label: `补充参数：${param.name}`,
       tag: '参数',
-      tone: 'primary',
+      tone: 'info',
       icon: ListChecks
     })
   }
@@ -463,6 +453,11 @@ async function loadArtifacts() {
   }
 }
 
+async function refresh() {
+  await Promise.all([load(), loadArtifacts()])
+  message.success('项目列表已刷新')
+}
+
 function selectApplication(code) {
   selectedApp.value = code
   const next = filteredProjects.value[0]
@@ -475,12 +470,8 @@ function clearFilters() {
   selectedProjectId.value = projects.value[0]?.id || ''
 }
 
-function goNewReport() {
-  router.push({ name: 'AgentComp' })
-}
-
-function goImport() {
-  router.push({ name: 'GeneralData' })
+function appByCode(code) {
+  return applications.value.find((application) => application.code === code) || null
 }
 
 /** 次级入口落到来源对话，并让会话页打开对应侧栏。 */
@@ -548,6 +539,7 @@ function formatTime(value) {
 </script>
 
 <style scoped>
+/* 工作台 · 2026-12-12 原型（task-entry）落地：写作应用为任务入口 + 筛选胶囊 + 新建任务抽屉。 */
 .workbench-page {
   min-height: 100%;
   padding: var(--page-padding);
@@ -557,98 +549,102 @@ function formatTime(value) {
 
 .wb-header {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
-.wb-header-copy {
-  min-width: 0;
-}
-
-
+.wb-header-copy { min-width: 0; }
 
 .wb-header h1 {
   margin: 0;
   color: var(--color-text);
-  font-size: 23px;
+  font-size: var(--type-page-size);
   line-height: 1.25;
   font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
 .wb-sub {
-  max-width: 680px;
-  margin: 5px 0 0;
-  color: var(--gray-600);
-  font-size: 12px;
+  max-width: 560px;
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-dense-size);
   line-height: 1.6;
 }
 
-.wb-actions {
+.wb-search { width: 220px; }
+
+.wb-alert { margin-bottom: 12px; }
+
+/* 筛选胶囊 */
+.wb-filter-bar {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.wb-filter-pill {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.wb-search {
-  width: 210px;
-}
-
-.wb-alert {
-  margin-bottom: 12px;
-}
-
-.wb-loading {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px;
+  height: 34px;
+  padding: 0 13px;
   border: 1px solid var(--gray-150);
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   background: var(--gray-0);
+  color: var(--color-text-secondary);
+  font-size: var(--type-dense-size);
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
 
-.wb-skeleton-row {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--gray-100);
+.wb-filter-pill:hover {
+  border-color: var(--main-300);
+  background: var(--main-10);
+  color: var(--main-700);
 }
 
-.wb-skeleton-row:last-child {
-  border-bottom: 0;
+.wb-filter-pill.is-active {
+  border-color: var(--main-500);
+  background: var(--main-50);
+  color: var(--main-700);
+  font-weight: 600;
 }
 
-.wb-skeleton-line {
-  display: block;
-  height: 9px;
+.wb-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--gray-100);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-.wb-skeleton-line.is-short {
-  width: 32%;
-}
-
-.wb-skeleton-line.is-medium {
-  width: 58%;
+.wb-filter-pill.is-active .wb-pill-count {
+  background: var(--main-100);
+  color: var(--main-700);
 }
 
 .wb-grid {
   display: grid;
-  grid-template-columns: 250px minmax(0, 1fr) 300px;
-  gap: 14px;
+  grid-template-columns: 292px minmax(0, 1fr) 332px;
+  gap: 16px;
   align-items: start;
 }
 
 .wb-panel,
 .wb-card {
   border: 1px solid var(--gray-150);
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   background: var(--gray-0);
   overflow: hidden;
 }
@@ -656,669 +652,677 @@ function formatTime(value) {
 .wb-panel-head,
 .wb-card-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
-  min-height: 41px;
-  padding: 9px 13px;
-  border-bottom: 1px solid var(--gray-100);
-}
-
-.wb-panel-head > div {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  min-width: 0;
+  gap: 12px;
+  padding: 16px 16px 10px;
 }
 
 .wb-panel-head h2,
 .wb-card-head h2 {
   margin: 0;
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 15px;
+  line-height: 1.4;
   font-weight: 650;
 }
 
-/* 逐页确认：写作应用/报告项目面板标题与应用名、空态文案统一 13px。 */
-.wb-apps h2,
-.wb-projects h2,
-.wb-empty-state strong,
-.wb-context-empty strong {
-  font-size: var(--type-dense-size);
+.wb-panel-head p,
+.wb-card-head span {
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
 }
 
-.wb-panel-head span,
-.wb-card-head > span {
-  color: var(--gray-500);
-  font-size: 10px;
+.wb-apps .wb-card-head h2,
+.wb-projects .wb-card-head h2 { font-size: var(--type-dense-size); }
+
+.wb-panel-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
   white-space: nowrap;
 }
 
-.wb-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--gray-500);
-  cursor: pointer;
+.wb-panel-hint {
+  padding: 0 16px 12px;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: 1.6;
 }
 
-.wb-icon-btn:hover {
-  color: var(--main-600);
-  background: var(--gray-100);
+.wb-panel-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--gray-150);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+  line-height: 1.6;
 }
 
+.wb-panel-footnote svg { flex: none; margin-top: 2px; }
+
+/* 写作应用卡片 */
 .wb-app-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 5px 6px 8px;
+  gap: 9px;
+  padding: 0 12px 12px;
 }
 
-.wb-app-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.wb-app-item:hover {
-  background: var(--gray-50);
-}
-
-.wb-app-item.selected {
-  border-color: var(--main-200);
-  background: var(--main-50);
-}
-
-.wb-app-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
-}
-
-.wb-app-copy {
+.wb-app-card {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  line-height: 1.35;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid var(--gray-150);
+  border-radius: 9px;
+  background: var(--gray-0);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.wb-app-copy strong {
-  overflow: hidden;
+.wb-app-card:hover {
+  border-color: var(--main-300);
+  background: var(--main-10);
+}
+
+.wb-app-card-top { display: flex; align-items: flex-start; gap: 10px; }
+
+.wb-app-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+}
+
+.wb-app-card-copy { flex: 1; min-width: 0; }
+
+.wb-app-card-title-row { display: flex; align-items: flex-start; gap: 8px; }
+
+.wb-app-card-title-row h3 {
+  margin: 0;
   color: var(--color-text);
   font-size: var(--type-dense-size);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  font-weight: 650;
 }
 
-.wb-app-copy small {
-  overflow: hidden;
-  margin-top: 1px;
-  color: var(--gray-500);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wb-count {
+.wb-app-count {
   margin-left: auto;
+  flex: none;
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--gray-100);
-  color: var(--gray-600);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
 }
 
-.wb-app-item.selected .wb-count {
-  background: var(--main-100);
-  color: var(--main-700);
+.wb-app-count.is-empty { color: var(--color-text-tertiary); }
+
+.wb-app-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: 1.55;
 }
 
-.wb-block-action {
+.wb-app-agent {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
-  width: calc(100% - 20px);
-  margin: 0 10px 10px;
-  padding: 7px 10px;
-  border: 1px solid var(--gray-200);
-  border-radius: var(--radius-control);
-  background: var(--gray-0);
-  color: var(--gray-700);
-  font-size: 11px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-agent-dot {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--main-100);
+  color: var(--main-700);
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+}
+
+.wb-app-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+
+
+.wb-app-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.wb-block-action:hover {
-  border-color: var(--main-300);
-  color: var(--main-600);
+.wb-app-link:hover:not(:disabled) { color: var(--main-700); text-decoration: underline; }
+
+.wb-app-link:disabled { color: var(--color-text-tertiary); cursor: not-allowed; text-decoration: none; }
+
+.tone-indigo { background: var(--main-100); color: var(--main-700); }
+.tone-teal { background: #e6fffb; color: #08979c; }
+.tone-orange { background: #fff7e6; color: #d46b08; }
+.tone-blue { background: var(--main-50); color: var(--main-700); }
+
+/* 报告项目卡片 */
+.wb-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
 }
+
+.wb-icon-btn:hover { background: var(--gray-100); color: var(--color-text); }
+
+.wb-icon-btn.is-spinning svg { animation: wb-spin 0.7s linear infinite; }
+
+@keyframes wb-spin { to { transform: rotate(360deg); } }
 
 .wb-project-list {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
 }
 
 .wb-project {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--gray-100);
-  cursor: pointer;
-  transition: background 0.12s;
-}
-
-.wb-project:last-child {
-  border-bottom: 0;
-}
-
-.wb-project:hover,
-.wb-project.selected {
-  background: var(--gray-50);
-}
-
-.wb-project.selected {
-  box-shadow: inset 3px 0 0 var(--main-500);
-}
-
-.wb-project-main {
-  min-width: 0;
-}
-
-.wb-project-title {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 7px;
-  min-width: 0;
+  padding: 12px 13px;
+  border: 1px solid var(--gray-150);
+  border-radius: 9px;
+  background: var(--gray-0);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.wb-project:hover { border-color: var(--gray-200); background: var(--gray-25); }
+
+.wb-project.is-selected {
+  border-color: var(--main-300);
+  background: var(--main-10);
+  box-shadow: inset 3px 0 0 var(--main-600);
+}
+
+.wb-project-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .wb-project-name {
+  flex: 1;
   min-width: 0;
-  padding: 0;
   border: 0;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 12px;
-  font-weight: 550;
+  background: none;
+  padding: 0;
   text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--type-dense-size);
+  line-height: 1.4;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.wb-project-name:hover {
-  color: var(--main-600);
-}
+.wb-project-name:hover { color: var(--main-700); }
 
-.wb-status {
+.wb-status-pill {
   display: inline-flex;
-  align-items: center;
-  flex: none;
-  height: 18px;
-  padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.wb-project-meta,
-.wb-project-recent {
-  display: flex;
   align-items: center;
   gap: 4px;
-  overflow: hidden;
-  margin: 4px 0 0;
-  color: var(--gray-500);
-  font-size: 10px;
-  text-overflow: ellipsis;
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--type-meta-size);
+  font-weight: 550;
   white-space: nowrap;
 }
 
-.wb-project-recent {
-  color: var(--gray-600);
+.wb-status-pill::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 
-.wb-project-recent.is-muted {
-  color: var(--gray-500);
-}
+.wb-status-pill.tone-warning { background: #fffbe6; color: #ad6800; }
+.wb-status-pill.tone-primary { background: var(--main-50); color: var(--main-700); }
+.wb-status-pill.tone-success { background: #f6ffed; color: #389e0d; }
+.wb-status-pill.tone-neutral { background: var(--gray-100); color: var(--color-text-secondary); }
+.wb-status-pill.tone-info { background: var(--main-50); color: var(--main-700); }
 
-.wb-project-links {
+.wb-project-meta {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin-top: 6px;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
 }
 
-.wb-project-links button,
-.wb-context-links button {
+.wb-meta-dot { color: var(--gray-200); }
+
+.wb-chip {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--gray-500);
-  font-size: 10px;
-  cursor: pointer;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: var(--type-caption-size);
+  font-weight: 500;
 }
 
-.wb-project-links button:hover,
-.wb-context-links button:hover {
-  color: var(--main-600);
-}
+.wb-chip.is-warning { background: #fffbe6; color: #ad6800; }
+.wb-chip.is-info { background: var(--main-50); color: var(--main-700); }
 
-.wb-project-links button.is-warning {
-  color: var(--color-warning-700);
-}
-
-.wb-project-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 76px;
-}
-
-.wb-agent {
+.wb-project-recent {
   display: flex;
   align-items: center;
   gap: 5px;
-  max-width: 96px;
-  color: var(--gray-500);
-  font-size: 10px;
-  white-space: nowrap;
+  margin: 0;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
 }
 
-.wb-agent > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.wb-project-recent svg { color: var(--color-text-tertiary); }
+.wb-project-recent b { font-weight: 550; color: var(--color-text); }
 
-.wb-avatar {
-  display: inline-flex;
+.wb-project-foot {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 2px;
+}
+
+.wb-quick-links { display: flex; align-items: center; gap: 2px; }
+
+.wb-quick-links button {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  cursor: pointer;
+}
+
+.wb-quick-links button:hover:not(:disabled) { background: var(--gray-100); color: var(--color-text); }
+
+.wb-quick-links button:disabled { color: var(--color-text-tertiary); cursor: not-allowed; }
+
+.wb-project-owner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.wb-agent-avatar {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
   flex: none;
-  width: 18px;
-  height: 18px;
   border-radius: 50%;
-  background: var(--main-50);
+  background: var(--main-100);
   color: var(--main-700);
-  font-size: 9px;
+  font-size: var(--type-caption-size);
   font-weight: 700;
 }
 
-.wb-context {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
+.wb-agent-name {
+  max-width: 92px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
 }
 
-.wb-card-head {
-  min-height: 38px;
-  padding: 8px 12px;
-}
-
-.wb-current-body {
-  padding: 10px 12px 4px;
-}
-
-.wb-current-title {
-  display: block;
-  color: var(--color-text);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.wb-current-body p {
-  display: flex;
+.wb-enter-btn {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 4px 0 0;
-  color: var(--gray-500);
-  font-size: 10px;
-  line-height: 1.55;
-}
-
-.wb-current-body p.wb-muted {
-  color: var(--gray-600);
-}
-
-.wb-context-links {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 0 12px 8px;
-}
-
-.wb-context-count {
-  margin-left: auto;
-  color: var(--color-warning-700);
-  font-size: 10px;
-}
-
-.wb-card > .ant-btn-block {
-  width: calc(100% - 24px);
-  margin: 0 12px 12px;
-}
-
-.wb-todo-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.wb-todo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 1px solid var(--gray-100);
-  background: transparent;
-  color: var(--gray-700);
-  text-align: left;
+  height: 27px;
+  padding: 0 8px;
+  border: 1px solid var(--gray-150);
+  border-radius: 6px;
+  background: var(--gray-0);
+  color: var(--color-text);
+  font-size: var(--type-meta-size);
+  font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.wb-todo:last-child {
-  border-bottom: 0;
+.wb-enter-btn:hover {
+  border-color: var(--main-300);
+  color: var(--main-700);
+  background: var(--main-10);
 }
 
-.wb-todo:hover {
-  background: var(--gray-50);
-}
-
-.wb-todo > span:nth-child(2) {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wb-todo .wb-status {
-  margin-left: auto;
-}
-
-.wb-file-list {
+/* 空态 */
+.wb-loading {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  margin: 0 16px 16px;
+  padding: 18px;
 }
 
-.wb-file {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 12px;
-  border: 0;
-  border-bottom: 1px solid var(--gray-100);
-  background: transparent;
-  color: var(--gray-700);
-  text-align: left;
-  cursor: pointer;
+.wb-skeleton-line {
+  display: block;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  animation: wb-pulse 1.2s ease-in-out infinite;
 }
 
-.wb-file:last-child {
-  border-bottom: 0;
-}
+.wb-skeleton-line.is-medium { width: 58%; }
 
-.wb-file:hover {
-  background: var(--gray-50);
-}
-
-.wb-file span {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.wb-file small {
-  margin-left: auto;
-  color: var(--gray-500);
-  font-size: 9px;
-  white-space: nowrap;
-}
-
-.wb-file-loading {
-  padding: 10px 12px;
-  color: var(--gray-500);
-  font-size: 10px;
-}
-
-.wb-summary {
-  margin: 0;
-  padding: 10px 12px 4px;
-  color: var(--gray-600);
-  font-size: 11px;
-  line-height: 1.65;
-}
-
-.wb-summary-meta {
-  margin: 0;
-  padding: 0 12px 11px;
-  color: var(--gray-500);
-  font-size: 9px;
-}
-
-.wb-empty-inline {
-  margin: 0;
-  padding: 10px 12px;
-  color: var(--gray-500);
-  font-size: 10px;
-  line-height: 1.6;
-}
-
-.wb-empty-inline.is-error {
-  color: var(--color-error-700);
-}
+@keyframes wb-pulse { 50% { opacity: 0.55; } }
 
 .wb-empty-state,
-.wb-context-empty {
+.wb-context-empty-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 34px 18px;
+  justify-content: center;
+  min-height: 230px;
+  padding: 28px 20px;
   text-align: center;
 }
 
 .wb-empty-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  border-radius: 12px;
   background: var(--gray-100);
-  color: var(--gray-500);
-}
-
-.wb-empty-icon.is-error {
-  background: var(--color-error-50);
-  color: var(--color-error-700);
+  color: var(--color-text-tertiary);
 }
 
 .wb-empty-state strong,
-.wb-context-empty strong {
+.wb-context-empty-card strong {
+  margin: 0;
   color: var(--color-text);
-  font-size: 12px;
+  font-size: var(--type-dense-size);
   font-weight: 600;
 }
 
 .wb-empty-state p,
-.wb-context-empty p {
-  max-width: 300px;
-  margin: 0 0 4px;
-  color: var(--gray-500);
-  font-size: 10px;
+.wb-context-empty-card p {
+  margin: 4px 0 0;
+  max-width: 280px;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
   line-height: 1.6;
 }
 
-.wb-status.tone-primary {
-  border-color: var(--main-200);
+.wb-empty-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.wb-empty-inline {
+  padding: 14px 16px;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-empty-inline.is-error { color: #cf1322; }
+
+/* 右栏上下文 */
+.wb-context-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wb-card { padding: 0; }
+
+.wb-current-title {
+  margin: 0 16px 0;
+  color: var(--color-text);
+  font-size: var(--type-body-size);
+  line-height: 1.45;
+  font-weight: 650;
+}
+
+.wb-current-meta {
+  margin: 4px 16px 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-current-recent {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 7px 16px 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-current-recent svg { color: var(--color-text-tertiary); }
+.wb-current-recent b { font-weight: 550; color: var(--color-text); }
+
+.wb-context-links {
+  display: flex;
+  gap: 4px;
+  margin: 11px 16px 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--gray-150);
+}
+
+.wb-context-links button {
+  flex: 1;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  cursor: pointer;
+}
+
+.wb-context-links button:hover:not(:disabled) { background: var(--gray-100); color: var(--color-text); }
+
+.wb-context-links button:disabled { color: var(--color-text-tertiary); cursor: not-allowed; }
+
+.wb-inline-hint {
+  margin: 7px 0 0;
+  text-align: center;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-todo-list { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 10px; }
+
+.wb-todo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wb-todo-row:hover { background: var(--gray-25); }
+
+.wb-todo-kind {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  border-radius: 5px;
+  font-size: var(--type-caption-size);
+  font-weight: 550;
+}
+
+.wb-todo-kind.is-warning { background: #fffbe6; color: #ad6800; }
+.wb-todo-kind.is-info { background: var(--main-50); color: var(--main-700); }
+
+.wb-todo-copy {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+  font-size: var(--type-meta-size);
+  font-weight: 550;
+}
+
+.wb-todo-row > svg { color: var(--color-text-tertiary); }
+
+.wb-context-empty {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px 13px;
+  margin: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-context-empty.is-error { color: #cf1322; }
+
+.wb-file-list { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 10px; }
+
+.wb-file-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wb-file-row:hover { background: var(--gray-25); }
+
+.wb-file-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 7px;
   background: var(--main-50);
   color: var(--main-700);
 }
 
-.wb-status.tone-warning {
-  border-color: var(--color-warning-100);
-  background: var(--color-warning-50);
-  color: var(--color-warning-700);
+.wb-file-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
 }
 
-.wb-status.tone-success {
-  border-color: var(--color-success-100);
-  background: var(--color-success-50);
-  color: var(--color-success-700);
+.wb-file-copy strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+  font-size: var(--type-meta-size);
+  font-weight: 550;
 }
 
-.wb-status.tone-neutral {
-  border-color: var(--gray-150);
-  background: var(--gray-100);
-  color: var(--gray-600);
+.wb-file-copy small { color: var(--color-text-tertiary); font-size: var(--type-caption-size); }
+
+.wb-file-row > svg { color: var(--color-text-tertiary); }
+
+.wb-summary {
+  margin: 0;
+  padding: 0 16px 6px;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+  line-height: 1.7;
 }
 
-.tone-neutral {
-  background: var(--gray-100);
-  color: var(--gray-600);
+.wb-summary-meta {
+  margin: 0;
+  padding: 9px 16px 14px;
+  border-top: 1px solid var(--gray-150);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
 }
 
-.tone-indigo {
-  background: var(--main-50);
-  color: var(--main-700);
+
+@media (max-width: 1400px) {
+  .wb-grid { grid-template-columns: 280px minmax(0, 1fr) 320px; }
 }
 
-.tone-teal {
-  background: var(--color-accent-50);
-  color: var(--color-accent-700);
+@media (max-width: 1120px) {
+  .wb-grid { grid-template-columns: 244px minmax(0, 1fr) 280px; gap: 12px; }
 }
 
-.tone-orange {
-  background: var(--second-50);
-  color: var(--second-700);
+@media (max-width: 1023px) {
+  .wb-grid { grid-template-columns: 1fr; }
+  .wb-context-panel { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  .wb-app-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .wb-search { flex: 1 1 200px; width: auto; max-width: 320px; }
 }
 
-.tone-blue {
-  background: var(--color-info-50);
-  color: var(--color-info-700);
-}
-
-.spinning {
-  animation: wb-spin 0.9s linear infinite;
-}
-
-@keyframes wb-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (max-width: 1280px) {
-  .wb-grid {
-    grid-template-columns: 230px minmax(0, 1fr) 270px;
-  }
-}
-
-@media (max-width: 1100px) {
-  .wb-grid {
-    grid-template-columns: 230px minmax(0, 1fr);
-  }
-
-  .wb-context {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .wb-context > .wb-card:last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 840px) {
-  .wb-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .wb-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .wb-search {
-    flex: 1;
-    min-width: 170px;
-  }
-
-  .wb-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .wb-context {
-    grid-template-columns: 1fr;
-  }
-
-  .wb-context > .wb-card:last-child {
-    grid-column: auto;
-  }
-
-  .wb-project-side {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-}
-
-@media (max-width: 680px) {
-  .workbench-page {
-    padding: 12px;
-  }
-
-  .wb-project {
-    grid-template-columns: 1fr;
-  }
-
-  .wb-project-side {
-    align-items: center;
-  }
-
-  .wb-project-name {
-    white-space: normal;
-  }
+@media (max-width: 720px) {
+  .wb-app-list { grid-template-columns: 1fr; }
+  .wb-context-panel { grid-template-columns: 1fr; }
+  .wb-filter-pill { height: 30px; padding: 0 10px; font-size: var(--type-meta-size); }
 }
 </style>
