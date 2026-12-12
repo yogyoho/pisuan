@@ -73,9 +73,6 @@
               <span>写作 Agent</span>
             </div>
             <div class="wb-app-actions">
-              <button type="button" class="wb-btn-create" @click.stop="createTaskFor(application)">
-                <Plus :size="13" />新建任务
-              </button>
               <button
                 type="button"
                 class="wb-app-link"
@@ -83,6 +80,9 @@
                 @click.stop="selectApplication(application.code)"
               >
                 {{ application.project_count ? `查看 ${application.project_count} 个项目` : '还没有项目' }}
+              </button>
+              <button type="button" class="wb-btn-create" @click.stop="createTaskFor(application)">
+                <Plus :size="13" />新建任务
               </button>
             </div>
           </article>
@@ -870,6 +870,7 @@ function formatTime(value) {
 .wb-app-link:hover:not(:disabled) { color: var(--main-700); text-decoration: underline; }
 
 .wb-btn-create {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;
