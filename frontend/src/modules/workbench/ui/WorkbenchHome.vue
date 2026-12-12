@@ -152,20 +152,11 @@
                 <span class="wb-agent-avatar">{{ agentInitial(project) }}</span>
                 <span class="wb-agent-name">{{ agentLabel(project) }}</span>
                 <button
-                  v-if="project.thread_available"
                   type="button"
                   class="wb-enter-btn"
                   @click.stop="openConversation(project)"
                 >
                   进入对话 <ArrowRight :size="12" />
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="wb-enter-btn"
-                  @click.stop="createTaskFor(appByCode(project.report_type_code))"
-                >
-                  新建任务 <Plus :size="12" />
                 </button>
 
               </div>
