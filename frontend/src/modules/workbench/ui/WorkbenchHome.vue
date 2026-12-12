@@ -1,13 +1,16 @@
 <template>
   <div class="workbench-page">
-    <header class="wb-header">
-      <div class="wb-header-copy">
-        <h1>工作台</h1>
-        <p class="wb-sub">选择写作应用发起任务，或继续已有报告项目。</p>
+    <header class="wb-page-head">
+      <div class="wb-ph-icon"><LayoutDashboard :size="18" /></div>
+      <div>
+        <h2>工作台</h2>
+        <div class="wb-ph-sub">选择写作应用发起任务，或继续已有报告项目。</div>
       </div>
-      <a-input v-model:value="searchText" class="wb-search" placeholder="搜索报告或项目" allow-clear>
-        <template #prefix><Search :size="15" /></template>
-      </a-input>
+      <div class="wb-ph-actions">
+        <a-input v-model:value="searchText" class="wb-search" placeholder="搜索报告或项目" allow-clear>
+          <template #prefix><Search :size="15" /></template>
+        </a-input>
+      </div>
     </header>
 
     <div class="wb-filter-bar" role="group" aria-label="按写作应用筛选报告项目">
@@ -547,32 +550,58 @@ function formatTime(value) {
   background: var(--bg-page);
 }
 
-.wb-header {
+/* 页头卡片：对齐标准限值治理 page-head 设计（点阵纹理 + 渐隐罩） */
+.wb-page-head {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 14px;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: 14px 18px;
+  margin-bottom: 12px;
+  border: 1px solid var(--gray-200);
+  border-radius: 8px;
+  background: var(--gray-0);
+  background-image: radial-gradient(circle at 1px 1px, var(--main-200, #c7d2fe) 1px, transparent 0);
+  background-size: 22px 22px;
+  background-position: 6px 6px;
 }
 
-.wb-header-copy { min-width: 0; }
+.wb-page-head::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--gray-0) 0%, var(--gray-0) 55%, transparent 100%);
+  pointer-events: none;
+}
 
-.wb-header h1 {
+.wb-page-head > * { position: relative; z-index: 1; }
+
+.wb-ph-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--main-600);
+  background: var(--main-50);
+}
+
+.wb-page-head h2 {
   margin: 0;
   color: var(--color-text);
   font-size: var(--type-page-size);
-  line-height: 1.25;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: var(--type-weight-semibold);
 }
 
-.wb-sub {
-  max-width: 560px;
-  margin: 6px 0 0;
-  color: var(--color-text-secondary);
+.wb-ph-sub {
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
   font-size: var(--type-dense-size);
-  line-height: 1.6;
+  font-weight: var(--type-weight-regular);
 }
+
+.wb-ph-actions { margin-left: auto; }
 
 .wb-search { width: 220px; }
 
