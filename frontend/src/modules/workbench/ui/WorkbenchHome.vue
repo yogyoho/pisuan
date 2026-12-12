@@ -696,6 +696,14 @@ function formatTime(value) {
   font-weight: 650;
 }
 
+/* 逐页确认：写作应用/报告项目面板标题与应用名、空态文案统一 13px。 */
+.wb-apps h2,
+.wb-projects h2,
+.wb-empty-state strong,
+.wb-context-empty strong {
+  font-size: var(--type-dense-size);
+}
+
 .wb-panel-head span,
 .wb-card-head > span {
   color: var(--gray-500);
@@ -772,7 +780,7 @@ function formatTime(value) {
 .wb-app-copy strong {
   overflow: hidden;
   color: var(--color-text);
-  font-size: 11px;
+  font-size: var(--type-dense-size);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
