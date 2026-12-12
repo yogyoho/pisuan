@@ -50,11 +50,6 @@
             v-for="(application, index) in applications"
             :key="application.code"
             class="wb-app-card"
-            role="button"
-            tabindex="0"
-            :aria-label="`新建${application.name}任务`"
-            @click="createTaskFor(application)"
-            @keydown.enter.prevent="createTaskFor(application)"
           >
             <div class="wb-app-card-top">
               <span class="wb-app-icon" :class="appTone(index)"><LayoutDashboard :size="17" /></span>
@@ -772,7 +767,6 @@ function formatTime(value) {
   border-radius: 9px;
   background: var(--gray-0);
   text-align: left;
-  cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
