@@ -38,13 +38,9 @@
         <header class="wb-panel-head">
           <div>
             <h2>写作应用</h2>
-            <p>选择应用，直接发起新任务</p>
           </div>
           <span class="wb-panel-badge">{{ applications.length }} 个应用</span>
         </header>
-        <p class="wb-panel-hint">
-          写作应用是任务入口。点击应用或「新建任务」进入对话；「查看项目」只切换项目列表筛选。
-        </p>
         <div class="wb-app-list">
           <article
             v-for="(application, index) in applications"
@@ -93,9 +89,9 @@
       <!-- 中栏：报告项目 -->
       <section class="wb-panel wb-projects" aria-label="报告项目">
         <header class="wb-panel-head">
-          <div>
+          <div class="wb-panel-title-row">
             <h2>报告项目</h2>
-            <p>{{ projectCountHint }}</p>
+            <span class="wb-panel-count">{{ projectCountHint }}</span>
           </div>
           <button
             type="button"
@@ -698,7 +694,21 @@ function formatTime(value) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 16px 10px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--gray-150);
+}
+
+.wb-panel-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wb-panel-count {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+  font-variant-numeric: tabular-nums;
 }
 
 .wb-panel-head h2,
@@ -730,12 +740,6 @@ function formatTime(value) {
   white-space: nowrap;
 }
 
-.wb-panel-hint {
-  padding: 0 16px 12px;
-  color: var(--color-text-secondary);
-  font-size: var(--type-meta-size);
-  line-height: 1.6;
-}
 
 .wb-panel-footnote {
   display: flex;
