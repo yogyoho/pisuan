@@ -759,7 +759,7 @@ function formatTime(value) {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  padding: 0 12px 12px;
+  padding: 12px 12px 12px;
 }
 
 .wb-app-card {
@@ -919,7 +919,7 @@ function formatTime(value) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 12px 12px;
+  padding: 12px 12px 12px;
 }
 
 .wb-project {
@@ -1193,7 +1193,7 @@ function formatTime(value) {
 .wb-card { padding: 0; }
 
 .wb-current-title {
-  margin: 0 16px 0;
+  margin: 12px 16px 0;
   color: var(--color-text);
   font-size: var(--type-body-size);
   line-height: 1.45;
@@ -1250,7 +1250,7 @@ function formatTime(value) {
   font-size: var(--type-meta-size);
 }
 
-.wb-todo-list { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 10px; }
+.wb-todo-list { display: flex; flex-direction: column; gap: 2px; padding: 10px; }
 
 .wb-todo-row {
   display: flex;
@@ -1306,7 +1306,7 @@ function formatTime(value) {
 
 .wb-context-empty.is-error { color: #cf1322; }
 
-.wb-file-list { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 10px; }
+.wb-file-list { display: flex; flex-direction: column; gap: 3px; padding: 10px; }
 
 .wb-file-row {
   display: flex;
@@ -1356,7 +1356,7 @@ function formatTime(value) {
 
 .wb-summary {
   margin: 0;
-  padding: 0 16px 6px;
+  padding: 12px 16px 6px;
   color: var(--color-text-secondary);
   font-size: var(--type-meta-size);
   line-height: 1.7;
