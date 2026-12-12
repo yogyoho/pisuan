@@ -189,20 +189,11 @@
                   {{ agentLabel(project) }}
                 </span>
                 <button
-                  v-if="project.thread_available"
                   type="button"
                   class="wb-btn-sm-primary"
                   @click.stop="openConversation(project)"
                 >
                   进入对话
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="wb-btn-sm-primary"
-                  @click.stop="createTaskFor(appByCode(project.report_type_code))"
-                >
-                  <Plus :size="11" />新建任务
                 </button>
               </div>
             </div>
