@@ -738,7 +738,7 @@ function formatTime(value) {
 .wb-card-head h2 {
   margin: 0;
   color: var(--color-text);
-  font-size: 15px;
+  font-size: var(--type-card-size);
   line-height: 1.4;
   font-weight: 650;
 }
@@ -751,7 +751,7 @@ function formatTime(value) {
 }
 
 .wb-apps .wb-card-head h2,
-.wb-projects .wb-card-head h2 { font-size: var(--type-dense-size); }
+.wb-projects .wb-card-head h2 { font-size: var(--type-card-size); }
 
 .wb-panel-badge {
   flex: none;
