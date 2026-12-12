@@ -43,7 +43,7 @@
           <span class="wb-panel-badge">{{ applications.length }} 个应用</span>
         </header>
         <p class="wb-panel-hint">
-          点击应用切换下方项目列表的筛选范围；应用下的「查看项目」同效。
+          写作应用是任务入口。点击应用或「新建任务」进入对话；「查看项目」只切换项目列表筛选。
         </p>
         <div class="wb-app-list">
           <article
@@ -53,8 +53,8 @@
             role="button"
             tabindex="0"
             :aria-label="`新建${application.name}任务`"
-            @click="selectApplication(application.code)"
-            @keydown.enter.prevent="selectApplication(application.code)"
+            @click="createTaskFor(application)"
+            @keydown.enter.prevent="createTaskFor(application)"
           >
             <div class="wb-app-card-top">
               <span class="wb-app-icon" :class="appTone(index)"><LayoutDashboard :size="17" /></span>
@@ -73,6 +73,9 @@
               <span>写作 Agent</span>
             </div>
             <div class="wb-app-actions">
+              <button type="button" class="wb-btn-create" @click.stop="createTaskFor(application)">
+                <Plus :size="13" />新建任务
+              </button>
               <button
                 type="button"
                 class="wb-app-link"
@@ -165,6 +168,14 @@
                 >
                   进入对话 <ArrowRight :size="12" />
                 </button>
+                <button
+                  v-else
+                  type="button"
+                  class="wb-enter-btn"
+                  @click.stop="createTaskFor(appByCode(project.report_type_code))"
+                >
+                  新建任务 <Plus :size="12" />
+                </button>
 
               </div>
             </div>
@@ -215,6 +226,17 @@
             >
               进入对话
             </a-button>
+            <a-button
+              v-else
+              type="primary"
+              block
+              @click="createTaskFor(appByCode(selectedProject.report_type_code))"
+            >
+              从应用新建任务
+            </a-button>
+            <p v-if="!selectedProject.thread_available" class="wb-inline-hint">
+              该项目还没有来源对话；新建任务会进入新对话。
+            </p>
 
           </section>
 
@@ -305,6 +327,7 @@ import {
   Info,
   Inbox,
   LayoutDashboard,
+  Plus,
   ListChecks,
   RefreshCw,
   Search,
@@ -313,6 +336,7 @@ import {
 import { threadApi } from '@/apis/agent_api'
 import { resolveApiErrorMessage } from '@/apis/base'
 import { workbenchApi } from '@/apis/workbench_api'
+import { entryDraftHandoff } from '@/modules/session'
 import { useAgentStore } from '@/modules/agents'
 import { formatRelativeTime } from '@/shared/lib/file_utils'
 
@@ -459,6 +483,13 @@ async function loadArtifacts() {
 async function refresh() {
   await Promise.all([load(), loadArtifacts()])
   message.success('项目列表已刷新')
+}
+
+/** 发起任务：应用上下文经入口草稿预填输入框，进入新对话后由 create_report 写库。 */
+function createTaskFor(application) {
+  if (!application) return
+  entryDraftHandoff.save(`写作应用：${application.name}`)
+  router.push({ name: 'AgentComp' })
 }
 
 function selectApplication(code) {
@@ -837,6 +868,24 @@ function formatTime(value) {
 }
 
 .wb-app-link:hover:not(:disabled) { color: var(--main-700); text-decoration: underline; }
+
+.wb-btn-create {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  padding: 0 10px;
+  border: 1px solid var(--main-600);
+  border-radius: 7px;
+  background: var(--main-600);
+  color: #ffffff;
+  font-size: var(--type-meta-size);
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wb-btn-create:hover { background: var(--main-700); border-color: var(--main-700); }
 
 .wb-app-link:disabled { color: var(--color-text-tertiary); cursor: not-allowed; text-decoration: none; }
 
