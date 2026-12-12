@@ -90,7 +90,6 @@
             <Settings :size="15" />
           </button>
         </header>
-        <p class="wb-panel-sub">点击应用直接新建任务</p>
         <div class="wb-app-list">
           <button
             v-for="(application, index) in visibleApplications"
@@ -899,12 +898,6 @@ function formatTime(value) {
 .wb-mini-count { color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 
 /* A 方案 · 紧凑均衡：左栏应用行式列表 */
-.wb-panel-sub {
-  padding: 0 16px 10px;
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--type-meta-size);
-}
 
 .wb-app-list {
   display: flex;
