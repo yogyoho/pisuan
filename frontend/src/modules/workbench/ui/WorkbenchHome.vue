@@ -159,46 +159,66 @@
             @click="selectedProjectId = project.id"
             @keydown.enter.prevent="selectedProjectId = project.id"
           >
-            <div class="wb-project-title-row">
-              <button type="button" class="wb-project-name" @click.stop="openConversation(project)">
-                {{ project.title }}
-              </button>
-              <span class="wb-status-pill" :class="`tone-${projectStatus(project).tone}`">
-                {{ projectStatus(project).label }}
-              </span>
-            </div>
-            <p class="wb-project-meta">
-              <span>{{ project.report_type_name || '报告' }}</span>
-              <span class="wb-meta-dot">·</span>
-              <span>{{ project.thread_id ? '来自对话' : '未绑定对话' }}</span>
-              <span v-if="project.review_count" class="wb-chip is-warning">审阅 {{ project.review_count }}</span>
-              <span v-if="project.pending_data_count" class="wb-chip is-warning">数据 {{ project.pending_data_count }}</span>
-              <span v-if="project.pending_param_count" class="wb-chip is-info">参数 {{ project.pending_param_count }}</span>
-            </p>
-            <p class="wb-project-recent">
-              <Clock :size="12" />
-              <span>最近编辑 <b>{{ project.recent_chapter?.title || '—' }}</b></span>
-              <span class="wb-meta-dot">·</span>
-              <span>{{ formatTime(project.updated_at) }}</span>
-            </p>
-            <div class="wb-project-foot">
-              <div class="wb-quick-links">
-                <button type="button" :disabled="!project.thread_available" @click.stop="openFiles(project)">文件</button>
-                <button type="button" :disabled="!project.thread_available" @click.stop="openConversation(project, 'context')">上下文</button>
-                <button type="button" :disabled="!project.thread_available" @click.stop="openConversation(project, 'memory')">记忆</button>
+<div class="wb-project-top">
+              <div class="wb-project-title-wrap">
+                <div class="wb-project-title-line">
+                  <h3 class="wb-project-title">{{ project.title }}</h3>
+                  <span class="wb-status-pill" :class="`tone-${projectStatus(project).tone}`">
+                    {{ projectStatus(project).label }}
+                  </span>
+                </div>
+                <div class="wb-project-meta">
+                  <span>{{ project.report_type_name || '报告' }}</span>
+                  <span class="wb-meta-dot"></span>
+                  <span v-if="project.thread_available">来自对话</span>
+                  <span v-else class="wb-meta-warn">来源对话暂不可用</span>
+                  <span v-if="project.review_count" class="wb-chip is-warning">审阅 {{ project.review_count }}</span>
+                  <span v-if="project.pending_data_count" class="wb-chip is-warning">数据 {{ project.pending_data_count }}</span>
+                  <span v-if="project.pending_param_count" class="wb-chip is-info">参数 {{ project.pending_param_count }}</span>
+                </div>
+                <div class="wb-project-recent">
+                  <Clock :size="12" />
+                  <span>最近编辑 <b>{{ project.recent_chapter?.title || '—' }}</b></span>
+                  <span class="wb-meta-dot"></span>
+                  <span>{{ formatTime(project.updated_at) }}</span>
+                </div>
               </div>
-              <div class="wb-project-owner">
-                <span class="wb-agent-avatar">{{ agentInitial(project) }}</span>
-                <span class="wb-agent-name">{{ agentLabel(project) }}</span>
+              <div class="wb-project-actions">
+                <span class="wb-agent-chip">
+                  <span class="wb-agent-avatar">{{ agentInitial(project) }}</span>
+                  {{ agentLabel(project) }}
+                </span>
                 <button
+                  v-if="project.thread_available"
                   type="button"
-                  class="wb-enter-btn"
+                  class="wb-btn-sm-primary"
                   @click.stop="openConversation(project)"
                 >
-                  进入对话 <ArrowRight :size="12" />
+                  进入对话
                 </button>
-
+                <button
+                  v-else
+                  type="button"
+                  class="wb-btn-sm-primary"
+                  @click.stop="createTaskFor(appByCode(project.report_type_code))"
+                >
+                  <Plus :size="11" />新建任务
+                </button>
               </div>
+            </div>
+            <div class="wb-project-foot">
+              <div class="wb-quick-links">
+                <button type="button" :disabled="!project.thread_available" @click.stop="openFiles(project)">
+                  <FileText :size="11" />文件
+                </button>
+                <button type="button" :disabled="!project.thread_available" @click.stop="openConversation(project, 'context')">
+                  <Layers :size="11" />上下文
+                </button>
+                <button type="button" :disabled="!project.thread_available" @click.stop="openConversation(project, 'memory')">
+                  <BookOpen :size="11" />记忆
+                </button>
+              </div>
+              <span v-if="!project.thread_available" class="wb-project-hint">无来源对话，可新建任务继续</span>
             </div>
           </article>
         </div>
@@ -1067,31 +1087,171 @@ function formatTime(value) {
 
 .wb-project.is-selected {
   border-color: var(--main-300);
-  background: var(--main-10);
-  box-shadow: inset 3px 0 0 var(--main-600);
+  background: linear-gradient(180deg, var(--main-10), var(--gray-0) 58%);
+  box-shadow: 0 0 0 3px var(--main-50);
 }
 
-.wb-project-title-row {
+.wb-project.is-selected::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  bottom: 13px;
+  left: -1px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--main-600);
+}
+
+.wb-project-top {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.wb-project-name {
-  flex: 1;
+.wb-project-title-wrap { min-width: 0; }
+
+.wb-project-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  border: 0;
-  background: none;
-  padding: 0;
-  text-align: left;
+}
+
+.wb-project-title {
+  margin: 0;
+  overflow: hidden;
   color: var(--color-text);
-  font-size: var(--type-dense-size);
-  line-height: 1.4;
-  font-weight: 600;
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wb-project-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-meta-dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--gray-200);
+}
+
+.wb-meta-warn { color: #ad6800; }
+
+.wb-project-recent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-meta-size);
+}
+
+.wb-project-recent svg { color: var(--color-text-tertiary); }
+.wb-project-recent b { color: var(--color-text-secondary); font-weight: 550; }
+
+.wb-project-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding-top: 1px;
+}
+
+.wb-agent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 22px;
+  padding: 0 7px 0 4px;
+  border-radius: 999px;
+  background: var(--gray-100);
+  color: var(--color-text-secondary);
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
+}
+
+.wb-agent-avatar {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border-radius: 5px;
+  background: var(--main-600);
+  color: #ffffff;
+  font-size: var(--type-caption-size);
+  font-weight: 700;
+}
+
+.wb-btn-sm-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 27px;
+  padding: 0 10px;
+  border: 1px solid var(--main-600);
+  border-radius: 7px;
+  background: var(--main-600);
+  color: #ffffff;
+  font-size: var(--type-meta-size);
+  font-weight: 550;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.wb-project-name:hover { color: var(--main-700); }
+.wb-btn-sm-primary:hover { background: var(--main-700); border-color: var(--main-700); }
+
+.wb-project-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px solid var(--gray-150);
+}
+
+.wb-quick-links { display: flex; align-items: center; gap: 2px; }
+
+.wb-quick-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 23px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+  cursor: pointer;
+}
+
+.wb-quick-links button:disabled { opacity: 0.45; }
+
+.wb-quick-links button:not(:disabled):hover { background: var(--gray-100); color: var(--color-text); }
+
+.wb-project-hint {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-caption-size);
+}
+
+
+
+
 
 .wb-status-pill {
   display: inline-flex;
@@ -1120,17 +1280,7 @@ function formatTime(value) {
 .wb-status-pill.tone-neutral { background: var(--gray-100); color: var(--color-text-secondary); }
 .wb-status-pill.tone-info { background: var(--main-50); color: var(--main-700); }
 
-.wb-project-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin: 0;
-  color: var(--color-text-tertiary);
-  font-size: var(--type-meta-size);
-}
 
-.wb-meta-dot { color: var(--gray-200); }
 
 .wb-chip {
   display: inline-flex;
@@ -1145,18 +1295,7 @@ function formatTime(value) {
 .wb-chip.is-warning { background: #fffbe6; color: #ad6800; }
 .wb-chip.is-info { background: var(--main-50); color: var(--main-700); }
 
-.wb-project-recent {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: 0;
-  min-width: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--type-meta-size);
-}
 
-.wb-project-recent svg { color: var(--color-text-tertiary); }
-.wb-project-recent b { font-weight: 550; color: var(--color-text); }
 
 .wb-project-foot {
   display: flex;
@@ -1169,71 +1308,13 @@ function formatTime(value) {
 
 .wb-quick-links { display: flex; align-items: center; gap: 2px; }
 
-.wb-quick-links button {
-  padding: 3px 6px;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--color-text-secondary);
-  font-size: var(--type-meta-size);
-  cursor: pointer;
-}
 
-.wb-quick-links button:hover:not(:disabled) { background: var(--gray-100); color: var(--color-text); }
 
-.wb-quick-links button:disabled { color: var(--color-text-tertiary); cursor: not-allowed; }
 
-.wb-project-owner {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  min-width: 0;
-}
 
-.wb-agent-avatar {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--main-100);
-  color: var(--main-700);
-  font-size: var(--type-caption-size);
-  font-weight: 700;
-}
 
-.wb-agent-name {
-  max-width: 92px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--color-text-tertiary);
-  font-size: var(--type-meta-size);
-}
 
-.wb-enter-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 27px;
-  padding: 0 8px;
-  border: 1px solid var(--gray-150);
-  border-radius: 6px;
-  background: var(--gray-0);
-  color: var(--color-text);
-  font-size: var(--type-meta-size);
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
 
-.wb-enter-btn:hover {
-  border-color: var(--main-300);
-  color: var(--main-700);
-  background: var(--main-10);
-}
 
 /* 空态 */
 .wb-loading {
