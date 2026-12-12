@@ -631,12 +631,7 @@ function formatTime(value) {
   min-height: 100%;
   padding: var(--page-padding);
   overflow: auto;
-  /* 页面背景采用 2026-12-12 工作台原型：浅色 #f4f5f7 / 深色 #0a0b0e */
-  background: #f4f5f7;
-}
-
-:root.dark .workbench-page {
-  background: #0a0b0e;
+  background: var(--bg-page);
 }
 
 /* 页头卡片：对齐标准限值治理 page-head 设计（点阵纹理 + 渐隐罩） */
