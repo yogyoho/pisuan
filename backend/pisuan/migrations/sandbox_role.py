@@ -9,6 +9,17 @@ from pisuan.infrastructure.postgres.connection import postgres_conninfo
 from pisuan.modules.schedules.script_check_authorization import SCHEDULE_CHECK_OWNER_FUNCTION, scheduled_check_owner_query
 
 
+def sandbox_check_authorization_required() -> bool:
+    """判断当前部署是否要求调度复核函数在场；仅在部署显式声明 container 或内置角色时生效。
+
+    与 ensure_sandbox_role 的安装条件同源，但未设 SANDBOX_BACKEND 时不视作 container：
+    启动校验只在部署声明意图处 enforcement，避免对未声明环境（含测试隔离库）误报。
+    """
+    builtin_role = bool(os.getenv("SANDBOX_POSTGRES_PASSWORD")) and not os.getenv("SANDBOX_POSTGRES_URL")
+    backend = os.environ.get("SANDBOX_BACKEND")
+    return builtin_role or (backend is not None and backend.strip().lower() == "container")
+
+
 async def ensure_sandbox_role(backend: str) -> None:
     """安装 Runner 授权入口。内置库自动授权，外部库由部署方管理角色。"""
     password = os.getenv("SANDBOX_POSTGRES_PASSWORD")
